@@ -123,6 +123,7 @@ L0 推理引擎       模型加载、KV Cache 分页、continuous batching、pre
 aicoding/
 ├── README.md                      # 本文件：全景图与路线规划
 ├── docs/adr/                      # 跨层架构决策记录
+├── docs/integration.md            # 层间接口与串联契约（端口/API/环境变量/Trace/冒烟）
 ├── L0-inference-engine/           # L0 推理引擎
 │   └── BOUNDARY.md                #   最小 MVP 边界
 ├── L1-model-gateway/              # L1 模型网关
@@ -137,8 +138,11 @@ aicoding/
     └── BOUNDARY.md
 ```
 
-每个子项目的 `BOUNDARY.md` 定义该层的最小 MVP 边界（必须做 / 不在 MVP 内 / 验收标准 / 前置依赖 / 交付物），
-开工时在该目录内建代码与自己的 `docs/`。
+每个子项目的 `BOUNDARY.md` 定义该层的最小 MVP 边界（必须做 / 不在 MVP 内 / 验收标准 / 前置依赖 / 交付物 /
+层间契约），开工时在该目录内建代码与自己的 `docs/`。
+
+六个最小 MVP 不仅能各自独立跑起来，还能按 `L0 → L1 → L2 → L3 → L4` 真实串联，L5 环绕 L2/L3 做评测：
+端口、API、环境变量、Trace 格式与端到端冒烟验收统一见 [`docs/integration.md`](docs/integration.md)。
 
 ## 非目标
 
@@ -153,3 +157,4 @@ aicoding/
 |---|---|
 | 2026-12-25 | 初始化仓库，确定 L0–L8 全景图与「本期做到 L5」的层级推进计划 |
 | 2026-12-25 | 改为六个子项目文件夹结构（L0–L5 各一个目录），每层写入 `BOUNDARY.md` 最小 MVP 边界 |
+| 2026-12-25 | 新增 `docs/integration.md` 层间串联契约；各层 `BOUNDARY.md` 补「层间契约」小节 |

@@ -43,6 +43,14 @@
 
 - L2 Agent 运行时（被评测对象）、L1 网关（模型调用与 judge）
 
+## 层间契约（串联要求）
+
+- CLI：`eval run --suite <suite.yaml> --target http://127.0.0.1:8200 --baseline <baseline.json> --report <dir>`
+- 目标可指向 L2（`/v1/runs`）或 L3（`/v1/workflows/{id}/runs`），judge 走 `AICODING_GATEWAY_URL`
+- 读取 `$AICODING_TRACE_DIR` 做失败归因，评测事件以 `kind=eval` 写入同一 Trace 目录
+- 退出码：0 通过，非 0 低于基线阈值（CI 门禁）
+- 完整契约见 `docs/integration.md`
+
 ## 交付物
 
 - `L5-eval-flywheel/` 评测 runner + 用例集 + 报告模板

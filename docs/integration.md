@@ -1,0 +1,154 @@
+# 层间接口与串联契约
+
+> 目标：L0–L5 六个最小 MVP 不仅能各自独立跑起来，还能在外部按 `L0 → L1 → L2 → L3 → L4` 真实串起来，
+> L5 环绕 L2/L3 做评测。本文件是层间对接的唯一约定（端口、API、环境变量、Trace 格式、冒烟验收）。
+
+## 1. 串联拓扑
+
+```
+用户 / 浏览器
+  └─▶ L4 应用与知识层 (API :8400 + Web :8080)
+        └─▶ L3 工作流编排 (:8300)
+              ├─▶ L2 Agent 运行时 (:8200)
+              │     ├─▶ MCP 工具（stdio 沙箱 / HTTP）
+              │     └─▶ L1 模型网关 (:8100)
+              │           ├─▶ L0 推理引擎 (:8000)   # 自研
+              │           ├─▶ Ollama (:11434)        # 基线对照
+              │           └─▶ 云端 OpenAI 兼容 API
+              └─▶ L1 模型网关（工作流里的纯 LLM 步骤）
+
+L5 评测飞轮：调用 L2 / L3 跑评测用例 → 读取统一 Trace 目录 → 生成报告 + 门禁退出码
+```
+
+## 2. 统一约定
+
+- **模型协议**：所有模型调用一律走 OpenAI 兼容协议（`/v1/chat/completions`、`/v1/models`）。
+  L2–L5 只认 L1 网关（通过环境变量配置），不直连 L0 或云端；L0/Ollama/云端只作为 L1 的后端。
+- **鉴权**：`Authorization: Bearer <API_KEY>`。L1 签发与校验 Key；上层通过环境变量注入。
+- **健康检查**：每个 HTTP 服务都提供 `GET /healthz`，返回 `200 {"status":"ok"}`。
+- **追踪**：每层把事件以 JSONL 追加到 `$AICODING_TRACE_DIR`（默认仓库根 `./traces/`）；
+  请求头 `X-Trace-Id` 贯穿整条调用链，缺失时由入口层生成并向下传递。
+- **配置**：全部通过环境变量注入，默认值指向本机端口，便于一键串联。
+
+### 端口约定
+
+| 层 | 默认端口 | 协议/入口 |
+|---|---|---|
+| L0 推理引擎 | 8000 | OpenAI 兼容 `/v1/*` |
+| L1 模型网关 | 8100 | OpenAI 兼容 `/v1/*` + 管理 `/admin/*` |
+| L2 Agent 运行时 | 8200 | REST `/v1/runs*` + CLI |
+| L3 工作流编排 | 8300 | REST `/v1/workflows*`、`/v1/runs*` + CLI |
+| L4 应用与知识层 | 8400（API）/ 8080（Web） | Web UI + REST |
+| L5 评测飞轮 | CLI（可选 8500） | 评测 runner / 报告 |
+
+### 环境变量约定
+
+| 变量 | 默认值 | 使用者 |
+|---|---|---|
+| `AICODING_TRACE_DIR` | `./traces` | L1 / L2 / L3 / L4 / L5 |
+| `AICODING_GATEWAY_URL` | `http://127.0.0.1:8100/v1` | L2 / L3 / L4 / L5 |
+| `AICODING_GATEWAY_KEY` | 无（必填） | L2 / L3 / L4 / L5 |
+| `AICODING_AGENT_URL` | `http://127.0.0.1:8200` | L3 / L4 / L5 |
+| `AICODING_WORKFLOW_URL` | `http://127.0.0.1:8300` | L4 / L5 |
+
+### Trace 事件格式（JSONL，一行一条）
+
+```json
+{
+  "ts": "2026-12-25T12:00:00Z",
+  "trace_id": "tr_xxx",
+  "span_id": "sp_xxx",
+  "parent_id": "sp_yyy",
+  "layer": "L2",
+  "kind": "tool",
+  "name": "get_realtime_quote",
+  "model": null,
+  "input_tokens": 0,
+  "output_tokens": 0,
+  "cost_usd": 0.0,
+  "latency_ms": 120,
+  "status": "ok",
+  "error": null,
+  "attrs": {}
+}
+```
+
+- `kind` 取值：`llm`、`tool`、`agent_run`、`workflow_step`、`workflow_run`、`approval`、`eval`
+- 同一条链路的事件共享 `trace_id`，通过 `span_id` / `parent_id` 组成调用树
+
+## 3. 各层对外契约（最小）
+
+### L0 推理引擎（:8000）
+
+- `GET /v1/models` → `{"data":[{"id":"qwen3-0.6b"}]}`
+- `POST /v1/chat/completions`：支持 `model`、`messages`、`temperature`、`top_p`、`max_tokens`、`stream`
+- 启动：`python -m l0 serve --host 127.0.0.1 --port 8000 --model <path>`
+- 被 L1 以「OpenAI 兼容后端」接入：`base_url=http://127.0.0.1:8000/v1`
+
+### L1 模型网关（:8100）
+
+- `GET /v1/models`：聚合各后端可用模型
+- `POST /v1/chat/completions`：鉴权 → 限流/配额 → 按模型路由 → 统计 → 失败回退
+- 管理 API：`POST /admin/keys`、`GET /admin/keys`、`DELETE /admin/keys/{id}`、
+  `GET /admin/usage`、`GET /admin/costs`、`GET /admin/backends`、`PUT /admin/backends`
+- 后端配置：`[{name, type:"openai", base_url, api_key?, models[], priority}]`
+- 被 L2 / L3 / L4 / L5 以 OpenAI SDK 接入（`base_url=http://127.0.0.1:8100/v1` + Bearer Key）
+
+### L2 Agent 运行时（:8200）
+
+- `POST /v1/runs`：请求 `{task, model?, tools_allow?, tools_deny?, max_turns?, trace_id?}`，
+  返回 `{run_id, status, final_answer, tool_calls[], usage, trace_id}`
+- `GET /v1/runs/{run_id}`：返回运行详情（轮次、工具调用、token、耗时）
+- `GET /v1/runs`：运行列表
+- CLI：`agent run "<task>" [--allow ...] [--deny ...] [--model ...]`
+- 配置：模型走 `AICODING_GATEWAY_URL/KEY`；MCP Server 列表（stdio / HTTP）；沙箱资源限制
+- 被 L3 作为 `agent` 步骤调用；被 L5 作为被评测目标
+
+### L3 工作流编排（:8300）
+
+- `POST /v1/workflows`：注册/更新工作流定义（YAML/JSON，步骤类型 `llm` / `tool` / `agent` / `approval` / `condition` / `parallel`）
+- `POST /v1/workflows/{id}/runs`：触发运行 → `{run_id}`
+- `GET /v1/runs/{run_id}`：状态、每步输入输出、当前等待的审批
+- `POST /v1/runs/{run_id}/approvals/{step_id}`：`{"decision":"approve"|"reject","comment":""}`
+- `POST /v1/schedules`：cron 触发
+- `GET /v1/runs/{run_id}/export`：导出运行记录
+- CLI：`wf run <workflow.yaml>`
+- 步骤可调用 L2（`AICODING_AGENT_URL`）与 L1（`AICODING_GATEWAY_URL`）
+- 被 L4 触发长任务；被 L5 作为评测目标之一
+
+### L4 应用与知识层（:8400 API / :8080 Web）
+
+- Web UI + REST API（具体端点随选型在 L4 目录内定稿）
+- 通过 `AICODING_GATEWAY_URL` / `AICODING_AGENT_URL` / `AICODING_WORKFLOW_URL` 调用下层
+- Docker Compose 一键启动，部署到腾讯云公网可访问
+
+### L5 评测飞轮（CLI，可选 :8500）
+
+- CLI：`eval run --suite <suite.yaml> --target http://127.0.0.1:8200 --baseline <baseline.json> --report <dir>`
+- 读取 `AICODING_TRACE_DIR` 做失败归因
+- 退出码：0 = 通过，非 0 = 低于基线阈值（CI 门禁）
+
+## 4. 端到端串联验收（冒烟）
+
+后续以 `scripts/smoke.sh` 固化，逐条验证：
+
+1. 起 L0 → `curl :8000/v1/chat/completions` 返回正常
+2. 起 L1（后端含 L0）→ 用签发的 Key 调 `:8100/v1/chat/completions` 成功，用量与成本可查
+3. 起 L2（模型指向 L1）→ `POST /v1/runs` 完成任务，Trace 落盘
+4. 起 L3 → 触发含 `agent` 步骤 + `approval` 步骤的工作流，审批后完成
+5. 起 L4 → 通过页面/接口触发任务，端到端返回带引用的结果
+6. 跑 L5 → `eval run` 对 L2 跑 ≥30 条用例，生成报告；低于阈值退出码非 0
+7. 全链路 Trace 在同一 `AICODING_TRACE_DIR` 下能按 `trace_id` 串成一棵树
+
+## 5. 独立运行与降级
+
+串联是最终验收，不阻塞各层独立开发；每层都能脱离上层单独跑通自身验收：
+
+| 层 | 独立运行方式（未接下层时） |
+|---|---|
+| L0 | 无依赖，自带 OpenAI API |
+| L1 | 可只接 Ollama / 云端 OpenAI 兼容 API |
+| L2 | 可直连任意 OpenAI 兼容 endpoint（不依赖 L1 就绪） |
+| L3 | 可用 mock 步骤（不依赖 L2 就绪） |
+| L4 | 下层用 mock 联调 |
+| L5 | 可评测任意 OpenAI 兼容 endpoint / L2 |

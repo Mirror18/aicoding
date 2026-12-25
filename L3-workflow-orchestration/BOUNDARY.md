@@ -40,6 +40,16 @@
 
 - L2 Agent 运行时（工作流步骤可调用 Agent / 工具）；也可先用 mock 步骤独立开发
 
+## 层间契约（串联要求）
+
+- 端口 `8300`；提供 `GET /healthz`、`POST /v1/workflows`、`POST /v1/workflows/{id}/runs`、
+  `GET /v1/runs/{run_id}`、`POST /v1/runs/{run_id}/approvals/{step_id}`、`POST /v1/schedules`、
+  `GET /v1/runs/{run_id}/export`
+- 步骤通过 `AICODING_AGENT_URL` 调 L2、通过 `AICODING_GATEWAY_URL` 调 L1
+- 提供 CLI：`wf run <workflow.yaml>`
+- 事件（`workflow_run` / `workflow_step` / `approval`）写入 `$AICODING_TRACE_DIR`
+- 完整契约见 `docs/integration.md`
+
 ## 交付物
 
 - `L3-workflow-orchestration/` 可运行代码 + 示例工作流定义

@@ -41,6 +41,14 @@
 
 无（本层是起点）。
 
+## 层间契约（串联要求）
+
+- 端口 `8000`；提供 `GET /healthz`、`GET /v1/models`、`POST /v1/chat/completions`（流式/非流式）
+- 启动：`python -m l0 serve --host 127.0.0.1 --port 8000 --model <path>`
+- 被 L1 作为 OpenAI 兼容后端接入：`base_url=http://127.0.0.1:8000/v1`
+- 事件写入 `$AICODING_TRACE_DIR`（JSONL），遵守统一 Trace 格式
+- 完整契约见 `docs/integration.md`
+
 ## 交付物
 
 - `L0-inference-engine/` 可运行代码 + 启动说明

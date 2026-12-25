@@ -43,6 +43,14 @@
 
 - L1 网关（模型入口）、L2 Agent 运行时（工具与 loop）、L3 工作流（长任务）
 
+## 层间契约（串联要求）
+
+- 端口 `8400`（API）/ `8080`（Web）；提供 `GET /healthz` 与 REST API + Web UI
+- 通过 `AICODING_GATEWAY_URL` / `AICODING_AGENT_URL` / `AICODING_WORKFLOW_URL` 调用下层
+- 传入并透传 `X-Trace-Id`，事件写入 `$AICODING_TRACE_DIR`
+- Docker Compose 一键启动，部署到腾讯云公网可访问
+- 完整契约见 `docs/integration.md`
+
 ## 交付物
 
 - `L4-application-knowledge/` 应用代码 + Docker Compose

@@ -42,6 +42,14 @@
 
 - L1 网关（模型入口）；也可临时直连 OpenAI 兼容 API 开发，最后切到 L1
 
+## 层间契约（串联要求）
+
+- 端口 `8200`；提供 `GET /healthz`、`POST /v1/runs`、`GET /v1/runs/{run_id}`、`GET /v1/runs`
+- 模型调用一律走 `AICODING_GATEWAY_URL`（OpenAI 兼容）+ `AICODING_GATEWAY_KEY`
+- 提供 CLI：`agent run "<task>"`
+- 运行事件（`agent_run` / `llm` / `tool`）写入 `$AICODING_TRACE_DIR`，共享 `trace_id`
+- 完整契约见 `docs/integration.md`
+
 ## 交付物
 
 - `L2-agent-runtime/` 可运行代码 + 示例配置

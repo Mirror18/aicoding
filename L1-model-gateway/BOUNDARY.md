@@ -40,6 +40,14 @@
 
 - L0 引擎提供 OpenAI 兼容 API（作为后端之一）；L1 也可独立接 Ollama / 云端 API 开发
 
+## 层间契约（串联要求）
+
+- 端口 `8100`；提供 `GET /healthz`、`GET /v1/models`、`POST /v1/chat/completions`
+- 管理 API：`/admin/keys`、`/admin/usage`、`/admin/costs`、`/admin/backends`
+- 上层统一用 `AICODING_GATEWAY_URL` + `AICODING_GATEWAY_KEY` 接入
+- 透传/生成 `X-Trace-Id`，事件写入 `$AICODING_TRACE_DIR`
+- 完整契约见 `docs/integration.md`
+
 ## 交付物
 
 - `L1-model-gateway/` 可运行代码 + 配置示例
