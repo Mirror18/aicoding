@@ -117,14 +117,28 @@ L0 推理引擎       模型加载、KV Cache 分页、continuous batching、pre
 
 ## 目录结构
 
+每层一个独立子项目文件夹，根目录只放总纲与跨层文档：
+
 ```
 aicoding/
-├── README.md            # 本文件：全景图与路线规划
-├── docs/
-│   ├── adr/             # 架构决策记录
-│   └── layers/          # 各层边界与设计文档
-└── （各层代码目录随开工建立）
+├── README.md                      # 本文件：全景图与路线规划
+├── docs/adr/                      # 跨层架构决策记录
+├── L0-inference-engine/           # L0 推理引擎
+│   └── BOUNDARY.md                #   最小 MVP 边界
+├── L1-model-gateway/              # L1 模型网关
+│   └── BOUNDARY.md
+├── L2-agent-runtime/              # L2 Agent 运行时
+│   └── BOUNDARY.md
+├── L3-workflow-orchestration/     # L3 工作流编排
+│   └── BOUNDARY.md
+├── L4-application-knowledge/      # L4 应用与知识层
+│   └── BOUNDARY.md
+└── L5-eval-flywheel/              # L5 评测飞轮
+    └── BOUNDARY.md
 ```
+
+每个子项目的 `BOUNDARY.md` 定义该层的最小 MVP 边界（必须做 / 不在 MVP 内 / 验收标准 / 前置依赖 / 交付物），
+开工时在该目录内建代码与自己的 `docs/`。
 
 ## 非目标
 
@@ -138,3 +152,4 @@ aicoding/
 | 日期 | 变更 |
 |---|---|
 | 2026-12-25 | 初始化仓库，确定 L0–L8 全景图与「本期做到 L5」的层级推进计划 |
+| 2026-12-25 | 改为六个子项目文件夹结构（L0–L5 各一个目录），每层写入 `BOUNDARY.md` 最小 MVP 边界 |

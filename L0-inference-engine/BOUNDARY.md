@@ -1,0 +1,49 @@
+# L0 推理引擎 · 最小 MVP 边界
+
+> 定位：从零实现的最小 LLM 推理引擎（不依赖 vLLM / llama.cpp / Ollama 做推理）。
+> 基线对照：Ollama / llama.cpp / HuggingFace 原生实现。
+
+## 一句话目标
+
+在 RTX 4060 8G 上，用自己的引擎加载 Qwen3-0.6B，对外提供 OpenAI 兼容的
+`/v1/chat/completions`（支持流式），并给出吞吐 / TTFT / 显存对比报告。
+
+## 最小 MVP（必须做）
+
+1. **模型加载**：加载 Qwen3-0.6B safetensors 权重 + config + tokenizer + chat template，单卡 GPU
+2. **KV Cache 分页管理**：block manager + block table，支持按 block 分配与回收
+3. **调度器**：continuous batching + chunked prefill，支持多请求并发
+4. **Attention**：PyTorch SDPA 实现（正确性基线）+ 1 个自写 Triton KV cache 写入 kernel
+5. **采样**：temperature / top-p / top-k
+6. **OpenAI 兼容 API**：`/v1/chat/completions`（流式 + 非流式）、`/v1/models`
+7. **Benchmark**：吞吐（tok/s）、首 token 延迟（TTFT）、显存占用，对比 Ollama 与 HuggingFace 基线
+8. **Pi 接入**：`~/.pi/agent/models.json` 增加 `local-engine` provider，能在 Pi 里选中并对话
+
+## 不在最小 MVP 内（后续迭代）
+
+- prefix caching、抢占与重算（W4 再评估是否纳入 MVP）
+- 自写 Triton attention kernel（先用 SDPA，kernel 只做 KV cache 写入）
+- 重复惩罚、多模型架构、1.7B 模型
+- 多卡 Tensor Parallel、量化、投机解码
+- 生产级 HA / 多租户 / 计费
+
+## 验收标准（可测）
+
+| 项 | 标准 |
+|---|---|
+| 正确性 | greedy 解码下与 HuggingFace 基线输出一致（或差异可解释） |
+| 并发 | 并发 4 请求的吞吐 > 串行基线的 1.5 倍 |
+| 接口 | `curl` 调 `/v1/chat/completions` 流式返回正常；Pi 中选中 `local-engine` 对话成功 |
+| 性能 | benchmark 报告含吞吐 / TTFT / 显存，与 Ollama、HF 基线同表对比 |
+| 环境 | 不依赖 flash_attn（无 nvcc，SDPA + Triton 替代） |
+
+## 前置依赖
+
+无（本层是起点）。
+
+## 交付物
+
+- `L0-inference-engine/` 可运行代码 + 启动说明
+- `L0-inference-engine/docs/` 设计文档（中文，讲清 KV cache 分页、调度、kernel）
+- `L0-inference-engine/benchmark/` 对比报告
+- Pi `models.json` 接入配置示例
