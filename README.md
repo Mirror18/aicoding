@@ -1,0 +1,140 @@
+# aicoding
+
+> 从推理引擎到评测飞轮的自研 AI 全栈工程。
+
+本仓库按层级自下而上构建一套可运行、可演示、可度量的 AI 系统：从最底层的 LLM 推理引擎出发，
+逐层向上搭建模型网关、Agent 运行时、工作流编排、应用与知识层，最终以评测飞轮闭环。
+**每一层都独立可运行、独立可交付**，不依赖上层是否完成。
+
+## 规划范围
+
+本期规划 **做到 L5**，按层级顺序推进：`L0 → L1 → L2 → L3 → L4 → L5`。
+L6–L8 作为远期展望记录在案，不纳入本期计划。
+
+## 全景图（L0–L8）
+
+```
+L8 组织与治理     数字员工、审批流、成本归属、合规审计
+L7 协议与市场     A2A、Agent Registry / 身份授权、Agent 市场、MCP+A2A 网关
+L6 RL/后训练环境  RL 环境、reward verifier、合成数据
+L5 评测飞轮       Trace 采集 → 评测集 → 自动评测 → 回归门禁 → 优化建议
+L4 应用与知识     Deep Research / Coding Agent / 多知识空间 RAG
+L3 工作流编排     Durable 执行、checkpoint/恢复、HITL 审批、重试、定时
+L2 Agent 运行时   Agent loop、MCP 工具调用、沙箱执行、上下文压缩、记忆
+L1 模型网关       多后端路由、限流配额、语义缓存、成本统计、OTel 追踪
+L0 推理引擎       模型加载、KV Cache 分页、continuous batching、prefix cache、Triton kernel、OpenAI API
+```
+
+## 各层说明
+
+### L0 推理引擎（起点）
+
+从零实现 LLM 推理引擎，不依赖 vLLM / llama.cpp 等现成推理框架，Ollama / llama.cpp / vLLM 作为基线对照。
+
+- **技术点**：模型加载（safetensors + tokenizer + chat template）、PagedAttention / block manager / block table、
+  prefix caching、抢占与重算、continuous batching + chunked prefill 调度、自写 Triton KV cache 与 attention kernel、
+  采样（temperature / top-p / top-k）、流式输出、OpenAI 兼容 API
+- **目标模型**：Qwen3-0.6B（后续可扩 1.7B）
+- **交付**：可运行引擎 + OpenAI 兼容 API + benchmark 报告（吞吐 / TTFT / 显存，对比 Ollama、llama.cpp、vLLM 与 HF 基线）
+  + 中文设计文档 + 接入 Pi 作为本地模型
+- **周期**：6–8 周
+
+### L1 模型网关
+
+在 L0 之上提供统一模型入口，屏蔽本地引擎与云端 API 的差异。
+
+- **技术点**：多后端路由（L0 引擎 / Ollama / 云端 OpenAI 兼容 API）、限流与配额、语义缓存、成本统计、
+  OpenTelemetry 追踪、失败回退
+- **交付**：统一 OpenAI 兼容网关 + 管理 API + 用量与成本报表
+- **周期**：2–3 周
+
+### L2 Agent 运行时
+
+- **技术点**：Agent loop（ReAct / Plan-Execute）、工具调用（MCP 协议）、Docker 沙箱执行、上下文压缩与管理、会话记忆
+- **交付**：可运行的 Agent 运行时 + 工具接入 + 沙箱隔离 + 会话与记忆
+- **周期**：3–4 周
+
+### L3 工作流编排
+
+- **技术点**：Durable 执行、任务 checkpoint 与断点续跑、失败重试、人工审批（HITL）、定时调度、确定性回放
+- **交付**：工作流引擎 + 可视化/CLI 编排 + 审批与恢复能力
+- **周期**：3–4 周
+
+### L4 应用与知识层
+
+用下面四层的能力串出一个端到端应用（候选：Deep Research Agent / Coding Agent / 多知识空间 RAG 助手）。
+
+- **技术点**：任务规划、检索与证据管理、结构化引用、多步迭代、成本控制
+- **交付**：可演示应用 + 腾讯云部署 + 演示视频
+- **周期**：2–4 周
+
+### L5 评测飞轮
+
+让前面所有工作「可证明有效」的闭环。
+
+- **技术点**：Trace 采集、评测集沉淀（真实 badcase 转回归用例）、自动评测（工具选择准确率 / 任务完成率 /
+  引用正确率 / LLM-as-judge）、回归门禁、瓶颈定位与优化建议
+- **交付**：评测 runner + 评测报告 + 回归门禁（可接 CI）
+- **周期**：2–3 周
+
+### L6–L8 远期展望（不在本期）
+
+- **L6 RL/后训练环境**：RL 环境、reward verifier、合成数据（当前 8G 显存只做环境与数据，不碰训练）
+- **L7 协议与市场**：A2A、Agent Registry / 身份授权、Agent 市场、MCP+A2A 网关
+- **L8 组织与治理**：数字员工、审批流、成本归属、合规审计
+
+## 推进原则
+
+1. **按层推进，每层收口再做下一层**：一层没达到验收标准，不开下一层。
+2. **每层独立可运行、可演示、可交付**：不出现「只有全部做完才有价值」的情况。
+3. **每层只做 MVP**：明确 non-goals，不追求覆盖全部模型 / 全部协议 / 全部功能。
+4. **对外统一接口**：每层提供 OpenAI 兼容或标准 HTTP API，方便上下层对接。
+5. **有对比、有数据**：性能与效果必须用 benchmark / 评测报告说话，不靠主观描述。
+6. **可随时停下**：完成任意一层都是完整作品，可以随时暂停或调整后续计划。
+
+## 里程碑
+
+| 阶段 | 内容 | 周期 | 验收 |
+|---|---|---|---|
+| M0 | 仓库与文档基线 | — | README、边界文档、ADR |
+| M1 | L0 推理引擎 | 6–8 周 | 引擎跑通 + benchmark + 文档 + Pi 接入 |
+| M2 | L1 模型网关 | 2–3 周 | 多后端路由 + 配额 + 缓存 + 成本 |
+| M3 | L2 Agent 运行时 | 3–4 周 | Agent 调用 MCP 工具 + 沙箱隔离 |
+| M4 | L3 工作流编排 | 3–4 周 | 长任务断点续跑 + 审批 |
+| M5 | L4 应用与知识层 | 2–4 周 | 端到端演示 + 部署 |
+| M6 | L5 评测飞轮 | 2–3 周 | 评测报告 + 回归门禁 |
+
+## 技术栈
+
+| 层 | 主要技术 |
+|---|---|
+| L0 | Python 3.12、PyTorch、Triton、FastAPI、safetensors、transformers（仅 tokenizer/config） |
+| L1 | Python、FastAPI、Redis、PostgreSQL、OpenTelemetry |
+| L2 | Python、MCP SDK、Docker SDK、SQLite/PostgreSQL |
+| L3 | Python（或 Java/Spring，视复用需要）、PostgreSQL、Redis |
+| L4 | Python、Vue 3（前端）、Docker Compose |
+| L5 | Python、PostgreSQL、OpenTelemetry、CI（GitHub Actions） |
+
+## 目录结构
+
+```
+aicoding/
+├── README.md            # 本文件：全景图与路线规划
+├── docs/
+│   ├── adr/             # 架构决策记录
+│   └── layers/          # 各层边界与设计文档
+└── （各层代码目录随开工建立）
+```
+
+## 非目标
+
+- 不做模型训练与微调（L6 只做环境与数据）
+- 不做多卡 Tensor Parallel / 分布式推理（L0 先单卡）
+- 不追求兼容所有模型架构（先 Qwen3 系列）
+- 不做生产级 HA / 多租户计费（各层按 MVP 收口）
+
+## 变更记录
+
+| 日期 | 变更 |
+|---|---|
+| 2026-12-25 | 初始化仓库，确定 L0–L8 全景图与「本期做到 L5」的层级推进计划 |

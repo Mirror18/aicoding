@@ -1,0 +1,34 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# 模型权重与缓存
+models/
+*.safetensors
+*.gguf
+*.bin
+.cache/
+
+# 环境与密钥
+.env
+.env.*
+*.key
+secrets/
+
+# 构建与运行产物
+dist/
+build/
+*.log
+benchmark-results/*.json
+
+# IDE
+.idea/
+.vscode/
+*.swp
+.DS_Store
