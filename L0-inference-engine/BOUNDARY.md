@@ -1,7 +1,7 @@
 # L0 推理引擎 · 最小 MVP 边界
 
 > 定位：从零实现的最小 LLM 推理引擎（不依赖 vLLM / llama.cpp / Ollama 做推理）。
-> 基线对照：Ollama / llama.cpp / HuggingFace 原生实现。
+> 基线对照：HuggingFace 原生实现（正确性 + 性能参考）。
 
 ## 一句话目标
 
@@ -16,7 +16,7 @@
 4. **Attention**：PyTorch SDPA 实现（正确性基线）+ 1 个自写 Triton KV cache 写入 kernel
 5. **采样**：temperature / top-p / top-k
 6. **OpenAI 兼容 API**：`/v1/chat/completions`（流式 + 非流式）、`/v1/models`
-7. **Benchmark**：吞吐（tok/s）、首 token 延迟（TTFT）、显存占用，对比 Ollama 与 HuggingFace 基线
+7. **Benchmark**：吞吐（tok/s）、首 token 延迟（TTFT）、显存占用，对比 HuggingFace 基线
 8. **Pi 接入**：`~/.pi/agent/models.json` 增加 `local-engine` provider，能在 Pi 里选中并对话
 
 ## 不在最小 MVP 内（后续迭代）
@@ -34,7 +34,7 @@
 | 正确性 | greedy 解码下与 HuggingFace 基线输出一致（或差异可解释） |
 | 并发 | 并发 4 请求的吞吐 > 串行基线的 1.5 倍 |
 | 接口 | `curl` 调 `/v1/chat/completions` 流式返回正常；Pi 中选中 `local-engine` 对话成功 |
-| 性能 | benchmark 报告含吞吐 / TTFT / 显存，与 Ollama、HF 基线同表对比 |
+| 性能 | benchmark 报告含吞吐 / TTFT / 显存，与 HF 基线同表对比 |
 | 环境 | 不依赖 flash_attn（无 nvcc，SDPA + Triton 替代） |
 
 ## 前置依赖
