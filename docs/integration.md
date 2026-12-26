@@ -82,7 +82,7 @@ L5 评测飞轮：调用 L2 / L3 跑评测用例 → 读取统一 Trace 目录 �
 
 - `GET /v1/models` → `{"data":[{"id":"qwen3-0.6b"}]}`
 - `POST /v1/chat/completions`：支持 `model`、`messages`、`temperature`、`top_p`、`max_tokens`、`stream`
-- 启动：`python -m l0 serve --host 127.0.0.1 --port 8000 --model <path>`
+- 启动：`python cli.py serve --host 127.0.0.1 --port 8000 --model <path>`
 - 被 L1 以「OpenAI 兼容后端」接入：`base_url=http://127.0.0.1:8000/v1`
 
 ### L1 模型网关（:8100）
