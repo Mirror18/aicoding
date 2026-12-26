@@ -36,7 +36,7 @@
 | 维度 | 最小 MVP（本期交付） | 后续迭代扩展 |
 |---|---|---|
 | 应用形态 | 统一内核支撑三大 Profile（Research / Coding / RAG） | 自由定义 DSL 组装任意第四类应用 |
-| 存储底座 | SQLite (WAL 模式) + 嵌入式向量 (Chroma/LanceDB)，提供 PG 适配 | 分布式 PostgreSQL 16 + Qdrant 集群 |
+| 存储底座 | SQLite (WAL 模式) + PostgreSQL 适配；本地确定性哈希向量存于 `chunks.metadata.embedding` + BM25 内存计算（无外部向量库） | 分布式 PostgreSQL 16 + 外置向量检索集群 |
 | 搜索后端 | DuckDuckGo / SearxNG / 本地网页抓取缓存 | 企业级 Google / Bing Search API 商业授权 |
 | 多租户权限 | 单租户/简单 API Key 与空间隔离 | RBAC 细粒度权限控制、SSO、组织架构树 |
 | 代码沙箱 | L2 本地安全隔离沙箱 / Docker 临时容器 | K8s 动态微容器集群与极速快照恢复 |
