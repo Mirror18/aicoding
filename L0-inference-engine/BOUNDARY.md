@@ -41,9 +41,18 @@
 
 无（本层是起点）。
 
+## 为上层按需补齐的能力（后续迭代，不改变最小 MVP 验收）
+
+- **P7（L2 需要）OpenAI 原生工具调用**：请求 `tools` / `tool_choice`；消息支持 assistant `tool_calls` 与
+  `role="tool"`（`tool_call_id` / `name`）；响应返回 `tool_calls`（流式 `delta.tool_calls`）且
+  `finish_reason="tool_calls"`。`tool_choice`：`none` 不渲染工具、对象形式过滤为指定 function、
+  `auto`/`required` 渲染全部工具（`required` 仅透传不做解码期强制）。
+  说明：按「每层最小 MVP，下层需要时补齐」原则追加；L0 只返回 `tool_calls`，不执行工具。
+
 ## 层间契约（串联要求）
 
-- 端口 `8000`；提供 `GET /healthz`、`GET /v1/models`、`POST /v1/chat/completions`（流式/非流式）
+- 端口 `8000`；提供 `GET /healthz`、`GET /v1/models`、`POST /v1/chat/completions`
+  （流式/非流式，支持 OpenAI `tools` / `tool_choice` / `tool_calls` 工具调用）
 - 启动：`python cli.py serve --host 127.0.0.1 --port 8000 --model <path>`
 - 被 L1 作为 OpenAI 兼容后端接入：`base_url=http://127.0.0.1:8000/v1`
 - 事件写入 `$AICODING_TRACE_DIR`（JSONL），遵守统一 Trace 格式

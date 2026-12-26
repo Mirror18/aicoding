@@ -82,13 +82,21 @@ L5 评测飞轮：调用 L2 / L3 跑评测用例 → 读取统一 Trace 目录 �
 
 - `GET /v1/models` → `{"data":[{"id":"qwen3-0.6b"}]}`
 - `POST /v1/chat/completions`：支持 `model`、`messages`、`temperature`、`top_p`、`max_tokens`、`stream`
+- **原生工具调用（P7，为 L2 补齐）**：请求支持 OpenAI `tools` / `tool_choice`；消息支持 assistant `tool_calls`
+  （`{id, type:"function", function:{name, arguments}}`）与 `role:"tool"`（`tool_call_id` / `name`）；
+  响应返回 `tool_calls`（流式 `delta.tool_calls` 带 `index`/`id`/`type`/`function`），有工具调用时
+  `finish_reason="tool_calls"`。`tool_choice`：`"none"` 不渲染工具；`{"type":"function","function":{"name":...}}`
+  只注入该工具；`"auto"` / `"required"` 注入全部工具（`required` 仅透传、不做解码期强制）。
+  L0 只返回 `tool_calls`，不执行工具；由 L2 执行 MCP 工具并回填 `role:"tool"` 结果。
 - 启动：`python cli.py serve --host 127.0.0.1 --port 8000 --model <path>`
 - 被 L1 以「OpenAI 兼容后端」接入：`base_url=http://127.0.0.1:8000/v1`
 
 ### L1 模型网关（:8100）
 
 - `GET /v1/models`：聚合各后端可用模型
-- `POST /v1/chat/completions`：鉴权 → 限流/配额 → 按模型路由 → 统计 → 失败回退
+- `POST /v1/chat/completions`：鉴权 → 限流/配额 → 按模型路由 → 统计 → 失败回退；
+  请求体原样透传 `tools` / `tool_choice` / assistant `tool_calls` / `role:"tool"` 消息，SSE 逐事件透传
+  （含 `delta.tool_calls`）
 - 管理 API：`POST /admin/keys`、`GET /admin/keys`、`DELETE /admin/keys/{id}`、
   `GET /admin/usage`、`GET /admin/costs`、`GET /admin/backends`、`PUT /admin/backends`
 - 后端配置：`[{name, type:"openai", base_url, api_key?, models[], priority}]`

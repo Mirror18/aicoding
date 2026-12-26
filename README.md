@@ -33,7 +33,7 @@ L0 推理引擎       模型加载、KV Cache 分页、continuous batching、pre
 
 - **技术点**：模型加载（safetensors + tokenizer + chat template）、PagedAttention / block manager / block table、
   prefix caching、抢占与重算、continuous batching + chunked prefill 调度、自写 Triton KV cache 与 attention kernel、
-  采样（temperature / top-p / top-k）、流式输出、OpenAI 兼容 API
+  采样（temperature / top-p / top-k）、流式输出、OpenAI 兼容 API（按需补齐原生 `tools` / `tool_calls` 工具调用）
 - **目标模型**：Qwen3-0.6B（后续可扩 1.7B）
 - **交付**：可运行引擎 + OpenAI 兼容 API + benchmark 报告（吞吐 / TTFT / 显存，对比 Ollama、llama.cpp、vLLM 与 HF 基线）
   + 中文设计文档 + 接入 Pi 作为本地模型
