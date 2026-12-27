@@ -3,6 +3,20 @@ import { reactive } from "vue";
 
 const UI_KEY = "aicoding.admin.ui.v1";
 
+export type ThemeMode = "dark" | "light" | "glass";
+
+export const THEME_CYCLE: Record<ThemeMode, ThemeMode> = {
+  dark: "light",
+  light: "glass",
+  glass: "dark",
+};
+
+export const THEME_CONFIG: Record<ThemeMode, { label: string; icon: string }> = {
+  dark: { label: "暗黑模式", icon: "☾" },
+  light: { label: "明亮模式", icon: "☀" },
+  glass: { label: "毛玻璃模式", icon: "✦" },
+};
+
 export interface PlaygroundDraft {
   prompt: string;
   system: string;
@@ -25,7 +39,7 @@ export interface TraceDraft {
 }
 
 export interface UiState {
-  theme: "dark" | "light";
+  theme: ThemeMode;
   sidebarCollapsed: boolean;
   tableDensity: "compact" | "comfortable";
   playgroundDraft: PlaygroundDraft;
@@ -77,7 +91,13 @@ export const useUiStore = defineStore("ui", () => {
   }
 
   function toggleTheme() {
-    state.theme = state.theme === "dark" ? "light" : "dark";
+    state.theme = THEME_CYCLE[state.theme] || "dark";
+    applyTheme();
+    persist();
+  }
+
+  function setTheme(theme: ThemeMode) {
+    state.theme = theme;
     applyTheme();
     persist();
   }
@@ -107,6 +127,7 @@ export const useUiStore = defineStore("ui", () => {
     state,
     applyTheme,
     toggleTheme,
+    setTheme,
     toggleSidebar,
     savePlaygroundDraft,
     setTraceDraft,
