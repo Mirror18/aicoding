@@ -7,11 +7,21 @@
       "request": "launch",
       "python": "${workspaceFolder}/L0-inference-engine/.venv/bin/python",
       "program": "${workspaceFolder}/L0-inference-engine/cli.py",
-      "args": ["serve", "--host", "127.0.0.1", "--port", "8000", "--model", "models/Qwen3-0.6B"],
+      "args": [
+        "serve",
+        "--host",
+        "127.0.0.1",
+        "--port",
+        "8000",
+        "--model",
+        "models/Qwen3-0.6B"
+      ],
       "cwd": "${workspaceFolder}/L0-inference-engine",
       "console": "integratedTerminal",
       "justMyCode": false,
-      "env": { "AICODING_TRACE_DIR": "${workspaceFolder}/traces" }
+      "env": {
+        "AICODING_TRACE_DIR": "${workspaceFolder}/traces"
+      }
     },
     {
       "name": "L1: 模型网关",
@@ -19,11 +29,15 @@
       "request": "launch",
       "python": "${workspaceFolder}/L1-model-gateway/.venv/bin/python",
       "module": "gateway",
-      "args": ["serve"],
+      "args": [
+        "serve"
+      ],
       "cwd": "${workspaceFolder}/L1-model-gateway",
       "console": "integratedTerminal",
       "justMyCode": false,
-      "env": { "AICODING_TRACE_DIR": "${workspaceFolder}/traces" }
+      "env": {
+        "AICODING_TRACE_DIR": "${workspaceFolder}/traces"
+      }
     },
     {
       "name": "L2: Agent 运行时",
@@ -31,7 +45,13 @@
       "request": "launch",
       "python": "${workspaceFolder}/L2-agent-runtime/.venv/bin/python",
       "module": "agent_runtime",
-      "args": ["serve", "--host", "127.0.0.1", "--port", "8200"],
+      "args": [
+        "serve",
+        "--host",
+        "127.0.0.1",
+        "--port",
+        "8200"
+      ],
       "cwd": "${workspaceFolder}/L2-agent-runtime",
       "console": "integratedTerminal",
       "justMyCode": false,
@@ -47,7 +67,9 @@
       "request": "launch",
       "python": "${workspaceFolder}/L3-workflow-orchestration/.venv/bin/python",
       "module": "workflow_engine",
-      "args": ["serve"],
+      "args": [
+        "serve"
+      ],
       "cwd": "${workspaceFolder}/L3-workflow-orchestration",
       "console": "integratedTerminal",
       "justMyCode": false,
@@ -77,17 +99,42 @@
         "AICODING_LLM_MODE": "l1",
         "AICODING_L4_CALLBACK_URL": "http://127.0.0.1:8400"
       }
+    },
+    {
+      "name": "L4: Web 前端（Vite :8080）",
+      "type": "node",
+      "request": "launch",
+      "runtimeExecutable": "${workspaceFolder}/L4-application-knowledge/web/node_modules/.bin/vite",
+      "runtimeArgs": [
+        "--host",
+        "0.0.0.0",
+        "--port",
+        "8080"
+      ],
+      "cwd": "${workspaceFolder}/L4-application-knowledge/web",
+      "console": "integratedTerminal",
+      "skipFiles": [
+        "<node_internals>/**"
+      ]
+    },
+    {
+      "name": "L4: Web 浏览器（Chrome 打开 :8080）",
+      "type": "chrome",
+      "request": "launch",
+      "url": "http://127.0.0.1:8080",
+      "webRoot": "${workspaceFolder}/L4-application-knowledge/web"
     }
   ],
   "compounds": [
     {
-      "name": "全部启动（Debug: L0–L4）",
+      "name": "全部启动（Debug: L0–L4 + Web）",
       "configurations": [
         "L0: 推理引擎",
         "L1: 模型网关",
         "L2: Agent 运行时",
         "L3: 工作流编排",
-        "L4: 应用与知识层 API"
+        "L4: 应用与知识层 API",
+        "L4: Web 前端（Vite :8080）"
       ],
       "stopAll": true
     }

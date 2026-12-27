@@ -154,7 +154,7 @@ aicoding/
 
 - 日志在 `.run/logs/`，环境变量写入 `.run/env.sh`（shell）与 `.run/env`（dotenv）；
 - VS Code：打开仓库根目录，`终端 → 运行任务` 可选择「全部启动 / 全部停止」或单独启动 L0–L5 + Web；
-  「运行和调试」提供 `L0–L4` 各层 Debug 配置与「全部启动（Debug: L0–L4）」复合配置
+  「运行和调试」提供 `L0–L4` 各层与 L4 Web 前端（Vite）Debug 配置、Chrome 打开入口与「全部启动（Debug: L0–L4 + Web）」复合配置
   （L2–L4 需先设置环境变量 `AICODING_GATEWAY_KEY`，或直接用任务启动）。
 
 ## 非目标
