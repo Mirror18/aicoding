@@ -1,146 +1,18 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from "vue";
-import { apiRequest, errorMessage } from "@/shared/api/client";
+import { useRagInspector } from "../composables/useRagInspector";
+import { highlightTerms, scoreTone, renderAnswer } from "../domain/rag.entity";
 import PBadge from "@/shared/primer/PBadge.vue";
 import PButton from "@/shared/primer/PButton.vue";
 import PCard from "@/shared/primer/PCard.vue";
 import PFormField from "@/shared/primer/PFormField.vue";
 import PToggle from "@/shared/primer/PToggle.vue";
-import { useCredentialsStore, useEndpointsStore } from "@/shared/stores/env";
 
-const endpoints = useEndpointsStore();
-const credentials = useCredentialsStore();
-const api = (path: string, opts: Record<string, any> = {}) =>
-  apiRequest(endpoints.endpoints.l4, path, { token: credentials.credentials.l4, ...opts });
-
-const spaces = ref<any[]>([]);
-const selectedSpaceIds = ref<string[]>([]);
-const query = ref("退款多久到账");
-const topK = ref(5);
-const loading = ref(false);
-const error = ref("");
-const hits = ref<any[]>([]);
-
-const qaQuery = ref("");
-const qaLoading = ref(false);
-const qaError = ref("");
-const qaResult = ref<any>(null);
-
-const qaMode = ref(false);
-
-function toggleSpace(id: string) {
-  if (selectedSpaceIds.value.includes(id)) {
-    selectedSpaceIds.value = selectedSpaceIds.value.filter((s) => s !== id);
-  } else {
-    selectedSpaceIds.value = [...selectedSpaceIds.value, id];
-  }
-}
-
-async function loadSpaces() {
-  try {
-    const data = await api("/v1/spaces");
-    spaces.value = data.spaces || [];
-    if (!selectedSpaceIds.value.length && spaces.value.length) {
-      selectedSpaceIds.value = [spaces.value[0].id];
-    }
-  } catch (err) {
-    error.value = errorMessage(err);
-  }
-}
-
-function highlight(content: string, q: string): { text: string; hit: boolean }[] {
-  const terms = Array.from(
-    new Set(
-      q
-        .split(/[\s,，。；;!?！？、/|()（）[\]{}"']+/)
-        .map((t) => t.trim())
-        .filter((t) => t.length > 0),
-    ),
-  ).sort((a, b) => b.length - a.length);
-  if (!terms.length) return [{ text: content, hit: false }];
-  const escaped = terms.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
-  const re = new RegExp(`(${escaped.join("|")})`, "gi");
-  const out: { text: string; hit: boolean }[] = [];
-  let last = 0;
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(content)) !== null) {
-    if (m.index > last) out.push({ text: content.slice(last, m.index), hit: false });
-    out.push({ text: m[0], hit: true });
-    last = m.index + m[0].length;
-    if (m[0].length === 0) re.lastIndex += 1;
-  }
-  if (last < content.length) out.push({ text: content.slice(last), hit: false });
-  return out;
-}
-
-function scoreTone(score: number) {
-  if (score >= 0.7) return "success";
-  if (score >= 0.4) return "info";
-  return "neutral";
-}
-
-async function search() {
-  if (!query.value.trim()) {
-    error.value = "请输入检索查询";
-    return;
-  }
-  loading.value = true;
-  error.value = "";
-  try {
-    const body: Record<string, any> = { query: query.value, top_k: Number(topK.value) };
-    if (selectedSpaceIds.value.length) body.space_ids = selectedSpaceIds.value;
-    const data = await api("/v1/spaces/search", { method: "POST", body });
-    hits.value = data.hits || [];
-  } catch (err) {
-    error.value = errorMessage(err);
-    hits.value = [];
-  } finally {
-    loading.value = false;
-  }
-}
-
-async function runQa() {
-  if (!qaQuery.value.trim()) {
-    qaError.value = "请输入问题";
-    return;
-  }
-  qaLoading.value = true;
-  qaError.value = "";
-  qaResult.value = null;
-  try {
-    const body: Record<string, any> = {
-      query: qaQuery.value,
-      space_ids: selectedSpaceIds.value,
-      top_k: Number(topK.value),
-    };
-    qaResult.value = await api("/v1/apps/rag/query", {
-      method: "POST",
-      body,
-      timeoutMs: 300000,
-    });
-  } catch (err) {
-    qaError.value = errorMessage(err);
-  } finally {
-    qaLoading.value = false;
-  }
-}
-
-function renderAnswer(result: any): string {
-  const ans = result?.answer;
-  if (ans === null || ans === undefined) return "";
-  if (typeof ans === "string") return ans;
-  try {
-    return JSON.stringify(ans, null, 2);
-  } catch {
-    return String(ans);
-  }
-}
-
-const selectedSummary = computed(() =>
-  selectedSpaceIds.value.length ? `${selectedSpaceIds.value.length} 个空间` : "全部空间",
-);
-
-onMounted(() => void loadSpaces());
+const {
+  spaces, selectedSpaceIds, query, topK, loading, error, hits,
+  qaQuery, qaLoading, qaError, qaResult, qaMode, selectedSummary,
+  toggleSpace, search, runQa,
+} = useRagInspector();
+const highlight = highlightTerms;
 </script>
 
 <template>

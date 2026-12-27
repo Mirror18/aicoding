@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref } from "vue";
-import { apiRequest, errorMessage } from "@/shared/api/client";
+import { useTaskAudit } from "../composables/useKnowledge";
+import { taskStatusTone, formatL4Time, prettyJson } from "../domain/knowledge.entity";
 import PBadge from "@/shared/primer/PBadge.vue";
 import PButton from "@/shared/primer/PButton.vue";
 import PCard from "@/shared/primer/PCard.vue";
@@ -9,25 +9,12 @@ import PTable, { type TableColumn } from "@/shared/primer/PTable.vue";
 import PPagination from "@/shared/primer/PPagination.vue";
 import { PDrawer } from "@/shared/widgets";
 import { useClientPagination } from "@/shared/hooks/usePagination";
-import { useCredentialsStore, useEndpointsStore } from "@/shared/stores/env";
 
-const endpoints = useEndpointsStore();
-const credentials = useCredentialsStore();
-const api = (path: string, opts: Record<string, any> = {}) =>
-  apiRequest(endpoints.endpoints.l4, path, { token: credentials.credentials.l4, ...opts });
-
-const tasks = ref<any[]>([]);
+const {
+  tasks, loading, error, notice, filters, drawerOpen, selectedId, detail, steps, events, detailLoading,
+  load, openDetail, cancelTask, eventPreview,
+} = useTaskAudit();
 const { page, pageSize, total, pagedList } = useClientPagination(tasks, 10);
-const loading = ref(false);
-const error = ref("");
-const notice = ref("");
-const filters = reactive({ app_type: "", status: "", limit: 50 });
-const drawerOpen = ref(false);
-const selectedId = ref("");
-const detail = ref<any>(null);
-const steps = ref<any[]>([]);
-const events = ref<any[]>([]);
-const detailLoading = ref(false);
 
 const columns: TableColumn[] = [
   { key: "id", label: "Task ID", width: "190px", mono: true },
@@ -47,84 +34,6 @@ const stepColumns: TableColumn[] = [
   { key: "started_at", label: "开始", width: "150px", mono: true },
   { key: "finished_at", label: "结束", width: "150px", mono: true },
 ];
-
-async function load() {
-  loading.value = true;
-  error.value = "";
-  try {
-    const data = await api("/v1/tasks", {
-      query: {
-        app_type: filters.app_type || undefined,
-        status: filters.status || undefined,
-        limit: filters.limit,
-      },
-    });
-    tasks.value = data.tasks || [];
-  } catch (err) {
-    error.value = errorMessage(err);
-  } finally {
-    loading.value = false;
-  }
-}
-
-async function openDetail(task: any) {
-  selectedId.value = task.id;
-  drawerOpen.value = true;
-  detailLoading.value = true;
-  error.value = "";
-  try {
-    const [d, s, e] = await Promise.all([
-      api(`/v1/tasks/${encodeURIComponent(task.id)}`),
-      api(`/v1/tasks/${encodeURIComponent(task.id)}/steps`),
-      api(`/v1/tasks/${encodeURIComponent(task.id)}/events/history`).catch(() => ({ events: [] })),
-    ]);
-    detail.value = d;
-    steps.value = s.steps || [];
-    events.value = e.events || [];
-  } catch (err) {
-    error.value = errorMessage(err);
-  } finally {
-    detailLoading.value = false;
-  }
-}
-
-async function cancelTask() {
-  if (!selectedId.value) return;
-  if (!window.confirm("确认取消该任务？")) return;
-  try {
-    await api(`/v1/tasks/${encodeURIComponent(selectedId.value)}/cancel`, { method: "POST" });
-    notice.value = "任务已取消";
-    await openDetail({ id: selectedId.value });
-    await load();
-  } catch (err) {
-    error.value = errorMessage(err);
-  }
-}
-
-function statusTone(s: string) {
-  if (["completed", "success"].includes(s)) return "success";
-  if (["failed", "error", "cancelled"].includes(s)) return "danger";
-  if (["running", "waiting_approval"].includes(s)) return "warning";
-  return "neutral";
-}
-
-function eventPreview(ev: any) {
-  try {
-    return JSON.stringify(ev).slice(0, 400);
-  } catch {
-    return String(ev);
-  }
-}
-
-function pretty(v: any) {
-  try {
-    return JSON.stringify(v, null, 2);
-  } catch {
-    return String(v);
-  }
-}
-
-onMounted(() => void load());
 </script>
 
 <template>
@@ -161,13 +70,13 @@ onMounted(() => void load());
           <PBadge :tone="row.app_type === 'coding' ? 'purple' : row.app_type === 'research' ? 'info' : 'neutral'">{{ row.app_type }}</PBadge>
         </template>
         <template #cell-status="{ row }">
-          <PBadge :tone="statusTone(row.status)">{{ row.status }}</PBadge>
+          <PBadge :tone="taskStatusTone(row.status)">{{ row.status }}</PBadge>
         </template>
         <template #cell-total_cost_usd="{ row }">
           <span class="gh-mono">${{ Number(row.total_cost_usd || 0).toFixed(6) }}</span>
         </template>
         <template #cell-created_at="{ row }">
-          <span class="gh-mono text-[11px]">{{ String(row.created_at || "").replace("T", " ").slice(0, 19) }}</span>
+          <span class="gh-mono text-[11px]">{{ formatL4Time(row.created_at) }}</span>
         </template>
       </PTable>
       <PPagination
@@ -191,7 +100,7 @@ onMounted(() => void load());
         <!-- 控制栏 -->
         <div class="flex items-center justify-between p-3 rounded-md border" :style="{ borderColor: 'var(--border)', background: 'var(--panel2)' }">
           <div class="flex flex-wrap items-center gap-2">
-            <PBadge :tone="statusTone(detail.status)">{{ detail.status }}</PBadge>
+            <PBadge :tone="taskStatusTone(detail.status)">{{ detail.status }}</PBadge>
             <PBadge>tokens={{ detail.total_tokens }}</PBadge>
             <PBadge>cost=${{ Number(detail.total_cost_usd || 0).toFixed(6) }}</PBadge>
             <PBadge>latency={{ detail.latency_ms }}ms</PBadge>
@@ -215,11 +124,11 @@ onMounted(() => void load());
         <div class="grid gap-4 lg:grid-cols-2">
           <div>
             <div class="gh-label">输入参数 input_params</div>
-            <pre class="gh-code max-h-52">{{ pretty(detail.input_params) }}</pre>
+            <pre class="gh-code max-h-52">{{ prettyJson(detail.input_params) }}</pre>
             <div class="gh-label mt-3">输出结果 output_result</div>
-            <pre class="gh-code max-h-64">{{ typeof detail.output_result === "string" ? detail.output_result : pretty(detail.output_result) }}</pre>
+            <pre class="gh-code max-h-64">{{ typeof detail.output_result === "string" ? detail.output_result : prettyJson(detail.output_result) }}</pre>
             <div v-if="detail.citations?.length" class="gh-label mt-3">引用（{{ detail.citations.length }}）</div>
-            <pre v-if="detail.citations?.length" class="gh-code max-h-52">{{ pretty(detail.citations) }}</pre>
+            <pre v-if="detail.citations?.length" class="gh-code max-h-52">{{ prettyJson(detail.citations) }}</pre>
           </div>
           <div>
             <div class="gh-label">步骤时序（{{ steps.length }}）</div>

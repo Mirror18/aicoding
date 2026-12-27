@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref } from "vue";
-import { apiRequest, errorMessage } from "@/shared/api/client";
+import { useKnowledgeSpaces } from "../composables/useKnowledge";
+import { formatL4Time, spaceTypeTone } from "../domain/knowledge.entity";
 import PBadge from "@/shared/primer/PBadge.vue";
 import PButton from "@/shared/primer/PButton.vue";
 import PCard from "@/shared/primer/PCard.vue";
@@ -9,42 +9,16 @@ import PModal from "@/shared/primer/PModal.vue";
 import PTable, { type TableColumn } from "@/shared/primer/PTable.vue";
 import PPagination from "@/shared/primer/PPagination.vue";
 import { useClientPagination } from "@/shared/hooks/usePagination";
-import { useCredentialsStore, useEndpointsStore } from "@/shared/stores/env";
 
-const endpoints = useEndpointsStore();
-const credentials = useCredentialsStore();
-const api = (path: string, opts: Record<string, any> = {}) =>
-  apiRequest(endpoints.endpoints.l4, path, { token: credentials.credentials.l4, ...opts });
-
-const spaces = ref<any[]>([]);
+const {
+  spaces, loading, error, notice, reindexResult, reindexing,
+  createOpen, creating, createForm, uploadOpen, uploading, uploadTarget, uploadForm,
+  mountOpen, mounting, mountTarget, mountForm,
+  load, createSpace, removeSpace, openUpload, uploadDocument, openMount, mountDirectory, reindex,
+} = useKnowledgeSpaces();
+const submitUpload = uploadDocument;
+const submitMount = mountDirectory;
 const { page, pageSize, total, pagedList } = useClientPagination(spaces, 10);
-const loading = ref(false);
-const error = ref("");
-const notice = ref("");
-const reindexResult = ref<any>(null);
-const reindexing = reactive<Record<string, boolean>>({});
-
-const createOpen = ref(false);
-const creating = ref(false);
-const createForm = reactive({
-  name: "",
-  space_type: "document",
-  description: "",
-  tenant_id: "default",
-  is_public: true,
-  chunk_size: 800,
-  chunk_overlap: 100,
-});
-
-const uploadOpen = ref(false);
-const uploading = ref(false);
-const uploadTarget = ref<any>(null);
-const uploadForm = reactive({ uri: "", title: "", content: "", kind: "document" });
-
-const mountOpen = ref(false);
-const mounting = ref(false);
-const mountTarget = ref<any>(null);
-const mountForm = reactive({ directory: "", max_files: 200, extensions: "" });
 
 const columns: TableColumn[] = [
   { key: "name", label: "空间名称", width: "160px" },
@@ -54,159 +28,6 @@ const columns: TableColumn[] = [
   { key: "created_at", label: "创建时间", width: "150px", mono: true },
   { key: "actions", label: "操作", width: "330px" },
 ];
-
-function showNotice(msg: string) {
-  notice.value = msg;
-  window.setTimeout(() => {
-    if (notice.value === msg) notice.value = "";
-  }, 5000);
-}
-
-async function load() {
-  loading.value = true;
-  error.value = "";
-  try {
-    const data = await api("/v1/spaces");
-    spaces.value = data.spaces || [];
-  } catch (err) {
-    error.value = errorMessage(err);
-  } finally {
-    loading.value = false;
-  }
-}
-
-async function createSpace() {
-  creating.value = true;
-  error.value = "";
-  try {
-    const config: Record<string, unknown> = {
-      chunk_size: Number(createForm.chunk_size),
-      chunk_overlap: Number(createForm.chunk_overlap),
-    };
-    const resp = await api("/v1/spaces", {
-      method: "POST",
-      body: {
-        name: createForm.name,
-        space_type: createForm.space_type,
-        description: createForm.description || undefined,
-        tenant_id: createForm.tenant_id,
-        is_public: createForm.is_public,
-        config,
-      },
-    });
-    createOpen.value = false;
-    createForm.name = "";
-    createForm.description = "";
-    showNotice(`已创建空间 ${resp.id}（${resp.name}）`);
-    await load();
-  } catch (err) {
-    error.value = errorMessage(err);
-  } finally {
-    creating.value = false;
-  }
-}
-
-async function removeSpace(row: any) {
-  if (!window.confirm(`确认删除空间 ${row.name}（${row.id}）？级联删除其资产/切片/证据。`)) return;
-  try {
-    await api(`/v1/spaces/${encodeURIComponent(row.id)}`, { method: "DELETE" });
-    showNotice(`空间 ${row.id} 已删除`);
-    await load();
-  } catch (err) {
-    error.value = errorMessage(err);
-  }
-}
-
-function openUpload(row: any) {
-  uploadTarget.value = row;
-  Object.assign(uploadForm, { uri: "", title: "", content: "", kind: "document" });
-  uploadOpen.value = true;
-}
-
-async function submitUpload() {
-  if (!uploadTarget.value) return;
-  uploading.value = true;
-  error.value = "";
-  try {
-    const resp = await api(`/v1/spaces/${encodeURIComponent(uploadTarget.value.id)}/documents`, {
-      method: "POST",
-      body: {
-        uri: uploadForm.uri,
-        title: uploadForm.title || undefined,
-        content: uploadForm.content,
-        kind: uploadForm.kind,
-      },
-    });
-    uploadOpen.value = false;
-    showNotice(`文档已入库：artifact=${resp.artifact_id} chunks=${resp.chunk_count}${resp.skipped ? "（内容未变化跳过）" : ""}`);
-    await load();
-  } catch (err) {
-    error.value = errorMessage(err);
-  } finally {
-    uploading.value = false;
-  }
-}
-
-function openMount(row: any) {
-  mountTarget.value = row;
-  Object.assign(mountForm, { directory: "", max_files: 200, extensions: "" });
-  mountOpen.value = true;
-}
-
-async function submitMount() {
-  if (!mountTarget.value) return;
-  mounting.value = true;
-  error.value = "";
-  try {
-    const exts = mountForm.extensions
-      .split(/[\n,]/)
-      .map((s) => s.trim())
-      .filter(Boolean);
-    const body: Record<string, any> = {
-      directory: mountForm.directory,
-      max_files: Number(mountForm.max_files),
-    };
-    if (exts.length) body.extensions = exts;
-    const resp = await api(`/v1/spaces/${encodeURIComponent(mountTarget.value.id)}/mount-directory`, {
-      method: "POST",
-      body,
-      timeoutMs: 120000,
-    });
-    mountOpen.value = false;
-    showNotice(`目录挂载完成：导入 ${resp.count} 个文件，跳过 ${resp.skipped?.length ?? 0} 个`);
-    await load();
-  } catch (err) {
-    error.value = errorMessage(err);
-  } finally {
-    mounting.value = false;
-  }
-}
-
-async function reindex(row: any) {
-  reindexing[row.id] = true;
-  error.value = "";
-  reindexResult.value = null;
-  try {
-    const cfg = row.config || {};
-    const body: Record<string, any> = {};
-    if (cfg.chunk_size) body.chunk_size = cfg.chunk_size;
-    if (cfg.chunk_overlap !== undefined) body.chunk_overlap = cfg.chunk_overlap;
-    const resp = await api(`/v1/spaces/${encodeURIComponent(row.id)}/reindex`, {
-      method: "POST",
-      body,
-      timeoutMs: 180000,
-    });
-    reindexResult.value = resp;
-    showNotice(`空间 ${row.id} 重新切块完成：${resp.artifacts} 个文档 → ${resp.chunks} 个切片（移除旧切片 ${resp.removed_chunks}）`);
-    await load();
-  } catch (err) {
-    error.value = errorMessage(err);
-  } finally {
-    reindexing[row.id] = false;
-  }
-}
-
-onMounted(() => void load());
 </script>
 
 <template>
@@ -230,7 +51,7 @@ onMounted(() => void load());
     <PCard title="空间列表" :subtitle="`共 ${spaces.length} 个空间 · GET /v1/spaces`">
       <PTable :columns="columns" :rows="pagedList" row-key="id" empty-text="暂无知识空间">
         <template #cell-space_type="{ row }">
-          <PBadge :tone="row.space_type === 'code_repo' ? 'purple' : row.space_type === 'web_snapshot' ? 'info' : 'neutral'">
+          <PBadge :tone="spaceTypeTone(row.space_type)">
             {{ row.space_type }}
           </PBadge>
         </template>
@@ -244,7 +65,7 @@ onMounted(() => void load());
           </span>
         </template>
         <template #cell-created_at="{ row }">
-          <span class="gh-mono text-[11px]">{{ String(row.created_at || "").replace("T", " ").slice(0, 19) }}</span>
+          <span class="gh-mono text-[11px]">{{ formatL4Time(row.created_at) }}</span>
         </template>
         <template #cell-actions="{ row }">
           <div class="flex flex-wrap gap-1">
