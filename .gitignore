@@ -36,3 +36,7 @@ benchmark-results/*.json
 # 各层子 git 仓库的工作文件（BOUNDARY.md 保留在父仓库作为总览）
 /L[0-5]-*/*
 !/L[0-5]-*/BOUNDARY.md
+
+# 联调运行态产物
+/traces/
+/.run/

@@ -50,6 +50,8 @@ L5 评测飞轮：调用 L2 / L3 跑评测用例 → 读取统一 Trace 目录 �
 | `AICODING_GATEWAY_KEY` | 无（必填） | L2 / L3 / L4 / L5 |
 | `AICODING_AGENT_URL` | `http://127.0.0.1:8200` | L3 / L4 / L5 |
 | `AICODING_WORKFLOW_URL` | `http://127.0.0.1:8300` | L4 / L5 |
+| `AICODING_DEFAULT_MODEL` | `qwen3-0.6b` | L3 / L4 |
+| `AICODING_L4_CALLBACK_URL` | `http://127.0.0.1:8400` | L4（L3 编排回调 L4 的地址） |
 
 ### Trace 事件格式（JSONL，一行一条）
 
@@ -73,8 +75,14 @@ L5 评测飞轮：调用 L2 / L3 跑评测用例 → 读取统一 Trace 目录 �
 }
 ```
 
-- `kind` 取值：`llm`、`tool`、`agent_run`、`workflow_step`、`workflow_run`、`approval`、`eval`
+- `kind` 取值：`llm`、`tool`、`agent_run`、`workflow_step`、`workflow_run`、`approval`、`eval`、`app_task`（L4 任务生命周期事件）
 - 同一条链路的事件共享 `trace_id`，通过 `span_id` / `parent_id` 组成调用树
+- `trace_id` 对下游是不透明标识：上层传入的合法 `tr_*` 原样透传（如 L4 的 `tr_<ts>_<hex>`、L5 的 `tr_eval_<16hex>`），
+  缺失或非法时由入口层生成 `tr_<16hex>`；每层转发给下层时必须同时在请求头 `X-Trace-Id` 与请求体中传递
+  （L1 转发后端时同样携带 `X-Trace-Id`）
+- **父 span 传播**：每层为当前操作生成 `span_id`，向下游发请求时在请求头带 `X-Parent-Span-Id: <本层 span_id>`；
+  下游把收到该头作为自身事件的 `parent_id`（L2/ L3 入口同时支持请求体 `parent_span_id` 回退）。
+  这样 L4 → L3 → L2 → L1 → L0 的事件在同一 `trace_id` 下能按 `parent_id` 连成调用树。
 
 ## 3. 各层对外契约（最小）
 
@@ -128,6 +136,9 @@ L5 评测飞轮：调用 L2 / L3 跑评测用例 → 读取统一 Trace 目录 �
 
 - Web UI + REST API（具体端点随选型在 L4 目录内定稿）
 - 通过 `AICODING_GATEWAY_URL` / `AICODING_AGENT_URL` / `AICODING_WORKFLOW_URL` 调用下层
+- 任务编排（状态机/持久化/人工审批）统一委托 L3 工作流：L4 注册 `wf_l4_task` / `wf_l4_task_approval`，
+  L3 通过内部回调 `/internal/orchestration/tasks/{execute,finalize}` 驱动 L4 执行 Profile 与落定审批；
+  代码测试沙箱统一委托 L2（`test_runner` MCP 工具，由 L3 编排中的 Coding 流程调用）
 - Docker Compose 一键启动，部署到腾讯云公网可访问
 
 ### L5 评测飞轮（CLI，可选 :8500）
@@ -138,7 +149,16 @@ L5 评测飞轮：调用 L2 / L3 跑评测用例 → 读取统一 Trace 目录 �
 
 ## 4. 端到端串联验收（冒烟）
 
-后续以 `scripts/smoke.sh` 固化，逐条验证：
+已固化为 `scripts/up.sh`（一键拉起 L0–L4，共享 `AICODING_TRACE_DIR`）+ `scripts/smoke.sh`（逐条验证下述 7 项）
++ `scripts/down.sh`（停止服务）。用法：
+
+```bash
+./scripts/up.sh && ./scripts/smoke.sh
+export AICODING_GATEWAY_KEY=sk-aic-...   # 也可由 up.sh 自动签发
+./scripts/down.sh
+```
+
+逐条验证：
 
 1. 起 L0 → `curl :8000/v1/chat/completions` 返回正常
 2. 起 L1（后端含 L0）→ 用签发的 Key 调 `:8100/v1/chat/completions` 成功，用量与成本可查

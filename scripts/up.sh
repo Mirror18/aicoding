@@ -1,0 +1,109 @@
+#!/usr/bin/env bash
+# 一键拉起 L0–L4（本地联调 / 冒烟用），共享同一个 AICODING_TRACE_DIR。
+#
+# 用法：
+#   ./scripts/up.sh                 # 默认 trace 目录：<repo>/traces
+#   AICODING_GATEWAY_KEY=sk-aic-... ./scripts/up.sh
+#
+# 说明：
+#   - 未设置 AICODING_GATEWAY_KEY 时，会在 L1 起来后自动签发一个本地 Key；
+#   - 已在健康运行的服务会被跳过（不重复启动）；
+#   - 停止服务：./scripts/down.sh
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+RUN_DIR="$ROOT/.run"
+LOG_DIR="$RUN_DIR/logs"
+PID_DIR="$RUN_DIR/pids"
+mkdir -p "$LOG_DIR" "$PID_DIR"
+
+export AICODING_TRACE_DIR="${AICODING_TRACE_DIR:-$ROOT/traces}"
+export AICODING_GATEWAY_URL="${AICODING_GATEWAY_URL:-http://127.0.0.1:8100/v1}"
+export AICODING_AGENT_URL="${AICODING_AGENT_URL:-http://127.0.0.1:8200}"
+export AICODING_WORKFLOW_URL="${AICODING_WORKFLOW_URL:-http://127.0.0.1:8300}"
+export AICODING_DEFAULT_MODEL="${AICODING_DEFAULT_MODEL:-qwen3-0.6b}"
+export AICODING_LLM_MODE="${AICODING_LLM_MODE:-l1}"
+
+healthy() { curl -fsS -m 2 "$1/healthz" >/dev/null 2>&1; }
+
+wait_health() {
+  local name="$1" url="$2" tries="${3:-60}"
+  for _ in $(seq 1 "$tries"); do
+    if healthy "$url"; then echo "  $name up"; return 0; fi
+    sleep 1
+  done
+  echo "  $name FAILED to start, see $LOG_DIR" >&2
+  return 1
+}
+
+start_layer() {
+  local name="$1" port="$2" dir="$3"; shift 3
+  if healthy "http://127.0.0.1:$port"; then
+    echo "  $name (:${port}) already up"
+    return 0
+  fi
+  ( cd "$ROOT/$dir" && exec nohup "$@" ) >"$LOG_DIR/${name}.log" 2>&1 &
+  echo $! >"$PID_DIR/${name}.pid"
+}
+
+echo "==> 启动 L0–L4（trace_dir=$AICODING_TRACE_DIR）"
+
+# L0 推理引擎（模型加载较慢，先起）
+start_layer l0 8000 L0-inference-engine \
+  .venv/bin/python cli.py serve --host 127.0.0.1 --port 8000 --model models/Qwen3-0.6B
+# L1 模型网关
+start_layer l1 8100 L1-model-gateway \
+  .venv/bin/python -m gateway serve
+wait_health L1 http://127.0.0.1:8100 30
+
+# 首次联调没有 Key 时，自动用 L1 CLI 签发一个本地 Key
+if [ -z "${AICODING_GATEWAY_KEY:-}" ]; then
+  echo "==> AICODING_GATEWAY_KEY 未设置，自动签发本地 Key"
+  AICODING_GATEWAY_KEY="$(
+    cd "$ROOT/L1-model-gateway" && .venv/bin/python -m gateway keys create --tenant local --name smoke 2>/dev/null \
+      | python3 -c "import json,sys; print(json.load(sys.stdin)['key'])"
+  )"
+  export AICODING_GATEWAY_KEY
+  echo "  key=${AICODING_GATEWAY_KEY:0:14}...（本次进程与会话有效，可 export 复用）"
+fi
+echo "$AICODING_GATEWAY_KEY" >"$RUN_DIR/gateway_key"
+
+# L2 首次运行需要 agent.toml（示例配置已启用 calc MCP Server）
+if [ ! -f "$ROOT/L2-agent-runtime/agent.toml" ]; then
+  cp "$ROOT/L2-agent-runtime/docs/config.example.toml" "$ROOT/L2-agent-runtime/agent.toml"
+  echo "  已生成 L2 agent.toml（含 calc MCP Server）"
+fi
+
+start_layer l2 8200 L2-agent-runtime \
+  .venv/bin/agent serve --host 127.0.0.1 --port 8200
+start_layer l3 8300 L3-workflow-orchestration \
+  .venv/bin/python -m workflow_engine serve
+start_layer l4 8400 L4-application-knowledge \
+  .venv/bin/python -m app_server
+
+wait_health L2 http://127.0.0.1:8200 30
+wait_health L3 http://127.0.0.1:8300 30
+wait_health L4 http://127.0.0.1:8400 30
+wait_health L0 http://127.0.0.1:8000 90
+
+# L0 /healthz 可能早于模型加载完成就绪，做一次 1-token 预热请求确认模型可用
+for _ in $(seq 1 90); do
+  if curl -fsS -m 30 http://127.0.0.1:8000/v1/chat/completions \
+      -H 'Content-Type: application/json' \
+      -d '{"model":"qwen3-0.6b","messages":[{"role":"user","content":"/no_think hi"}],"max_tokens":1}' \
+      >/dev/null 2>&1; then
+    echo "  L0 model ready"
+    break
+  fi
+  sleep 1
+done
+
+cat >"$RUN_DIR/env.sh" <<EOF
+export AICODING_TRACE_DIR='$AICODING_TRACE_DIR'
+export AICODING_GATEWAY_URL='$AICODING_GATEWAY_URL'
+export AICODING_GATEWAY_KEY='$AICODING_GATEWAY_KEY'
+export AICODING_AGENT_URL='$AICODING_AGENT_URL'
+export AICODING_WORKFLOW_URL='$AICODING_WORKFLOW_URL'
+export AICODING_DEFAULT_MODEL='$AICODING_DEFAULT_MODEL'
+EOF
+echo "✅ L0–L4 已就绪（环境变量已写入 $RUN_DIR/env.sh）"
