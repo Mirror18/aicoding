@@ -147,7 +147,7 @@ L5 评测飞轮：调用 L2 / L3 跑评测用例 → 读取统一 Trace 目录 �
 
 - REST API：`/v1/spaces*`（含 `POST /v1/spaces/{space_id}/reindex` 重新切块索引）、`/v1/apps/rag/*`、`/v1/tasks*`、
   `GET /v1/system/info`、`GET /v1/system/downstream`（统一 `services` 探活结构，保留 `l1/l2/l3` 兼容键）
-- 自带工作台 `L4-application-knowledge/web`（:8080）；根目录统一管理后台 `admin/`（:8080）聚合 L0–L5 控制台
+- 统一全栈控制台 `admin/`（:8080）聚合业务前台工作台（RAG 问答 / Deep Research / Coding Agent / 模型游乐场）与 L0–L5 管控后台
 - 通过 `AICODING_GATEWAY_URL` / `AICODING_AGENT_URL` / `AICODING_WORKFLOW_URL` 调用下层
 - 任务编排（状态机/持久化/人工审批）统一委托 L3 工作流：L4 注册 `wf_l4_task` / `wf_l4_task_approval`，
   L3 通过内部回调 `/internal/orchestration/tasks/{execute,finalize}` 驱动 L4 执行 Profile 与落定审批；

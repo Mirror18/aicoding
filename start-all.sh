@@ -29,11 +29,11 @@ done
 source "$RUN_DIR/env.sh"
 
 if [ "$WITH_WEB" = "1" ]; then
-  echo "==> 启动 L4 Web 工作台（:8080）"
+  echo "==> 启动 aicoding 统一全栈控制台（:8080）"
   if curl -fsS -m 2 http://127.0.0.1:8080/ >/dev/null 2>&1; then
     echo "  web (:8080) already up"
   else
-    WEB_DIR="$ROOT/L4-application-knowledge/web"
+    WEB_DIR="$ROOT/admin"
     if [ ! -d "$WEB_DIR/node_modules" ]; then
       echo "  ⚠️ 未安装前端依赖，跳过 Web：cd $WEB_DIR && npm install（或 pnpm install）"
     else
@@ -60,6 +60,6 @@ echo "  L1 模型网关      http://127.0.0.1:8100"
 echo "  L2 Agent 运行时  http://127.0.0.1:8200"
 echo "  L3 工作流编排    http://127.0.0.1:8300"
 echo "  L4 API           http://127.0.0.1:8400"
-[ "$WITH_WEB" = "1" ] && echo "  L4 Web 工作台    http://127.0.0.1:8080"
+[ "$WITH_WEB" = "1" ] && echo "  统一全栈控制台  http://127.0.0.1:8080"
 echo "  环境变量：source .run/env.sh   （VS Code 可读 .run/env）"
 echo "  日志：.run/logs/    停止：./scripts/down.sh"

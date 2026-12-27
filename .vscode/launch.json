@@ -112,28 +112,28 @@
       }
     },
     {
-      "name": "L4: Web 前端（Vite :8080）",
+      "name": "Admin: 全栈前端控制台（Vite :8080）",
       "type": "node",
       "request": "launch",
-      "runtimeExecutable": "${workspaceFolder}/L4-application-knowledge/web/node_modules/.bin/vite",
+      "runtimeExecutable": "${workspaceFolder}/admin/node_modules/.bin/vite",
       "runtimeArgs": [
         "--host",
         "0.0.0.0",
         "--port",
         "8080"
       ],
-      "cwd": "${workspaceFolder}/L4-application-knowledge/web",
+      "cwd": "${workspaceFolder}/admin",
       "console": "integratedTerminal",
       "skipFiles": [
         "<node_internals>/**"
       ]
     },
     {
-      "name": "L4: Web 浏览器（Chrome 打开 :8080）",
+      "name": "Admin: 浏览器（Chrome 打开 :8080）",
       "type": "chrome",
       "request": "launch",
       "url": "http://127.0.0.1:8080",
-      "webRoot": "${workspaceFolder}/L4-application-knowledge/web"
+      "webRoot": "${workspaceFolder}/admin"
     }
   ],
   "compounds": [
@@ -145,7 +145,7 @@
         "L2: Agent 运行时",
         "L3: 工作流编排",
         "L4: 应用与知识层 API",
-        "L4: Web 前端（Vite :8080）"
+        "Admin: 全栈前端控制台（Vite :8080）"
       ],
       "stopAll": true
     }
