@@ -80,13 +80,15 @@
 ### 待收敛（L4 内核能力）
 
 1. **嵌入不是语义向量（P1）**：`core/spaces/embeddings.py` 用 blake2b 哈希 trick（256 维），Dense 路近似词面匹配；`embedding_dim` 强校验 `== 256` 且与 `vector(256)` schema 绑死。
-   - 建议：抽 `EmbeddingProvider` 端口（哈希实现作离线兜底），可切 BGE / L0 `/v1/embeddings` / 云端 API；维度改迁移可配。
+   - 建议：走 L1 统一出口——L0 扩 `/v1/embeddings`，L1 增路由/计费/模型类型/云端 embedding，L4 抽 `EmbeddingProvider` 客户端（哈希作 mock/离线兜底）；维度改迁移可配。
 2. **缺上下文预算管理（P1）**：证据仅按 `max_chars` 截断，RAG 历史固定最近 10 条，无按模型窗口分摊。
-   - 建议：Runtime 层加 `BudgetedContext`，按模型窗口与 L1 usage 分配 system / 证据 / 历史 / 输出预算。
+   - 建议：L1 提供能力层（backend `context_window`/`max_output_tokens`、`/v1/models` 返回 `context_length`、超窗 `400 context_length_exceeded`、新增 `POST /v1/count_tokens`）；L4 Runtime 加 `BudgetedContext` 按窗口分配 system / 证据 / 历史 / 输出预算。
 3. **检索策略不可调（P2）**：融合权重写死 0.5/0.5，无 reranker / 查询改写 / 检索缓存。
-   - 建议：权重、reranker、元数据过滤做成 `SpaceEngine` 可选策略参数。
+   - 建议：L4 `SpaceEngine` 接 `SearchOptions`（权重/元数据过滤）、可选查询改写、带索引版本的检索缓存；rerank 走 L1 新增 `/v1/rerank`，L4 召回 `top_k×3` 后重排。
 4. **校验只到格式级（P2）**：`Verifier` 只校验 `[n]` 编号与代码行号存在性，不判语义蕴含；指标口径需区分「引用正确率」与「事实正确率」。
-   - 建议：保留格式校验为必做层，新增可选 `EntailmentVerifier` 端口。
+   - 建议：保留格式校验为必做层，新增 `EntailmentVerifier` 端口；**`NLIVerifier` 默认开启**（走 L1 `/v1/rerank` 支持分），LLM 判定可选；结果只标注不删改。
+
+> **降级不得静默（适用于以上 4 项全部降级路径）**：任何兜底/降级分支必须输出结构化 `warning` 日志（`event="degrade"` + `component`/`reason`/`fallback`/`trace_id`）、写一条 `name="degrade.<component>"` 的 Trace 事件、并在结果/步骤 `output_payload.degraded` 标注；同一原因首次 INFO 一次性、后续 DEBUG。embedding 生产默认不静默回退哈希向量，需 `AICODING_ALLOW_HASH_FALLBACK=true` 显式开启。
 
 > 完整内核能力清单与缺口见 [`layer-replacement-guide.md`](layer-replacement-guide.md) §6.5 与
 > `L4-application-knowledge/docs/explanation/kernel-profile-architecture.md` 第四节。

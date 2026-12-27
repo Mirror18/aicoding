@@ -70,6 +70,20 @@ enabled = true
 | `/admin/traces*` 查询与 Span 树 | `gateway/trace_query.py` 读共享 JSONL，admin 借用 | 迁至独立 `trace-service`（见 §7），或在新网关加兼容端点 |
 | `X-Cost-Usd` 响应头 | L4 优先读该头，避免重复维护单价表 | 新网关需回传该头，或由转换层补 |
 
+**新增模型能力的替换兼容面**（均属 OpenAI 兼容网关通用能力，非 L1 特有业务逻辑；换 LiteLLM / One API 时按下表对应）：
+
+| 新增能力 | 在 L1 中的定位 | 替换为 LiteLLM / One API 时要补什么 |
+|---|---|---|
+| `POST /v1/embeddings` | 嵌入生成路由/计费/模型类型 | LiteLLM、One API 原生支持；确认 backend `models` 包含 embedding 模型及 embedding 单价 |
+| `/v1/models` 带 `context_length` / `max_output_tokens` | 模型能力元数据 | 映射到 LiteLLM `model_info` 的 `max_input_tokens` / `max_output_tokens`；**L4 必须做「读不到就回退配置 `AICODING_MODEL_CONTEXT_WINDOW` / 默认值」的降级** |
+| `POST /v1/count_tokens` | 按模型精确算 token 数 | 非 OpenAI 标准端点；LiteLLM 用 `token_counter`，不暴露时 **L4 退回本地估算**（`AICODING_TOKENIZER=local`） |
+| `POST /v1/rerank` | cross-encoder 重排与 NLI 支持分 | LiteLLM 支持 rerank；L1 内部按 `type=rerank` 后端适配各家字段，**对外统一返回 `{results:[{index, relevance_score}]}`**，L4 只认这个归一化契约 |
+
+**L4 侧强制约定（避免写死在自研 L1 上）**：以上四项全部走「**能力探测 + 可降级**」——启动/首次调用时探测能力，探测不到就用配置/本地兜底，不得让 L4 因 L1 缺端点而直接失败。
+
+**降级不得静默**：每一次兜底/降级分支必须输出结构化 `warning` 日志（含 `event="degrade"`、`component`、`reason`、`fallback`、`trace_id`），并写一条 `kind="tool"` 的 Trace 事件（`name="degrade.<component>"`）与在结果/步骤 `output_payload` 里标 `degraded` 字段；同一原因首次打 INFO 一次性日志、后续降 DEBUG，避免刷屏。
+**例外（不可兜底的场景）**：embedding 生产环境默认不静默回退哈希向量，需显式 `AICODING_ALLOW_HASH_FALLBACK=true` 才允许（避免“指数退化成词面匹配”而无人察觉）。
+
 **层内可插拔点**：`gateway/backends/base.py::BackendClient` 是后端适配协议；新增一种上游协议只需加一个 `backends/*.py`，不动路由/鉴权/计费。
 
 **候选**：LiteLLM（OpenAI 兼容代理，最接近）、One API / new-api（渠道与 Key 管理完整）、APISIX（若侧重网关侧限流与路由）。
@@ -199,10 +213,10 @@ L4 **不是基础设施层，而是产品交付层**。它回答的问题是：�
 
 | 优先级 | 缺口 | 现状 | 建议 |
 |---|---|---|---|
-| P1 | 嵌入不是语义向量 | 哈希向量；`embedding_dim` 硬校验 `== 256`，与 `vector(256)` schema 绑死 | 抽 `EmbeddingProvider` 端口：保留哈希作离线兜底，可切 BGE / L0 `/v1/embeddings` / 云端 API；维度改迁移可配 |
-| P1 | 缺上下文预算管理 | 证据按字符截断；RAG 历史固定最近 10 条；无按模型窗口分摊 | Runtime 层加 `BudgetedContext`，按模型窗口与 L1 usage 分配 system/证据/历史/输出预算 |
-| P2 | 检索策略不可调 | 融合权重写死 0.5/0.5；无 reranker / 查询改写 / 缓存 | 把权重、reranker、元数据过滤做成 `SpaceEngine` 可选策略参数 |
-| P2 | 校验只到格式级 | 只核验引用编号与行号存在性 | 保留格式校验为必做层，新增可选 `EntailmentVerifier` 端口；指标口径需区分「引用正确率」与「事实正确率」 |
+| P1 | 嵌入不是语义向量 | 哈希向量；`embedding_dim` 硬校验 `== 256`，与 `vector(256)` schema 绑死 | L0 扩 `/v1/embeddings` + L1 路由/计费/模型类型/云端 embedding + L4 `EmbeddingProvider` 客户端（哈希作 mock/离线兜底）；维度改迁移可配 |
+| P1 | 缺上下文预算管理 | 证据按字符截断；RAG 历史固定最近 10 条；L1 无 `context_window` 元数据 | L1：backend 配 `context_window`/`max_output_tokens`、`/v1/models` 返回 `context_length`、超窗报 `400 context_length_exceeded`、新增 `POST /v1/count_tokens`；L4：Runtime 加 `BudgetedContext`，按窗口与优先级分配 system/证据/历史/输出预算 |
+| P2 | 检索策略不可调 | 融合权重写死 0.5/0.5；无 reranker / 查询改写 / 缓存 | L4：`SearchOptions`（权重/元数据过滤）、可选查询改写、带索引版本的检索缓存；L1：新增 `/v1/rerank` 路由，L4 召回 `top_k×3` 后重排 |
+| P2 | 校验只到格式级 | 只核验引用编号与行号存在性 | 格式层必做；新增 `EntailmentVerifier` 端口，**`NLIVerifier` 默认开启**（走 L1 `/v1/rerank`），LLM 判定可选；结果只标注不删改，指标区分「引用正确率」与「事实正确率」 |
 | P3 | 多租户强制隔离 | `tenant_id` 仅落字段、API 不鉴权（当前仅 L1 做鉴权） | 需另立鉴权体系时一并做 |
 | P3 | 长期/会话记忆 | 仅 `chat_threads` + 最近 10 条消息 | 与 L2 记忆能力边界对齐后再做 |
 | P3 | 多模态 | `chunk_text`/`tokenize` 仅处理纯文本 | 后续接成熟解析器 |
