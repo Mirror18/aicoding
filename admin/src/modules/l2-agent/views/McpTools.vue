@@ -1,25 +1,19 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from "vue";
-import { apiRequest, errorMessage } from "@/shared/api/client";
+import { onMounted, reactive, ref } from "vue";
+import { errorMessage } from "@/shared/api/client";
 import PBadge from "@/shared/primer/PBadge.vue";
 import PButton from "@/shared/primer/PButton.vue";
 import PCard from "@/shared/primer/PCard.vue";
 import PTable, { type TableColumn } from "@/shared/primer/PTable.vue";
 import { PDrawer, PSchemaForm } from "@/shared/widgets";
-import { useCredentialsStore, useEndpointsStore } from "@/host/stores/env";
+import { useMcpTools, type McpToolDto } from "../composables/useMcpTools";
 
-const endpoints = useEndpointsStore();
-const credentials = useCredentialsStore();
-const api = (path: string, opts: Record<string, any> = {}) =>
-  apiRequest(endpoints.endpoints.l2, path, { token: credentials.credentials.l2, ...opts });
+const { servers, tools, loading, error, connectedCount, loadTools, probeTool } = useMcpTools();
 
-const data = ref<{ servers: any[]; tools: any[] }>({ servers: [], tools: [] });
-const loading = ref(false);
-const error = ref("");
 const expanded = reactive<Record<string, boolean>>({});
 
 const probeOpen = ref(false);
-const probeTarget = ref<any>(null);
+const probeTarget = ref<McpToolDto | null>(null);
 const probeArgs = ref<Record<string, any>>({});
 const probing = ref(false);
 const probeResult = ref<any>(null);
@@ -32,23 +26,8 @@ const columns: TableColumn[] = [
   { key: "actions", label: "操作", width: "160px" },
 ];
 
-const connectedCount = computed(() => data.value.servers.filter((s) => s.connected).length);
-
-async function load() {
-  loading.value = true;
-  error.value = "";
-  try {
-    data.value = await api("/admin/mcp/tools");
-  } catch (err) {
-    error.value = errorMessage(err);
-  } finally {
-    loading.value = false;
-  }
-}
-
-function openProbe(tool: any) {
+function openProbe(tool: McpToolDto) {
   probeTarget.value = tool;
-  // 提取默认值
   const initialArgs: Record<string, any> = {};
   const propsObj = tool.parameters?.properties || {};
   for (const [k, v] of Object.entries(propsObj) as [string, any][]) {
@@ -67,10 +46,7 @@ async function runProbe() {
   probeResult.value = null;
   try {
     const tool = probeTarget.value;
-    probeResult.value = await api(
-      `/admin/mcp/tools/${encodeURIComponent(tool.server)}/${encodeURIComponent(tool.tool)}/probe`,
-      { method: "POST", body: { arguments: probeArgs.value } },
-    );
+    probeResult.value = await probeTool(tool.server, tool.tool, probeArgs.value);
   } catch (err) {
     probeResult.value = { error: errorMessage(err) };
   } finally {
@@ -86,7 +62,7 @@ function pretty(value: any) {
   }
 }
 
-onMounted(() => void load());
+onMounted(() => void loadTools());
 </script>
 
 <template>
@@ -98,14 +74,14 @@ onMounted(() => void load());
           实时加载 L2 Agent 的全部 MCP Servers 和外挂工具 · 支持基于 Schema 自动生成探测入参表单
         </p>
       </div>
-      <PButton size="sm" :loading="loading" @click="load()">刷新数据</PButton>
+      <PButton size="sm" :loading="loading" @click="loadTools()">刷新数据</PButton>
     </div>
     <div v-if="error" class="gh-error-box">{{ error }}</div>
 
-    <PCard title="MCP Servers 健康探活状态" :subtitle="`${connectedCount} / ${data.servers.length} 服务在线`">
-      <div v-if="!data.servers.length" class="gh-empty">暂无 MCP Server 配置（见 L2 agent.toml 的 mcp_servers）</div>
+    <PCard title="MCP Servers 健康探活状态" :subtitle="`${connectedCount} / ${servers.length} 服务在线`">
+      <div v-if="!servers.length" class="gh-empty">暂无 MCP Server 配置（见 L2 agent.toml 的 mcp_servers）</div>
       <div v-else class="grid gap-2 md:grid-cols-3">
-        <div v-for="s in data.servers" :key="s.name" class="rounded-md border p-3" style="border-color: var(--border)">
+        <div v-for="s in servers" :key="s.name" class="rounded-md border p-3" style="border-color: var(--border)">
           <div class="flex items-center justify-between gap-2">
             <span class="gh-mono text-xs font-semibold">{{ s.name }}</span>
             <PBadge :tone="s.connected ? 'success' : s.unavailable ? 'danger' : 'neutral'">
@@ -119,14 +95,14 @@ onMounted(() => void load());
       </div>
     </PCard>
 
-    <PCard title="工具定义与参数 Schema" :subtitle="`共发现 ${data.tools.length} 个已注册工具`">
-      <PTable :columns="columns" :rows="data.tools" :row-key="'canonical_name'" empty-text="暂无已注册 MCP 工具">
+    <PCard title="工具定义与参数 Schema" :subtitle="`共发现 ${tools.length} 个已注册工具`">
+      <PTable :columns="columns" :rows="tools" :row-key="'canonical_name'" empty-text="暂无已注册 MCP 工具">
         <template #cell-actions="{ row }">
           <div class="flex items-center gap-1.5">
             <PButton size="xs" @click="expanded[row.canonical_name] = !expanded[row.canonical_name]">
               {{ expanded[row.canonical_name] ? "收起 Schema" : "查看 Schema" }}
             </PButton>
-            <PButton size="xs" variant="accent" @click="openProbe(row)">探测调试</PButton>
+            <PButton size="xs" variant="accent" @click="openProbe(row as McpToolDto)">探测调试</PButton>
           </div>
         </template>
         <template #cell-description="{ row }">
@@ -134,7 +110,7 @@ onMounted(() => void load());
         </template>
       </PTable>
 
-      <div v-for="tool in data.tools.filter((t) => expanded[t.canonical_name])" :key="`schema-${tool.canonical_name}`" class="mt-3 rounded border p-3" :style="{ borderColor: 'var(--border)', background: 'var(--bg)' }">
+      <div v-for="tool in tools.filter((t) => expanded[t.canonical_name])" :key="`schema-${tool.canonical_name}`" class="mt-3 rounded border p-3" :style="{ borderColor: 'var(--border)', background: 'var(--bg)' }">
         <div class="flex items-center justify-between mb-2">
           <span class="gh-mono text-xs font-semibold text-blue-400">{{ tool.canonical_name }}</span>
           <span class="text-[11px]" :style="{ color: 'var(--muted)' }">JSON Schema 原型</span>

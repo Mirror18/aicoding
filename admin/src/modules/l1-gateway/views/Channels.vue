@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from "vue";
-import { apiRequest, errorMessage } from "@/shared/api/client";
 import PBadge from "@/shared/primer/PBadge.vue";
 import PButton from "@/shared/primer/PButton.vue";
 import PCard from "@/shared/primer/PCard.vue";
@@ -8,28 +7,29 @@ import PFormField from "@/shared/primer/PFormField.vue";
 import PTable, { type TableColumn } from "@/shared/primer/PTable.vue";
 import PToggle from "@/shared/primer/PToggle.vue";
 import { PDrawer, PKeyValueEditor, PTagInput } from "@/shared/widgets";
-import { useCredentialsStore, useEndpointsStore } from "@/host/stores/env";
-import type { BackendChannelDto, BackendPresetDto, ChannelFormViewModel } from "../domain/channel.types";
+import type { BackendChannelDto, ChannelFormViewModel } from "../domain/channel.types";
 import {
-  channelFormToPayload,
   createDefaultChannelForm,
   dtoToChannelForm,
   presetToChannelForm,
-  validateChannelForm,
 } from "../domain/channel.adapter";
+import { useChannelManagement } from "../composables/useChannelManagement";
 
-const endpoints = useEndpointsStore();
-const credentials = useCredentialsStore();
-const api = (path: string, opts: Record<string, any> = {}) =>
-  apiRequest(endpoints.endpoints.l1, path, { token: credentials.credentials.l1, ...opts });
-
-const backends = ref<BackendChannelDto[]>([]);
-const presets = ref<BackendPresetDto[]>([]);
-const loading = ref(false);
-const error = ref("");
-const notice = ref("");
-const pings = reactive<Record<string, any>>({});
-const pinging = reactive<Record<string, boolean>>({});
+const {
+  backends,
+  presets,
+  loading,
+  error,
+  notice,
+  pings,
+  pinging,
+  stats,
+  loadChannels,
+  pingChannel,
+  toggleChannelEnabled,
+  removeChannel,
+  saveChannel,
+} = useChannelManagement();
 
 const drawerOpen = ref(false);
 const editingName = ref<string | null>(null);
@@ -51,39 +51,10 @@ const columns: TableColumn[] = [
   { key: "actions", label: "操作", width: "220px" },
 ];
 
-const stats = computed(() => {
-  const total = backends.value.length;
-  const enabled = backends.value.filter((b) => b.enabled).length;
-  const cooling = backends.value.filter((b) => b.cooling_down).length;
-  const l0 = backends.value.filter((b) => b.type === "l0").length;
-  return { total, enabled, cooling, l0 };
-});
-
 const drawerTitle = computed(() => (editingName.value ? `编辑渠道 · ${editingName.value}` : "动态接入新上游渠道"));
 const drawerSubtitle = computed(() =>
   editingName.value ? "实时调整上游供应商连接参数、模型别名与权重分配" : "通过图形化配置快速挂载外部模型渠道或本地自研 L0 引擎",
 );
-
-function showNotice(msg: string) {
-  notice.value = msg;
-  window.setTimeout(() => {
-    if (notice.value === msg) notice.value = "";
-  }, 4000);
-}
-
-async function load() {
-  loading.value = true;
-  error.value = "";
-  try {
-    const [b, p] = await Promise.all([api("/admin/backends"), api("/admin/backend-presets")]);
-    backends.value = b.backends || [];
-    presets.value = p.presets || [];
-  } catch (err) {
-    error.value = errorMessage(err);
-  } finally {
-    loading.value = false;
-  }
-}
 
 function openCreate() {
   editingName.value = null;
@@ -110,68 +81,20 @@ function openEdit(row: BackendChannelDto | Record<string, any>) {
 
 async function submitForm() {
   formError.value = "";
-  const isEditing = Boolean(editingName.value);
-  const validation = validateChannelForm(form, isEditing);
-  if (!validation.valid) {
-    formError.value = validation.errorSummary || "表单校验未通过，请检查高亮字段";
-    return;
-  }
-
-  const payload = channelFormToPayload(form);
   saving.value = true;
   try {
-    if (editingName.value) {
-      const { name: _name, ...patch } = payload;
-      await api(`/admin/backends/${encodeURIComponent(editingName.value)}`, { method: "PATCH", body: patch });
-      showNotice(`渠道 ${editingName.value} 已更新并热重载路由池`);
-    } else {
-      await api("/admin/backends", { method: "POST", body: payload });
-      showNotice(`渠道 ${payload.name} 已新增并热重载路由池`);
+    const res = await saveChannel(form, editingName.value);
+    if (!res.ok) {
+      formError.value = res.error || "保存失败";
+      return;
     }
     drawerOpen.value = false;
-    await load();
-  } catch (err) {
-    formError.value = errorMessage(err);
   } finally {
     saving.value = false;
   }
 }
 
-async function toggleEnabled(row: BackendChannelDto | Record<string, any>) {
-  try {
-    await api(`/admin/backends/${encodeURIComponent(row.name)}`, {
-      method: "PATCH",
-      body: { enabled: !row.enabled },
-    });
-    await load();
-  } catch (err) {
-    error.value = errorMessage(err);
-  }
-}
-
-async function ping(row: BackendChannelDto | Record<string, any>) {
-  pinging[row.name] = true;
-  try {
-    pings[row.name] = await api(`/admin/backends/${encodeURIComponent(row.name)}/test`, { method: "POST" });
-  } catch (err) {
-    pings[row.name] = { ok: false, error: errorMessage(err), latency_ms: null, models: [] };
-  } finally {
-    pinging[row.name] = false;
-  }
-}
-
-async function remove(row: BackendChannelDto | Record<string, any>) {
-  if (!window.confirm(`确认移除渠道 ${row.name}？删除后历史 usage 记录保留，但该渠道不再参与路由。`)) return;
-  try {
-    await api(`/admin/backends/${encodeURIComponent(row.name)}`, { method: "DELETE" });
-    showNotice(`渠道 ${row.name} 已删除`);
-    await load();
-  } catch (err) {
-    error.value = errorMessage(err);
-  }
-}
-
-onMounted(() => void load());
+onMounted(() => void loadChannels());
 </script>
 
 <template>
@@ -185,7 +108,7 @@ onMounted(() => void load());
         </p>
       </div>
       <div class="flex items-center gap-2">
-        <PButton size="sm" :loading="loading" @click="load()">刷新列表</PButton>
+        <PButton size="sm" :loading="loading" @click="loadChannels()">刷新列表</PButton>
         <PButton size="sm" variant="accent" @click="openCreate()">+ 添加新渠道</PButton>
       </div>
     </div>
@@ -226,7 +149,7 @@ onMounted(() => void load());
         </template>
 
         <template #cell-enabled="{ row }">
-          <PToggle :model-value="row.enabled" @update:model-value="toggleEnabled(row)" />
+          <PToggle :model-value="row.enabled" @update:model-value="toggleChannelEnabled(row as BackendChannelDto)" />
         </template>
 
         <template #cell-models="{ row }">
@@ -259,9 +182,9 @@ onMounted(() => void load());
 
         <template #cell-actions="{ row }">
           <div class="flex items-center gap-1.5">
-            <PButton size="xs" :loading="pinging[row.name]" @click="ping(row)">探活</PButton>
+            <PButton size="xs" :loading="pinging[row.name]" @click="pingChannel(row.name)">探活</PButton>
             <PButton size="xs" @click="openEdit(row)">配置</PButton>
-            <PButton size="xs" variant="danger" @click="remove(row)">删除</PButton>
+            <PButton size="xs" variant="danger" @click="removeChannel(row.name)">删除</PButton>
           </div>
           <!-- 探活即时结果 -->
           <div v-if="pings[row.name]" class="gh-mono mt-1 text-[10px]" :style="{ color: pings[row.name].ok ? 'var(--success)' : 'var(--danger)' }">
