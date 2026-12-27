@@ -68,6 +68,7 @@ npm run preview  # 预览 dist
 
 本项目严格遵循 **模块化整洁架构（Modular Clean Architecture for Vue 3, MCA-Vue3）**：
 - 架构决策与规范文档：[`docs/adr/0002-前端架构分层与工程解耦选型.md`](../docs/adr/0002-前端架构分层与工程解耦选型.md)
-- 各业务模块贯彻四层解耦：`views/` (纯表现) → `composables/` (用例与状态流) → `domain/` (核心业务规则与实体) → `api/adapter/` (接口与防腐转换层)。
+- 各业务模块贯彻四层解耦：`views/` (纯表现) → `composables/` (用例与状态流) → `domain/` (核心业务规则与实体) → `api/` (接口与防腐转换层)。
 - 单向依赖铁律：UI 只消费 Composable，领域层不依赖 Vue/网络库，外部数据通过 Adapter 防腐隔离。
+- **自动化守护**：`npm run check:arch` 静态校验分层依赖边界，并已接入 `npm run build` 流水线，违反铁律将直接阻断构建。
 

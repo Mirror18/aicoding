@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host 0.0.0.0 --port 8080",
-    "build": "vue-tsc --noEmit && vite build",
+    "check:arch": "node scripts/check-architecture.mjs",
+    "build": "vue-tsc --noEmit && vite build && npm run check:arch",
     "preview": "vite preview --host 0.0.0.0 --port 8080"
   },
   "dependencies": {
