@@ -9,7 +9,7 @@ import PToggle from "@/shared/primer/PToggle.vue";
 import POcticon from "@/shared/primer/POcticon.vue";
 import { PTagInput } from "@/shared/widgets";
 import RunInspector from "../components/RunInspector.vue";
-import { useCredentialsStore, useEndpointsStore } from "@/host/stores/env";
+import { useCredentialsStore, useEndpointsStore } from "@/shared/stores/env";
 
 const endpoints = useEndpointsStore();
 const credentials = useCredentialsStore();

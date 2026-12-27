@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from "vue";
 import { apiRequest, errorMessage, streamSSE } from "@/shared/api/client";
-import { useCredentialsStore, useEndpointsStore } from "@/host/stores/env";
+import { useCredentialsStore, useEndpointsStore } from "@/shared/stores/env";
 import PBadge from "@/shared/primer/PBadge.vue";
 
 const endpoints = useEndpointsStore();

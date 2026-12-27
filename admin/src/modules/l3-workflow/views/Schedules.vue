@@ -8,7 +8,7 @@ import PFormField from "@/shared/primer/PFormField.vue";
 import PModal from "@/shared/primer/PModal.vue";
 import PTable, { type TableColumn } from "@/shared/primer/PTable.vue";
 import { PSchemaForm } from "@/shared/widgets";
-import { useCredentialsStore, useEndpointsStore } from "@/host/stores/env";
+import { useCredentialsStore, useEndpointsStore } from "@/shared/stores/env";
 
 const endpoints = useEndpointsStore();
 const credentials = useCredentialsStore();

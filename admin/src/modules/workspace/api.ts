@@ -1,7 +1,7 @@
 /** Workspace API 客户端：封装 L4 任务、空间、RAG、Research、Coding 及 SSE 事件流订阅。 */
 
 import { apiRequest, buildUrl } from "@/shared/api/client";
-import { useCredentialsStore, useEndpointsStore } from "@/host/stores/env";
+import { useCredentialsStore, useEndpointsStore } from "@/shared/stores/env";
 import type {
   AppType,
   ConnectionMode,

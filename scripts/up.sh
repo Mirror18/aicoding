@@ -36,6 +36,10 @@ export AICODING_OPS_URL="${AICODING_OPS_URL:-http://127.0.0.1:8090}"
 export AICODING_DEFAULT_MODEL="${AICODING_DEFAULT_MODEL:-qwen3-0.6b}"
 export AICODING_LLM_MODE="${AICODING_LLM_MODE:-l1}"
 
+export AICODING_ADMIN_TOKEN="${AICODING_ADMIN_TOKEN:-}"
+
+export AICODING_L0_URL="${AICODING_L0_URL:-http://127.0.0.1:8000/v1}"
+
 healthy() { curl -fsS -m 2 "$1/healthz" >/dev/null 2>&1; }
 
 wait_health() {
@@ -66,12 +70,27 @@ echo "==> 启动 L0–L4（trace_dir=$AICODING_TRACE_DIR）"
 # L0 推理引擎（模型加载较慢，先起）
 start_layer l0 8000 L0-inference-engine \
   .venv/bin/python cli.py serve --host 127.0.0.1 --port 8000 --model models/Qwen3-0.6B
-# L1 模型网关首次运行生成 gateway.toml（示例配置含 L0 本地后端）
+# L1 模型网关默认不启用任何后端（可脱离 L0 独立启动）；
+# 本一键脚本拉起 L0，因此显式把 l0-local 渠道写入 L1 数据库并启用
 if [ ! -f "$ROOT/L1-model-gateway/gateway.toml" ]; then
   cp "$ROOT/L1-model-gateway/docs/config.example.toml" "$ROOT/L1-model-gateway/gateway.toml"
-  echo "  已生成 L1 gateway.toml（含 l0-local 后端）"
+  echo "  已生成 L1 gateway.toml（默认无启用后端，由本脚本按需启用）"
 fi
 export AICODING_GATEWAY_CONFIG="${AICODING_GATEWAY_CONFIG:-$ROOT/L1-model-gateway/gateway.toml}"
+# seed_backends 已有同名记录时保留数据库值，因此通过 CLI 显式替换以应用 AICODING_L0_URL
+L0_BACKEND_JSON="$RUN_DIR/l0_backend.json"
+python3 -c '
+import json, os, sys
+json.dump([{
+    "name": "l0-local", "type": "l0",
+    "base_url": os.environ["AICODING_L0_URL"],
+    "api_key_env": "", "models": [os.environ.get("AICODING_DEFAULT_MODEL", "qwen3-0.6b")],
+    "priority": 10, "weight": 1, "timeout_s": 120.0,
+    "price_input_per_1m_usd": 0.0, "price_output_per_1m_usd": 0.0,
+    "enabled": True,
+}], open(sys.argv[1], "w", encoding="utf-8"), ensure_ascii=False)
+' "$L0_BACKEND_JSON"
+( cd "$ROOT/L1-model-gateway" && .venv/bin/python -m gateway backends set "$L0_BACKEND_JSON" ) >/dev/null
 start_layer l1 8100 L1-model-gateway \
   .venv/bin/python -m gateway serve
 wait_health L1 http://127.0.0.1:8100 30

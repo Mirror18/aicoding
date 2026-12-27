@@ -24,9 +24,12 @@ L5 评测飞轮：调用 L2 / L3 跑评测用例 → 读取统一 Trace 目录 �
 
 - **模型协议**：所有模型调用一律走 OpenAI 兼容协议（`/v1/chat/completions`、`/v1/models`）。
   L2–L5 只认 L1 网关（通过环境变量配置），不直连 L0 或云端；L0/Ollama/云端只作为 L1 的后端。
-- **鉴权**：`Authorization: Bearer <API_KEY>`。L1 签发与校验 Key；上层通过环境变量注入。
+- **鉴权**：仅 L1 网关数据面做 `Authorization: Bearer <API_KEY>` 鉴权（L1 签发与校验 Key，上层通过环境变量注入）；其他层当前不做鉴权。
 - **健康检查**：每个 HTTP 服务都提供 `GET /healthz`，返回 `200 {"status":"ok"}`。
 - **追踪**：每层把事件以 JSONL 追加到 `$AICODING_TRACE_DIR`（默认仓库根 `./traces/`）；
+  各层 `.env` 的 `../traces` 按层目录解析，从任意工作目录单独启动均落到同一 Trace 目录；
+  `kind` 白名单统一为 `llm`/`tool`/`agent_run`/`workflow_step`/`workflow_run`/`approval`/`eval`/`app_task`，
+  时间戳统一为秒级 UTC `YYYY-MM-DDTHH:MM:SSZ`。
   请求头 `X-Trace-Id` 贯穿整条调用链，缺失时由入口层生成并向下传递。
 - **配置**：全部通过环境变量注入，默认值指向本机端口，便于一键串联。
 
@@ -57,6 +60,11 @@ L5 评测飞轮：调用 L2 / L3 跑评测用例 → 读取统一 Trace 目录 �
 | `AICODING_L5_URL` | `http://127.0.0.1:8500` | 管理后台（L5 报表服务） |
 | `AICODING_OPS_URL` | `http://127.0.0.1:8090` | 管理后台（根目录运维代理） |
 | `AICODING_DATABASE_URL` | `postgresql://aicoding:aicoding@127.0.0.1:55432/aicoding` | L1–L4 通用数据库兜底（层专属变量优先） |
+| `AICODING_L0_URL` | `http://127.0.0.1:8000/v1` | L1 本地后端预设地址（`scripts/up.sh` 启用 `l0-local` 渠道时使用） |
+| `AICODING_ORCHESTRATOR_MODE` | `l3` | L4 任务编排模式：`l3` 委托 L3 工作流，`local` 为 L4 进程内轻量编排（脱离 L3 独立运行） |
+| `AICODING_L4_WORKFLOW_DIRECT` / `AICODING_L4_WORKFLOW_APPROVAL` | `wf_l4_task` / `wf_l4_task_approval` | L4 注册到 L3 的工作流 ID（多实例隔离） |
+| `AICODING_SANDBOX_TOOL` | `test_runner.run_tests` | L4 委托 L2 执行的 MCP 测试工具名（`server.tool`） |
+| `AICODING_OPS_SERVICES` | 默认 L0–L5 清单 | ops 代理 `/ops/status` 探活服务清单（JSON 数组 `[{key,name,url}]`） |
 
 ### Trace 事件格式（JSONL，一行一条）
 
@@ -188,8 +196,8 @@ export AICODING_GATEWAY_KEY=sk-aic-...   # 也可由 up.sh 自动签发
 | 层 | 独立运行方式（未接下层时） |
 |---|---|
 | L0 | 无依赖，自带 OpenAI API |
-| L1 | 可只接 Ollama / 云端 OpenAI 兼容 API |
+| L1 | 可只接 Ollama / 云端 OpenAI 兼容 API（出厂预设全部 `enabled=false`，不依赖 L0 就绪；`scripts/up.sh` 显式启用 `l0-local`） |
 | L2 | 可直连任意 OpenAI 兼容 endpoint（不依赖 L1 就绪） |
 | L3 | 可用 mock 步骤（不依赖 L2 就绪） |
-| L4 | 下层用 mock 联调 |
-| L5 | 可评测任意 OpenAI 兼容 endpoint / L2 |
+| L4 | `AICODING_ORCHESTRATOR_MODE=local` + `AICODING_LLM_MODE=mock` 可完全脱离 L1/L2/L3 独立运行；编排层为通用端口 `TaskOrchestrator`，`l3`/`local`/自定义适配层可自由替换 |
+| L5 | 可评测任意 OpenAI 兼容 endpoint / L2（`MockTarget` 可完全离线） |

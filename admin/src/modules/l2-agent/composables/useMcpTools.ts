@@ -1,6 +1,6 @@
 import { computed, ref } from "vue";
 import { apiRequest, errorMessage } from "@/shared/api/client";
-import { useCredentialsStore, useEndpointsStore } from "@/host/stores/env";
+import { useCredentialsStore, useEndpointsStore } from "@/shared/stores/env";
 
 export interface McpServerDto {
   name: string;

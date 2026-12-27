@@ -2,8 +2,8 @@
 import { computed } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import PBadge from "@/shared/primer/PBadge.vue";
-import { useEndpointsStore } from "@/host/stores/env";
-import { RouteNames } from "@/host/router/routes.config";
+import { useEndpointsStore } from "@/shared/stores/env";
+import { RouteNames } from "@/shared/router/routes.config";
 
 const route = useRoute();
 const router = useRouter();

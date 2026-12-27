@@ -11,7 +11,7 @@ import PTable, { type TableColumn } from "@/shared/primer/PTable.vue";
 import PPagination from "@/shared/primer/PPagination.vue";
 import { PDrawer } from "@/shared/widgets";
 import { useClientPagination } from "@/shared/hooks/usePagination";
-import { useCredentialsStore, useEndpointsStore } from "@/host/stores/env";
+import { useCredentialsStore, useEndpointsStore } from "@/shared/stores/env";
 import POcticon from "@/shared/primer/POcticon.vue";
 
 const endpoints = useEndpointsStore();

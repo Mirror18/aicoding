@@ -36,6 +36,62 @@ SERVICES: list[dict[str, Any]] = [
     {"key": "l5", "name": "L5 评测飞轮", "port": 8500, "url": "http://127.0.0.1:8500"},
 ]
 
+
+def load_services() -> list[dict[str, Any]]:
+    """加载运维服务清单：AICODING_OPS_SERVICES（JSON 数组）> 默认 6 层。
+
+    单项形如 {"key": "l1", "name": "...", "url": "http://host:8100"}；
+    port 缺省时从 url 解析，仅用于展示。
+    """
+    raw = os.environ.get("AICODING_OPS_SERVICES", "").strip()
+    if not raw:
+        return [dict(s) for s in SERVICES]
+    try:
+        items = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        print(f"[WARN] AICODING_OPS_SERVICES JSON 非法，回退默认清单: {exc}", file=sys.stderr)
+        return [dict(s) for s in SERVICES]
+    if not isinstance(items, list):
+        print("[WARN] AICODING_OPS_SERVICES 必须是数组，回退默认清单", file=sys.stderr)
+        return [dict(s) for s in SERVICES]
+    out: list[dict[str, Any]] = []
+    for item in items:
+        if not isinstance(item, dict) or not item.get("key") or not item.get("url"):
+            continue
+        entry = dict(item)
+        entry.setdefault("name", str(entry["key"]))
+        try:
+            entry.setdefault("port", urlparse(str(entry["url"])).port or 0)
+        except ValueError:
+            entry.setdefault("port", 0)
+        out.append(entry)
+    return out or [dict(s) for s in SERVICES]
+
+
+def collect_status(include_logs: int = 8) -> dict[str, Any]:
+    services: list[dict[str, Any]] = []
+    for svc in load_services():
+        probe = _probe(svc["url"])
+        pid = _read_pid(str(svc["key"]))
+        log_path = LOG_DIR / f"{svc['key']}.log"
+        services.append(
+            {
+                **svc,
+                **probe,
+                "pid": pid,
+                "log_path": str(log_path),
+                "log_tail": _tail_file(log_path, include_logs),
+            }
+        )
+    return {
+        "checked_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "root": str(ROOT),
+        "services": services,
+        "infra": _docker_ps(),
+        "smoke": dict(_LAST_SMOKE),
+    }
+
+
 _SMOKE_LOCK = threading.Lock()
 _LAST_SMOKE: dict[str, Any] = {"running": False, "started_at": None, "exit_code": None, "finished_at": None}
 
@@ -126,28 +182,21 @@ def _docker_ps() -> list[dict[str, Any]]:
     return out
 
 
-def collect_status(include_logs: int = 8) -> dict[str, Any]:
-    services: list[dict[str, Any]] = []
-    for svc in SERVICES:
-        probe = _probe(svc["url"])
-        pid = _read_pid(svc["key"])
-        log_path = LOG_DIR / f"{svc['key']}.log"
-        services.append(
-            {
-                **svc,
-                **probe,
-                "pid": pid,
-                "log_path": str(log_path),
-                "log_tail": _tail_file(log_path, include_logs),
-            }
-        )
-    return {
-        "checked_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-        "root": str(ROOT),
-        "services": services,
-        "infra": _docker_ps(),
-        "smoke": dict(_LAST_SMOKE),
-    }
+def _read_pid(layer: str) -> int | None:
+    path = PID_DIR / f"{layer}.pid"
+    if not path.is_file():
+        return None
+    for token in path.read_text(encoding="utf-8", errors="replace").split():
+        try:
+            pid = int(token)
+        except ValueError:
+            continue
+        try:
+            os.kill(pid, 0)
+            return pid
+        except OSError:
+            continue
+    return None
 
 
 SMOKE_COMMAND = (

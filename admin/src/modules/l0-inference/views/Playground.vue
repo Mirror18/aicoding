@@ -6,8 +6,8 @@ import PButton from "@/shared/primer/PButton.vue";
 import PCard from "@/shared/primer/PCard.vue";
 import PFormField from "@/shared/primer/PFormField.vue";
 import PToggle from "@/shared/primer/PToggle.vue";
-import { useCredentialsStore, useEndpointsStore } from "@/host/stores/env";
-import { useUiStore } from "@/host/stores/ui";
+import { useCredentialsStore, useEndpointsStore } from "@/shared/stores/env";
+import { useUiStore } from "@/shared/stores/ui";
 
 const endpoints = useEndpointsStore();
 const credentials = useCredentialsStore();

@@ -125,9 +125,26 @@
 
 ---
 
+## 独立运行整改（2026-12-27，解耦复审）
+
+| # | 问题 | 整改 | 验证 |
+|---|---|---|---|
+| 1 | L4 无本地编排模式，强依赖 L3 编排实现 | 抽出通用编排端口 `TaskOrchestrator`（`port.py`），L3 实现下沉为 `orchestrator.py` 适配层；新增 `LocalTaskOrchestrator` 进程内适配器；`AICODING_ORCHESTRATOR_MODE=local\|l3` 切换；L3 工作流 ID、L2 沙箱工具名可在适配层配置替换。各层仍只按通用 HTTP 契约接入/放出，未引入额外鉴权 | L4 89 passed，含 local 模式、内部回调无鉴权、L3 适配器映射与工作流 YAML 校验 |
+| 2 | L1 出厂启用 `l0-local`，默认路由绑死 L0 | 预设与 `gateway.toml` 全部 `enabled=false`；支持 `AICODING_L0_URL`；`scripts/up.sh` 显式写库启用本地后端 | L1 83 passed |
+| 3 | L4 `gateway_key` 默认 `default_key` 占位 | 配置、docker-compose、部署脚本、评测脚本统一改为空默认值 | L4 89 passed |
+| 4 | L4 沙箱写死 `test_runner.run_tests`；L4→L3 工作流 ID 硬编码 | 新增 `AICODING_SANDBOX_TOOL`、`AICODING_L4_WORKFLOW_DIRECT`/`APPROVAL` | L4 单测覆盖 |
+| 5 | L0 `ServerConfig.served_model_name` 死配置、Trace `model` 写死 | 移除硬编码默认，Trace `model` 与 `/v1/models` 统一由实际加载模型目录名推导 | L0 57 passed |
+| 6 | Trace `kind` 白名单与 `ts` 格式各层不一致 | L2/L3 补 `app_task`；L4 `ts` 统一秒级 UTC `...Z`；各层 `.env` 注释明确 `../traces` 按层目录解析 | L2 170 / L3 221 / L4 89 passed |
+| 7 | ops 服务清单与 admin 微模块耦合 | `ops/proxy.py` 支持 `AICODING_OPS_SERVICES`（JSON 数组）覆盖；admin 微模块 store/路由常量下沉 `shared/`，`host/` 改为兼容重导出，零 `@/host/*` import | `npm run build` 通过，`ops/proxy.py` 清单加载验证 |
+
+契约更新见 [`docs/integration.md`](integration.md#环境变量约定)。
+
+---
+
 ## 跨层解耦复核
 
 - **代码依赖**：L0–L5 之间无跨层 Python import，全部通过 HTTP + 环境变量契约交互（各层独立 `.venv` / git 仓库）。
-- **数据面**：各层独立 SQLite/文件存储（L1 gateway.db、L2 agent.db、L3 workflow.db、L4 l4_app.db、L5 reports），无共享表。
+- **独立运行**：L0 无依赖；L1 默认无启用后端；L2/L3/L5 可直连任意兼容 endpoint 或 mock；L4 在 `local` 模式下脱离 L3 独立运行。
+- **可替换性**：L4 核心只依赖 `TaskOrchestrator` 端口；L3/Local/自定义编排只需替换适配器。跨层接入/放出均为通用 HTTP + 环境变量契约，不做层间鉴权扩展（当前仅 L1 数据面有 API Key）。
 - **刻意重复的样板**：每层各自实现 Trace JSONL writer 与最小 OpenAI HTTP 客户端——这是为了独立部署与解耦，不属于功能重复。
 - **需要避免的重复**：L4 的任务状态机/审批 ↔ L3、L4 本地沙箱 ↔ L2、L4 成本折算 ↔ L1（已修复）、L3 内置工具 ↔ L2 MCP（保留离线降级）。

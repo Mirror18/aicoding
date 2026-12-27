@@ -1,5 +1,5 @@
 import type { RouteRecordRaw } from "vue-router";
-import { RouteNames } from "@/host/router/routes.config";
+import { RouteNames } from "@/shared/router/routes.config";
 
 const workspaceRoutes: RouteRecordRaw[] = [
   {
