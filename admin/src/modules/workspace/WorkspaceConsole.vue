@@ -2,6 +2,14 @@
 import { computed } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import PBadge from "@/shared/primer/PBadge.vue";
+import { RouteNames } from "@/shared/router/routes.config";
+
+const workspaceRouteNames = {
+  rag: RouteNames.WORKSPACE_RAG,
+  research: RouteNames.WORKSPACE_RESEARCH,
+  coding: RouteNames.WORKSPACE_CODING,
+  playground: RouteNames.WORKSPACE_PLAYGROUND,
+} as const;
 
 const route = useRoute();
 const router = useRouter();
@@ -19,7 +27,7 @@ const activeTab = computed(() => {
 });
 
 function go(key: string) {
-  router.push(`/workspace/${key}`);
+  router.push({ name: workspaceRouteNames[key as keyof typeof workspaceRouteNames] });
 }
 </script>
 
