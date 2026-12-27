@@ -1,4 +1,5 @@
 import { createRouter, createWebHistory } from "vue-router";
+import workspaceRoutes from "@/modules/workspace/routes";
 import l0Routes from "@/modules/l0-inference/routes";
 import l1Routes from "@/modules/l1-gateway/routes";
 import l2Routes from "@/modules/l2-agent/routes";
@@ -14,6 +15,15 @@ export const hostRouter = createRouter({
       path: "/",
       component: () => import("../views/TopologyView.vue"),
       meta: { title: "全景微服务拓扑" },
+    },
+    {
+      path: "/workspace",
+      component: () => import("@/modules/workspace/WorkspaceConsole.vue"),
+      children: [
+        { path: "", redirect: "/workspace/rag" },
+        ...workspaceRoutes,
+      ],
+      meta: { title: "AI 业务工作台" },
     },
     {
       path: "/traces",
