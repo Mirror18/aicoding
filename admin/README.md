@@ -63,3 +63,11 @@ npm run preview  # 预览 dist
 - **Endpoints Store**：各微服务直连地址（默认 L0 `:8000`、L1 `:8100`、L2 `:8200`、L3 `:8300`、L4 `:8400`、L5 `:8500`、ops `:8090`），可在「端点与凭据」在线修改/一键恢复默认。
 - **Credentials Store**：各层 Bearer Token（L1 `admin_token` 用于 `/admin/*`），请求自动装配 `Authorization: Bearer <token>`。
 - **UI State Store**：深色/浅色主题、侧栏折叠、表格密度、Playground 调试 Prompt 草稿与 Trace→Playground 复现上下文。
+
+## 架构分层规范与演进决策
+
+本项目严格遵循 **模块化整洁架构（Modular Clean Architecture for Vue 3, MCA-Vue3）**：
+- 架构决策与规范文档：[`docs/adr/0002-前端架构分层与工程解耦选型.md`](../docs/adr/0002-前端架构分层与工程解耦选型.md)
+- 各业务模块贯彻四层解耦：`views/` (纯表现) → `composables/` (用例与状态流) → `domain/` (核心业务规则与实体) → `api/adapter/` (接口与防腐转换层)。
+- 单向依赖铁律：UI 只消费 Composable，领域层不依赖 Vue/网络库，外部数据通过 Adapter 防腐隔离。
+
