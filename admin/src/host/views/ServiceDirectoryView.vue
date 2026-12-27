@@ -36,15 +36,15 @@ function go(item: (typeof MODULE_MANIFESTS)[0]) {
 </script>
 
 <template>
-  <div class="space-y-6 max-w-7xl mx-auto">
+  <div class="space-y-6 max-w-7xl mx-auto max-w-full min-w-0">
     <!-- 顶端介绍与搜索栏 -->
-    <div class="flex flex-wrap items-center justify-between gap-4 border-b pb-5" :style="{ borderColor: 'var(--border)' }">
-      <div>
-        <div class="flex items-center gap-2">
-          <h2 class="text-xl font-bold tracking-tight">🧭 全局服务与功能导航目录</h2>
+    <div class="flex flex-wrap items-center justify-between gap-4 border-b pb-5 max-w-full" :style="{ borderColor: 'var(--border)' }">
+      <div class="min-w-0 max-w-full">
+        <div class="flex items-center gap-2 flex-wrap">
+          <h2 class="text-xl font-bold tracking-tight break-words">🧭 全局服务与功能导航目录</h2>
           <PBadge tone="info">解耦双轨架构</PBadge>
         </div>
-        <p class="text-xs mt-1" :style="{ color: 'var(--muted)' }">
+        <p class="text-xs mt-1 break-words" :style="{ color: 'var(--muted)' }">
           前台业务工作台与后台治理中心矩阵一览，支持按业务类型筛选与一键直达
         </p>
       </div>

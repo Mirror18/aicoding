@@ -2,7 +2,7 @@
 import { computed, onMounted } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { LAYER_LABELS, useEndpointsStore } from "./stores/env";
-import { useUiStore, THEME_CONFIG } from "./stores/ui";
+import { useUiStore } from "./stores/ui";
 import POcticon from "@/shared/primer/POcticon.vue";
 import EvidenceDrawer from "@/modules/workspace/components/EvidenceDrawer.vue";
 import Toast from "@/modules/workspace/components/Toast.vue";
@@ -19,79 +19,98 @@ const router = useRouter();
 const ui = useUiStore();
 const endpoints = useEndpointsStore();
 
+// 判定当前所处的大区域：功能区 (Workspace) vs 后台区 (Console)
+const currentArea = computed<"workspace" | "console" | "directory">(() => {
+  if (route.path === "/directory") return "directory";
+  if (route.path.startsWith("/workspace")) return "workspace";
+  return "console";
+});
+
+// 纯解耦导航集：功能区仅包含工作台，后台区仅包含管控与运维
 const workspaceNav = computed(() => getCategoryNav("workspace"));
-const consoleNav = computed(() => getCategoryNav("console"));
-const observabilityNav = computed(() => getCategoryNav("observability"));
+const consoleLayersNav = computed(() => getCategoryNav("console"));
+const observabilityNav = computed(() =>
+  getCategoryNav("observability").filter((i) => i.path !== "/directory"),
+);
 
 function isActive(path: string) {
   if (path === "/") return route.path === "/";
   return route.path === path || route.path.startsWith(`${path}/`);
 }
 
-// 动态侦测当前处于前台工作区还是后台管控区
-const isWorkspaceActive = computed(() => route.path.startsWith("/workspace"));
-const isConsoleActive = computed(() =>
-  route.path.startsWith("/l") ||
-  route.path.startsWith("/traces") ||
-  route.path.startsWith("/ops") ||
-  route.path === "/" ||
-  route.path === "/settings"
-);
-
-// 动态生成面包屑，零硬编码
+// 动态面包屑解析，零写死 if-else
 const currentBreadcrumb = computed(() => getManifestByRoute(route));
 
-function switchMode(mode: "workspace" | "console") {
-  if (mode === "workspace") {
-    router.push({ name: RouteNames.WORKSPACE_RAG });
-  } else {
+// 区域快速切换方法
+function jumpToOppositeArea() {
+  if (currentArea.value === "workspace") {
     router.push({ name: RouteNames.CONSOLE_L1 });
+  } else {
+    router.push({ name: RouteNames.WORKSPACE_RAG });
   }
+}
+
+function jumpToDirectory() {
+  router.push({ name: RouteNames.SERVICE_DIRECTORY });
 }
 
 onMounted(() => ui.applyTheme());
 </script>
 
 <template>
-  <div class="flex min-h-screen font-sans" :style="{ background: 'var(--bg)', color: 'var(--text)' }">
-    <!-- 现代化主侧边栏 -->
+  <div
+    class="flex h-screen max-h-screen w-screen max-w-full overflow-hidden font-sans select-none"
+    :style="{ background: 'var(--bg)', color: 'var(--text)' }"
+  >
+    <!-- 分区分立的主侧边栏（功能区与后台区分开展示，绝不全堆叠） -->
     <aside
-      class="flex shrink-0 flex-col border-r transition-all duration-200 select-none z-20"
+      class="flex h-full shrink-0 flex-col border-r transition-all duration-200 z-20 overflow-hidden"
       :style="{
-        width: ui.state.sidebarCollapsed ? '56px' : '236px',
+        width: ui.state.sidebarCollapsed ? '56px' : '240px',
         borderColor: 'var(--border)',
         background: 'var(--panel)',
       }"
     >
-      <!-- 品牌 Logo 栏 -->
+      <!-- 品牌栏与当前区域标识 -->
       <div
-        class="flex h-13 items-center justify-between border-b px-3.5"
+        class="flex h-13 items-center justify-between border-b px-3.5 shrink-0"
         :style="{ borderColor: 'var(--border)' }"
       >
-        <div class="flex items-center gap-2.5 overflow-hidden cursor-pointer" @click="router.push({ name: RouteNames.SERVICE_DIRECTORY })">
-          <div class="flex h-7 w-7 items-center justify-center rounded-md bg-blue-600 text-white shadow-sm shrink-0">
-            <POcticon name="zap" :size="16" />
+        <div
+          class="flex items-center gap-2.5 overflow-hidden cursor-pointer"
+          :title="currentArea === 'workspace' ? '当前：AI 业务工作台' : '当前：系统管控中心'"
+          @click="jumpToDirectory"
+        >
+          <div
+            class="flex h-7 w-7 items-center justify-center rounded-md text-white shadow-sm shrink-0"
+            :class="currentArea === 'workspace' ? 'bg-blue-600' : 'bg-amber-600'"
+          >
+            <POcticon :name="currentArea === 'workspace' ? 'zap' : 'tools'" :size="16" />
           </div>
           <div v-if="!ui.state.sidebarCollapsed" class="min-w-0">
-            <div class="truncate text-xs font-bold tracking-tight">aicoding studio</div>
-            <div class="truncate text-[10px]" :style="{ color: 'var(--muted)' }">全栈 AI 工作台与管理台</div>
+            <div class="truncate text-xs font-bold tracking-tight">
+              {{ currentArea === "workspace" ? "AI 业务工作台" : "系统管控中心" }}
+            </div>
+            <div class="truncate text-[10px]" :style="{ color: 'var(--muted)' }">
+              {{ currentArea === "workspace" ? "前台智能创作端" : "L0-L5 微服务治理端" }}
+            </div>
           </div>
         </div>
       </div>
 
-      <!-- 导航滚动区 -->
-      <nav class="flex-1 overflow-y-auto p-2.5 space-y-4">
-        <!-- 分组 1：AI 业务工作台（前台功能区） -->
-        <div>
+      <!-- 侧边栏导航滚动区（按当前区域严格隔离展示） -->
+      <nav class="flex-1 overflow-y-auto p-2.5 space-y-4 min-w-0">
+        <!-- 模式 A：若处于「功能区 / AI 业务工作台」，仅展示工作台专属模块 -->
+        <div v-if="currentArea === 'workspace'">
           <div
             v-if="!ui.state.sidebarCollapsed"
-            class="px-2.5 pb-1.5 text-[11px] font-bold uppercase tracking-wider text-blue-400 flex items-center justify-between"
+            class="px-2 pb-1.5 text-[11px] font-bold uppercase tracking-wider text-blue-400 flex items-center justify-between"
           >
-            <span>🚀 AI 业务工作台</span>
+            <span>🚀 业务应用</span>
             <span class="text-[9px] rounded px-1 py-0.2 bg-blue-500/10 border border-blue-500/20">功能区</span>
           </div>
 
-          <div class="space-y-0.5">
+          <div class="space-y-1">
             <button
               v-for="item in workspaceNav"
               :key="item.id"
@@ -123,80 +142,139 @@ onMounted(() => ui.applyTheme());
           </div>
         </div>
 
-        <!-- 分组 2：系统管控中心（后台治理区） -->
-        <div>
-          <div
-            v-if="!ui.state.sidebarCollapsed"
-            class="px-2.5 pb-1.5 text-[11px] font-bold uppercase tracking-wider flex items-center justify-between"
-            :style="{ color: 'var(--muted)' }"
-          >
-            <span>🛠️ 系统管控中心</span>
-            <span class="text-[9px] rounded px-1 py-0.2" :style="{ background: 'var(--panel2)' }">后台区</span>
+        <!-- 模式 B：若处于「后台区 / 系统管控治理中心」，仅展示微服务管控与运维 -->
+        <div v-else-if="currentArea === 'console'" class="space-y-4">
+          <!-- 微服务分层管控群 -->
+          <div>
+            <div
+              v-if="!ui.state.sidebarCollapsed"
+              class="px-2 pb-1.5 text-[11px] font-bold uppercase tracking-wider text-amber-400 flex items-center justify-between"
+            >
+              <span>🛠️ 微服务治理</span>
+              <span class="text-[9px] rounded px-1 py-0.2 bg-amber-500/10 border border-amber-500/20">后台区</span>
+            </div>
+
+            <div class="space-y-0.5">
+              <button
+                v-for="item in consoleLayersNav"
+                :key="item.id"
+                class="flex w-full items-center justify-between rounded-md px-2.5 py-1.5 text-xs transition cursor-pointer"
+                :style="{
+                  background: isActive(item.path) ? 'var(--panel2)' : 'transparent',
+                  color: isActive(item.path) ? 'var(--text)' : 'var(--muted)',
+                  fontWeight: isActive(item.path) ? '600' : 'normal',
+                }"
+                :title="item.title"
+                @click="router.push(item.path)"
+              >
+                <div class="flex items-center gap-2 min-w-0">
+                  <span
+                    class="inline-block h-1.5 w-1.5 shrink-0 rounded-full"
+                    :style="{ background: isActive(item.path) ? 'var(--warning)' : 'var(--border)' }"
+                  />
+                  <span v-if="!ui.state.sidebarCollapsed" class="truncate">{{ item.title }}</span>
+                  <span v-else class="font-mono text-[10px] uppercase">{{ item.id }}</span>
+                </div>
+                <span v-if="!ui.state.sidebarCollapsed && item.endpointKey" class="font-mono text-[10px] opacity-60">
+                  :{{ endpoints.endpoints[item.endpointKey]?.split(':').pop() }}
+                </span>
+              </button>
+            </div>
           </div>
 
-          <div class="space-y-0.5">
-            <button
-              v-for="item in consoleNav"
-              :key="item.id"
-              class="flex w-full items-center justify-between rounded-md px-2.5 py-1.5 text-xs transition cursor-pointer"
-              :style="{
-                background: isActive(item.path) ? 'var(--panel2)' : 'transparent',
-                color: isActive(item.path) ? 'var(--text)' : 'var(--muted)',
-                fontWeight: isActive(item.path) ? '600' : 'normal',
-              }"
-              :title="item.title"
-              @click="router.push(item.path)"
+          <!-- 全局运维与观测 -->
+          <div>
+            <div
+              v-if="!ui.state.sidebarCollapsed"
+              class="px-2 pb-1 text-[11px] font-bold uppercase tracking-wider text-[var(--muted)]"
             >
-              <div class="flex items-center gap-2 min-w-0">
-                <span
-                  class="inline-block h-1.5 w-1.5 shrink-0 rounded-full"
-                  :style="{ background: isActive(item.path) ? 'var(--accent)' : 'var(--border)' }"
-                />
+              🌐 观测与运维
+            </div>
+
+            <div class="space-y-0.5">
+              <button
+                v-for="item in observabilityNav"
+                :key="item.id"
+                class="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-xs transition cursor-pointer"
+                :style="{
+                  background: isActive(item.path) ? 'var(--panel2)' : 'transparent',
+                  color: isActive(item.path) ? 'var(--text)' : 'var(--muted)',
+                  fontWeight: isActive(item.path) ? '600' : 'normal',
+                }"
+                :title="item.title"
+                @click="router.push(item.path)"
+              >
+                <POcticon :name="item.icon" :size="14" />
                 <span v-if="!ui.state.sidebarCollapsed" class="truncate">{{ item.title }}</span>
-                <span v-else class="font-mono text-[10px] uppercase">{{ item.id }}</span>
-              </div>
-              <span v-if="!ui.state.sidebarCollapsed && item.endpointKey" class="font-mono text-[10px] opacity-60">
-                :{{ endpoints.endpoints[item.endpointKey]?.split(':').pop() }}
-              </span>
-            </button>
+              </button>
+            </div>
           </div>
         </div>
 
-        <!-- 分组 3：全局运维与观测 -->
-        <div>
-          <div
-            v-if="!ui.state.sidebarCollapsed"
-            class="px-2.5 pb-1.5 text-[11px] font-bold uppercase tracking-wider"
-            :style="{ color: 'var(--muted)' }"
+        <!-- 模式 C：处于目录总表 (/directory) 时，展示快捷锚点 -->
+        <div v-else class="space-y-2 text-xs">
+          <div v-if="!ui.state.sidebarCollapsed" class="px-2 text-[11px] font-bold text-emerald-400">
+            🧭 全局功能目录导航
+          </div>
+          <button
+            class="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-xs text-blue-400 bg-blue-500/10 hover:bg-blue-500/20"
+            @click="router.push({ name: RouteNames.WORKSPACE_RAG })"
           >
-            🌐 观测与运维
-          </div>
-
-          <div class="space-y-0.5">
-            <button
-              v-for="item in observabilityNav"
-              :key="item.id"
-              class="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-xs transition cursor-pointer"
-              :style="{
-                background: isActive(item.path) ? 'var(--panel2)' : 'transparent',
-                color: isActive(item.path) ? 'var(--text)' : 'var(--muted)',
-                fontWeight: isActive(item.path) ? '600' : 'normal',
-              }"
-              :title="item.title"
-              @click="router.push(item.path)"
-            >
-              <POcticon :name="item.icon" :size="14" />
-              <span v-if="!ui.state.sidebarCollapsed" class="truncate">{{ item.title }}</span>
-            </button>
-          </div>
+            <POcticon name="zap" :size="14" />
+            <span v-if="!ui.state.sidebarCollapsed">进入业务工作台</span>
+          </button>
+          <button
+            class="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-xs text-amber-400 bg-amber-500/10 hover:bg-amber-500/20"
+            @click="router.push({ name: RouteNames.CONSOLE_L1 })"
+          >
+            <POcticon name="tools" :size="14" />
+            <span v-if="!ui.state.sidebarCollapsed">进入系统管控中心</span>
+          </button>
         </div>
       </nav>
 
-      <!-- 侧栏底脚折叠按钮 -->
-      <div class="border-t p-2.5" :style="{ borderColor: 'var(--border)' }">
+      <!-- 侧边栏底脚操作区：【核心跳转按键】（跨区跳转与跳转到单独的列表上分开两个区） -->
+      <div class="border-t p-2.5 space-y-1.5 shrink-0" :style="{ borderColor: 'var(--border)' }">
+        <!-- 跳转到单独的服务总目录列表按键 -->
         <button
           type="button"
-          class="gh-btn gh-btn-ghost w-full justify-start text-xs"
+          class="flex w-full items-center gap-2 rounded-md border px-2.5 py-1.5 text-xs font-medium transition cursor-pointer"
+          :style="{
+            borderColor: 'var(--border)',
+            background: route.path === '/directory' ? 'var(--panel2)' : 'transparent',
+            color: route.path === '/directory' ? 'var(--accent)' : 'var(--text)',
+          }"
+          title="跳转到单独的服务与功能目录列表"
+          @click="jumpToDirectory"
+        >
+          <POcticon name="apps" :size="13" class="text-emerald-400 shrink-0" />
+          <span v-if="!ui.state.sidebarCollapsed" class="truncate font-semibold">
+            全部功能目录列表
+          </span>
+        </button>
+
+        <!-- 切换另一大区域的跳转按键（用于功能区和后台区彻底分开） -->
+        <button
+          type="button"
+          class="flex w-full items-center gap-2 rounded-md border px-2.5 py-1.5 text-xs font-medium transition cursor-pointer"
+          :style="{
+            borderColor: 'var(--border)',
+            background: 'var(--panel2)',
+            color: currentArea === 'workspace' ? 'var(--warning)' : 'var(--accent)',
+          }"
+          :title="currentArea === 'workspace' ? '切换至后台系统管控治理中心' : '切换至前台 AI 业务工作台'"
+          @click="jumpToOppositeArea"
+        >
+          <POcticon :name="currentArea === 'workspace' ? 'tools' : 'zap'" :size="13" class="shrink-0" />
+          <span v-if="!ui.state.sidebarCollapsed" class="truncate">
+            {{ currentArea === "workspace" ? "切至管控中心 →" : "切至工作台 →" }}
+          </span>
+        </button>
+
+        <!-- 侧栏收缩按键 -->
+        <button
+          type="button"
+          class="gh-btn gh-btn-ghost w-full justify-start text-xs !py-1"
           @click="ui.toggleSidebar()"
         >
           <POcticon name="sidebar-collapse" :size="13" />
@@ -207,76 +285,59 @@ onMounted(() => ui.applyTheme());
       </div>
     </aside>
 
-    <!-- 右侧主体内容容器 -->
-    <div class="flex min-w-0 flex-1 flex-col">
-      <!-- 统一顶栏 -->
+    <!-- 右侧主体内容容器（绝不横向溢出，绝对限制在 100vh 与剩余宽度中） -->
+    <div class="flex min-w-0 flex-1 flex-col h-full max-h-screen overflow-hidden">
+      <!-- 统一极简顶栏（无冗余 tab，保留面包屑与独立毛玻璃开关、亮暗切换和用户下拉） -->
       <header
         class="flex h-13 shrink-0 items-center justify-between border-b px-5"
         :style="{ borderColor: 'var(--border)', background: 'var(--panel)' }"
       >
-        <!-- 左侧：面包屑导航 + 双轨区域快速切换 -->
-        <div class="flex min-w-0 items-center gap-3 text-xs">
-          <!-- 面包屑 -->
-          <div class="flex min-w-0 items-center gap-2">
-            <span :style="{ color: 'var(--muted)' }">{{ currentBreadcrumb.section }}</span>
-            <span :style="{ color: 'var(--muted)' }">/</span>
-            <span class="truncate font-semibold text-sm" :style="{ color: 'var(--text)' }">
-              {{ currentBreadcrumb.title }}
-            </span>
-          </div>
-
-          <!-- 分割线 -->
-          <div class="h-4 w-px bg-[var(--border)] hidden md:block" />
-
-          <!-- 功能区与后台区双轨切换按钮胶囊 -->
-          <div class="hidden sm:flex items-center rounded-md border p-0.5 text-xs" :style="{ borderColor: 'var(--border)', background: 'var(--panel2)' }">
-            <button
-              type="button"
-              class="rounded px-2.5 py-1 font-medium transition cursor-pointer"
-              :class="isWorkspaceActive ? 'bg-[var(--panel)] text-blue-400 shadow-sm' : 'text-[var(--muted)] hover:text-[var(--text)]'"
-              @click="switchMode('workspace')"
-            >
-              🚀 业务工作台
-            </button>
-            <button
-              type="button"
-              class="rounded px-2.5 py-1 font-medium transition cursor-pointer"
-              :class="isConsoleActive && !isWorkspaceActive ? 'bg-[var(--panel)] text-amber-400 shadow-sm' : 'text-[var(--muted)] hover:text-[var(--text)]'"
-              @click="switchMode('console')"
-            >
-              🛠️ 管控中心
-            </button>
-            <button
-              type="button"
-              class="rounded px-2 py-1 font-medium transition cursor-pointer text-[var(--muted)] hover:text-[var(--text)] border-l border-[var(--border)]"
-              title="查看所有功能与服务清单"
-              @click="router.push({ name: RouteNames.SERVICE_DIRECTORY })"
-            >
-              🧭 目录
-            </button>
-          </div>
+        <!-- 左侧：面包屑导航（纯净极简，根据路由自动派生） -->
+        <div class="flex min-w-0 items-center gap-2 text-xs">
+          <span class="shrink-0" :style="{ color: 'var(--muted)' }">{{ currentBreadcrumb.section }}</span>
+          <span class="shrink-0" :style="{ color: 'var(--muted)' }">/</span>
+          <span class="truncate font-semibold text-sm" :style="{ color: 'var(--text)' }">
+            {{ currentBreadcrumb.title }}
+          </span>
         </div>
 
-        <!-- 顶部操作区（主题切换与用户下拉列表） -->
-        <div class="flex items-center gap-2.5">
-          <!-- 三模主题切换：暗黑 ☾ / 明亮 ☀ / 毛玻璃 ✦ -->
+        <!-- 右侧：独立操作区（独立毛玻璃开关按键 + 亮暗主题按键 + 用户下拉菜单） -->
+        <div class="flex items-center gap-2.5 shrink-0">
+          <!-- 独立开启/关闭毛玻璃特效的开关按键（满足用户明确指出的“多一个开启毛玻璃的按钮”） -->
           <button
             type="button"
-            class="gh-btn gh-btn-ghost gh-btn-sm text-xs"
-            :title="`当前：${THEME_CONFIG[ui.state.theme].label}，点击循环切换`"
-            @click="ui.toggleTheme()"
+            class="flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium transition cursor-pointer select-none"
+            :style="{
+              borderColor: ui.state.glass ? 'rgba(56, 189, 248, 0.4)' : 'var(--border)',
+              background: ui.state.glass ? 'rgba(56, 189, 248, 0.12)' : 'transparent',
+              color: ui.state.glass ? '#38bdf8' : 'var(--muted)',
+            }"
+            :title="ui.state.glass ? '点击关闭毛玻璃半透明特效' : '点击开启毛玻璃半透明特效'"
+            @click="ui.toggleGlass()"
           >
-            <span>{{ THEME_CONFIG[ui.state.theme].icon }}</span>
-            <span class="hidden md:inline">{{ THEME_CONFIG[ui.state.theme].label }}</span>
+            <POcticon name="sparkles" :size="13" />
+            <span>毛玻璃: {{ ui.state.glass ? "开" : "关" }}</span>
           </button>
 
-          <!-- 用户头像与下拉菜单（预留后续统一登录接入） -->
+          <!-- 亮色与暗色模式切换按键 -->
+          <button
+            type="button"
+            class="flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium transition cursor-pointer select-none"
+            :style="{ borderColor: 'var(--border)', background: 'transparent', color: 'var(--text)' }"
+            :title="ui.state.theme === 'dark' ? '切换为明亮模式' : '切换为暗黑模式'"
+            @click="ui.toggleTheme()"
+          >
+            <POcticon :name="ui.state.theme === 'dark' ? 'moon' : 'sun'" :size="13" />
+            <span>{{ ui.state.theme === "dark" ? "暗黑" : "明亮" }}</span>
+          </button>
+
+          <!-- 用户头像与完整下拉列表（内容丰富，绝不空白，支持跳转与登录切换） -->
           <UserDropdown />
         </div>
       </header>
 
-      <!-- 路由内容页面渲染区 -->
-      <main class="min-w-0 flex-1 p-5 overflow-y-auto">
+      <!-- 路由页面主体容器（内部滚动，防止整页横向被文本挤出页面） -->
+      <main class="min-w-0 flex-1 p-5 overflow-y-auto overflow-x-hidden max-w-full">
         <router-view />
       </main>
     </div>

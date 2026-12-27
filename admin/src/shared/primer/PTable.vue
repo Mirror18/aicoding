@@ -21,14 +21,15 @@ withDefaults(
 </script>
 
 <template>
-  <div class="overflow-x-auto rounded-md border" style="border-color: var(--border)">
-    <table class="gh-table">
+  <div class="overflow-x-auto max-w-full rounded-md border" style="border-color: var(--border)">
+    <table class="gh-table w-full max-w-full">
       <thead>
         <tr>
           <th
             v-for="col in columns"
             :key="col.key"
             :style="{ width: col.width, textAlign: col.align || 'left' }"
+            class="truncate"
           >
             {{ col.label }}
           </th>
@@ -44,7 +45,7 @@ withDefaults(
             v-for="col in columns"
             :key="col.key"
             :style="{ textAlign: col.align || 'left' }"
-            :class="[col.mono ? 'gh-mono' : '', dense ? 'py-1.5' : 'py-2.5']"
+            :class="[col.mono ? 'gh-mono' : '', dense ? 'py-1.5' : 'py-2.5', 'break-words']"
           >
             <slot :name="`cell-${col.key}`" :row="row" :value="row[col.key]" :index="idx">
               {{ row[col.key] }}

@@ -3,19 +3,7 @@ import { reactive } from "vue";
 
 const UI_KEY = "aicoding.admin.ui.v1";
 
-export type ThemeMode = "dark" | "light" | "glass";
-
-export const THEME_CYCLE: Record<ThemeMode, ThemeMode> = {
-  dark: "light",
-  light: "glass",
-  glass: "dark",
-};
-
-export const THEME_CONFIG: Record<ThemeMode, { label: string; icon: string }> = {
-  dark: { label: "暗黑模式", icon: "☾" },
-  light: { label: "明亮模式", icon: "☀" },
-  glass: { label: "毛玻璃模式", icon: "✦" },
-};
+export type ThemeMode = "dark" | "light";
 
 export interface PlaygroundDraft {
   prompt: string;
@@ -40,6 +28,7 @@ export interface TraceDraft {
 
 export interface UiState {
   theme: ThemeMode;
+  glass: boolean;
   sidebarCollapsed: boolean;
   tableDensity: "compact" | "comfortable";
   playgroundDraft: PlaygroundDraft;
@@ -48,6 +37,7 @@ export interface UiState {
 
 const DEFAULTS: UiState = {
   theme: "dark",
+  glass: true,
   sidebarCollapsed: false,
   tableDensity: "compact",
   playgroundDraft: {
@@ -88,16 +78,29 @@ export const useUiStore = defineStore("ui", () => {
 
   function applyTheme() {
     document.documentElement.dataset.theme = state.theme;
+    document.documentElement.dataset.glass = state.glass ? "true" : "false";
   }
 
   function toggleTheme() {
-    state.theme = THEME_CYCLE[state.theme] || "dark";
+    state.theme = state.theme === "dark" ? "light" : "dark";
     applyTheme();
     persist();
   }
 
   function setTheme(theme: ThemeMode) {
     state.theme = theme;
+    applyTheme();
+    persist();
+  }
+
+  function toggleGlass() {
+    state.glass = !state.glass;
+    applyTheme();
+    persist();
+  }
+
+  function setGlass(enabled: boolean) {
+    state.glass = enabled;
     applyTheme();
     persist();
   }
@@ -128,6 +131,8 @@ export const useUiStore = defineStore("ui", () => {
     applyTheme,
     toggleTheme,
     setTheme,
+    toggleGlass,
+    setGlass,
     toggleSidebar,
     savePlaygroundDraft,
     setTraceDraft,
