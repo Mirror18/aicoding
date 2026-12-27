@@ -8,6 +8,7 @@ import PDag, { type DagNode } from "@/shared/components/PDag.vue";
 import PFormField from "@/shared/primer/PFormField.vue";
 import PModal from "@/shared/primer/PModal.vue";
 import PTable, { type TableColumn } from "@/shared/primer/PTable.vue";
+import { PSchemaForm } from "@/shared/widgets";
 import { useCredentialsStore, useEndpointsStore } from "@/host/stores/env";
 
 const endpoints = useEndpointsStore();
@@ -29,7 +30,7 @@ const workflowSpec = ref<any>(null);
 const detailLoading = ref(false);
 
 const startOpen = ref(false);
-const startForm = reactive({ workflow_id: "", inputs: "{}" });
+const startForm = reactive<{ workflow_id: string; inputs: Record<string, any> }>({ workflow_id: "", inputs: {} });
 const starting = ref(false);
 
 const runColumns: TableColumn[] = [
@@ -129,20 +130,14 @@ async function loadDetail(runId: string) {
   }
 }
 
+const selectedWorkflow = computed(() => workflows.value.find((w) => w.workflow_id === startForm.workflow_id));
+
 async function startRun() {
   if (!startForm.workflow_id) {
     error.value = "请先选择工作流（若列表为空，请到「工作流定义」注册）";
     return;
   }
-  let inputs: Record<string, unknown> = {};
-  try {
-    const parsed = JSON.parse(startForm.inputs || "{}");
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("inputs 必须是 JSON 对象");
-    inputs = parsed;
-  } catch (err) {
-    error.value = `inputs 非法：${(err as Error).message}`;
-    return;
-  }
+  const inputs = { ...startForm.inputs };
   starting.value = true;
   error.value = "";
   try {
@@ -302,9 +297,9 @@ onMounted(() => void load());
       </template>
     </PCard>
 
-    <PModal v-model="startOpen" title="触发工作流运行" width="560px">
-      <div class="space-y-3">
-        <PFormField label="工作流">
+    <PModal v-model="startOpen" title="触发工作流运行" width="620px">
+      <div class="space-y-4">
+        <PFormField label="目标工作流定义">
           <select v-model="startForm.workflow_id" class="gh-select">
             <option value="">— 选择工作流 —</option>
             <option v-for="w in workflows" :key="w.workflow_id" :value="w.workflow_id">
@@ -312,9 +307,14 @@ onMounted(() => void load());
             </option>
           </select>
         </PFormField>
-        <PFormField label="inputs（JSON 对象）">
-          <textarea v-model="startForm.inputs" class="gh-textarea" rows="5" />
-        </PFormField>
+
+        <div>
+          <div class="gh-label mb-1.5">工作流启动入参 (Workflow Inputs)</div>
+          <PSchemaForm
+            :schema="selectedWorkflow?.inputs_schema"
+            v-model="startForm.inputs"
+          />
+        </div>
       </div>
       <template #footer>
         <PButton @click="startOpen = false">取消</PButton>

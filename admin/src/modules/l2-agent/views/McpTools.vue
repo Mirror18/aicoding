@@ -4,8 +4,8 @@ import { apiRequest, errorMessage } from "@/shared/api/client";
 import PBadge from "@/shared/primer/PBadge.vue";
 import PButton from "@/shared/primer/PButton.vue";
 import PCard from "@/shared/primer/PCard.vue";
-import PModal from "@/shared/primer/PModal.vue";
 import PTable, { type TableColumn } from "@/shared/primer/PTable.vue";
+import { PDrawer, PSchemaForm } from "@/shared/widgets";
 import { useCredentialsStore, useEndpointsStore } from "@/host/stores/env";
 
 const endpoints = useEndpointsStore();
@@ -13,26 +13,23 @@ const credentials = useCredentialsStore();
 const api = (path: string, opts: Record<string, any> = {}) =>
   apiRequest(endpoints.endpoints.l2, path, { token: credentials.credentials.l2, ...opts });
 
-const data = ref<{ servers: any[]; tools: any[]; unavailable_servers: string[] }>({
-  servers: [],
-  tools: [],
-  unavailable_servers: [],
-});
+const data = ref<{ servers: any[]; tools: any[] }>({ servers: [], tools: [] });
 const loading = ref(false);
 const error = ref("");
 const expanded = reactive<Record<string, boolean>>({});
+
 const probeOpen = ref(false);
 const probeTarget = ref<any>(null);
-const probeArgs = ref("{}");
-const probeResult = ref<any>(null);
+const probeArgs = ref<Record<string, any>>({});
 const probing = ref(false);
+const probeResult = ref<any>(null);
 
 const columns: TableColumn[] = [
-  { key: "canonical_name", label: "工具全限定名", width: "200px", mono: true },
-  { key: "model_name", label: "模型侧名称", width: "210px", mono: true },
-  { key: "server", label: "Server", width: "110px" },
-  { key: "description", label: "描述" },
-  { key: "actions", label: "操作", width: "170px" },
+  { key: "canonical_name", label: "标准标识 (canonical_name)", mono: true, width: "240px" },
+  { key: "server", label: "归属 Server", mono: true, width: "130px" },
+  { key: "tool", label: "工具函数名", mono: true, width: "160px" },
+  { key: "description", label: "功能描述与用途" },
+  { key: "actions", label: "操作", width: "160px" },
 ];
 
 const connectedCount = computed(() => data.value.servers.filter((s) => s.connected).length);
@@ -51,29 +48,28 @@ async function load() {
 
 function openProbe(tool: any) {
   probeTarget.value = tool;
-  probeArgs.value = "{}";
+  // 提取默认值
+  const initialArgs: Record<string, any> = {};
+  const propsObj = tool.parameters?.properties || {};
+  for (const [k, v] of Object.entries(propsObj) as [string, any][]) {
+    if (v.default !== undefined) {
+      initialArgs[k] = v.default;
+    }
+  }
+  probeArgs.value = initialArgs;
   probeResult.value = null;
   probeOpen.value = true;
 }
 
 async function runProbe() {
   if (!probeTarget.value) return;
-  let args: Record<string, unknown> = {};
-  try {
-    const parsed = JSON.parse(probeArgs.value || "{}");
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("必须是 JSON 对象");
-    args = parsed;
-  } catch (err) {
-    probeResult.value = { error: `arguments 不是合法 JSON 对象：${(err as Error).message}` };
-    return;
-  }
   probing.value = true;
   probeResult.value = null;
   try {
     const tool = probeTarget.value;
     probeResult.value = await api(
       `/admin/mcp/tools/${encodeURIComponent(tool.server)}/${encodeURIComponent(tool.tool)}/probe`,
-      { method: "POST", body: { arguments: args } },
+      { method: "POST", body: { arguments: probeArgs.value } },
     );
   } catch (err) {
     probeResult.value = { error: errorMessage(err) };
@@ -97,16 +93,16 @@ onMounted(() => void load());
   <div class="space-y-4">
     <div class="flex flex-wrap items-start justify-between gap-2">
       <div>
-        <h3 class="gh-title">MCP 工具注册表</h3>
+        <h3 class="gh-title">MCP 工具注册表与连通性中心</h3>
         <p class="gh-subtitle mt-0.5">
-          GET /admin/mcp/tools · 展示当前加载的全部 MCP 工具与 JSON Schema，支持单工具连通性即时探测
+          实时加载 L2 Agent 的全部 MCP Servers 和外挂工具 · 支持基于 Schema 自动生成探测入参表单
         </p>
       </div>
-      <PButton size="sm" :loading="loading" @click="load()">刷新</PButton>
+      <PButton size="sm" :loading="loading" @click="load()">刷新数据</PButton>
     </div>
     <div v-if="error" class="gh-error-box">{{ error }}</div>
 
-    <PCard title="MCP Servers 健康探活" :subtitle="`${connectedCount} / ${data.servers.length} 已连接`">
+    <PCard title="MCP Servers 健康探活状态" :subtitle="`${connectedCount} / ${data.servers.length} 服务在线`">
       <div v-if="!data.servers.length" class="gh-empty">暂无 MCP Server 配置（见 L2 agent.toml 的 mcp_servers）</div>
       <div v-else class="grid gap-2 md:grid-cols-3">
         <div v-for="s in data.servers" :key="s.name" class="rounded-md border p-3" style="border-color: var(--border)">
@@ -123,46 +119,80 @@ onMounted(() => void load());
       </div>
     </PCard>
 
-    <PCard title="工具定义与 JSON Schema" :subtitle="`共 ${data.tools.length} 个工具`">
+    <PCard title="工具定义与参数 Schema" :subtitle="`共发现 ${data.tools.length} 个已注册工具`">
       <PTable :columns="columns" :rows="data.tools" :row-key="'canonical_name'" empty-text="暂无已注册 MCP 工具">
         <template #cell-actions="{ row }">
-          <div class="flex gap-1">
-            <PButton size="sm" @click="expanded[row.canonical_name] = !expanded[row.canonical_name]">
+          <div class="flex items-center gap-1.5">
+            <PButton size="xs" @click="expanded[row.canonical_name] = !expanded[row.canonical_name]">
               {{ expanded[row.canonical_name] ? "收起 Schema" : "查看 Schema" }}
             </PButton>
-            <PButton size="sm" variant="accent" @click="openProbe(row)">探测</PButton>
+            <PButton size="xs" variant="accent" @click="openProbe(row)">探测调试</PButton>
           </div>
         </template>
         <template #cell-description="{ row }">
           <span class="line-clamp-1" :title="row.description">{{ row.description || "—" }}</span>
         </template>
       </PTable>
-      <div v-for="tool in data.tools.filter((t) => expanded[t.canonical_name])" :key="`schema-${tool.canonical_name}`" class="mt-2">
-        <div class="gh-label">{{ tool.canonical_name }} · JSON Schema</div>
-        <pre class="gh-code max-h-64">{{ pretty(tool.parameters) }}</pre>
+
+      <div v-for="tool in data.tools.filter((t) => expanded[t.canonical_name])" :key="`schema-${tool.canonical_name}`" class="mt-3 rounded border p-3" :style="{ borderColor: 'var(--border)', background: 'var(--bg)' }">
+        <div class="flex items-center justify-between mb-2">
+          <span class="gh-mono text-xs font-semibold text-blue-400">{{ tool.canonical_name }}</span>
+          <span class="text-[11px]" :style="{ color: 'var(--muted)' }">JSON Schema 原型</span>
+        </div>
+        <pre class="gh-code max-h-64 text-xs overflow-auto">{{ pretty(tool.parameters) }}</pre>
       </div>
     </PCard>
 
-    <PModal v-model="probeOpen" :title="`单工具连通性探测 · ${probeTarget?.canonical_name || ''}`" width="680px">
-      <div class="space-y-3">
-        <div class="gh-subtitle">POST /admin/mcp/tools/{{ probeTarget?.server }}/{{ probeTarget?.tool }}/probe</div>
-        <div>
-          <div class="gh-label">arguments（JSON 对象）</div>
-          <textarea v-model="probeArgs" class="gh-textarea" rows="5" />
+    <!-- 侧边探测抽屉 (带 Schema 动态表单) -->
+    <PDrawer
+      v-model="probeOpen"
+      :title="`单工具连通性探测 · ${probeTarget?.canonical_name || ''}`"
+      :subtitle="`端点: POST /admin/mcp/tools/${probeTarget?.server}/${probeTarget?.tool}/probe`"
+      width="640px"
+    >
+      <div class="space-y-4">
+        <div v-if="probeTarget?.description" class="rounded-md border p-2.5 text-xs" :style="{ borderColor: 'var(--border)', background: 'var(--panel2)' }">
+          <span class="font-medium">功能说明：</span>{{ probeTarget.description }}
         </div>
-        <PButton variant="accent" size="sm" :loading="probing" @click="runProbe()">发送探测</PButton>
+
+        <!-- 动态 Schema 驱动入参表单 -->
+        <div>
+          <div class="gh-label mb-1.5">调用入参表单 (Arguments Form)</div>
+          <PSchemaForm
+            :schema="probeTarget?.parameters"
+            v-model="probeArgs"
+          />
+        </div>
+
+        <!-- 探测操作按钮 -->
+        <div class="pt-1">
+          <PButton variant="accent" size="sm" :loading="probing" @click="runProbe()">
+            发起工具探测调用
+          </PButton>
+        </div>
+
+        <!-- 探测结果展示区 -->
         <div v-if="probeResult?.error" class="gh-error-box">{{ probeResult.error }}</div>
-        <div v-else-if="probeResult" class="space-y-2">
-          <div class="flex items-center gap-2">
-            <PBadge :tone="probeResult.is_error ? 'danger' : 'success'">{{ probeResult.is_error ? "is_error" : "ok" }}</PBadge>
-            <span class="gh-mono text-[11px] gh-muted">{{ pretty(probeResult.arguments) }}</span>
+        <div v-else-if="probeResult" class="space-y-2 rounded-md border p-3" :style="{ borderColor: 'var(--border)', background: 'var(--bg)' }">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-semibold">探测响应结果:</span>
+              <PBadge :tone="probeResult.is_error ? 'danger' : 'success'">
+                {{ probeResult.is_error ? "执行异常 (is_error)" : "成功 (OK)" }}
+              </PBadge>
+            </div>
+            <span class="text-[10px]" :style="{ color: 'var(--muted)' }">
+              耗时 / 状态已捕获
+            </span>
           </div>
-          <pre class="gh-code max-h-64">{{ probeResult.result }}</pre>
+
+          <pre class="gh-code max-h-96 text-xs overflow-auto rounded p-2" :style="{ background: 'var(--panel)' }">{{ pretty(probeResult.result || probeResult) }}</pre>
         </div>
       </div>
+
       <template #footer>
-        <PButton @click="probeOpen = false">关闭</PButton>
+        <PButton @click="probeOpen = false">关闭抽屉</PButton>
       </template>
-    </PModal>
+    </PDrawer>
   </div>
 </template>
