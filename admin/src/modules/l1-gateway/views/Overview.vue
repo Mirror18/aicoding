@@ -1,21 +1,16 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { apiRequest, errorMessage } from "@/shared/api/client";
+import { l1Api } from "../api/l1.api";
 import PBadge from "@/shared/primer/PBadge.vue";
 import PButton from "@/shared/primer/PButton.vue";
 import PCard from "@/shared/primer/PCard.vue";
 import PFormField from "@/shared/primer/PFormField.vue";
 import PTable, { type TableColumn } from "@/shared/primer/PTable.vue";
-import { useCredentialsStore, useEndpointsStore } from "@/shared/stores/env";
 
-const endpoints = useEndpointsStore();
-const credentials = useCredentialsStore();
 const route = useRoute();
 const router = useRouter();
 const base = computed(() => (route.path.startsWith("/l1") ? "/l1" : ""));
-const api = (path: string, opts: Record<string, any> = {}) =>
-  apiRequest(endpoints.endpoints.l1, path, { token: credentials.credentials.l1, ...opts });
 
 const backends = ref<any[]>([]);
 const keys = ref<any[]>([]);
@@ -45,10 +40,10 @@ async function refresh() {
   error.value = "";
   try {
     const [bs, ks, us, rt] = await Promise.all([
-      api("/admin/backends"),
-      api("/admin/keys"),
-      api("/admin/usage", { query: { group_by: "day" } }),
-      api("/admin/routing"),
+      l1Api.getBackends(),
+      l1Api.listKeys(),
+      l1Api.getUsage({ group_by: "day" }),
+      l1Api.getRouting(),
     ]);
     backends.value = bs.backends || [];
     keys.value = ks.keys || [];
@@ -61,7 +56,7 @@ async function refresh() {
       max_attempts: rt.max_attempts,
     });
   } catch (err) {
-    error.value = errorMessage(err);
+    error.value = l1Api.errorMessage(err);
   } finally {
     loading.value = false;
   }
@@ -71,9 +66,9 @@ async function saveRouting() {
   savingRouting.value = true;
   error.value = "";
   try {
-    routing.value = await api("/admin/routing", { method: "PATCH", body: { ...routingForm } });
+    routing.value = await l1Api.updateRouting({ ...routingForm });
   } catch (err) {
-    error.value = errorMessage(err);
+    error.value = l1Api.errorMessage(err);
   } finally {
     savingRouting.value = false;
   }

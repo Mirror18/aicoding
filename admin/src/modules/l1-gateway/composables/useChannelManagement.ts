@@ -1,6 +1,6 @@
 import { computed, reactive, ref } from "vue";
-import { apiRequest, errorMessage } from "@/shared/api/client";
-import { useCredentialsStore, useEndpointsStore } from "@/shared/stores/env";
+import { errorMessage } from "@/shared/api/client";
+import { l1Api } from "../api/l1.api";
 import type {
   BackendChannelDto,
   BackendPresetDto,
@@ -19,10 +19,8 @@ export interface PingResult {
 }
 
 export function useChannelManagement() {
-  const endpoints = useEndpointsStore();
-  const credentials = useCredentialsStore();
   const api = (path: string, opts: Record<string, any> = {}) =>
-    apiRequest(endpoints.endpoints.l1, path, { token: credentials.credentials.l1, ...opts });
+    l1Api.raw(path, opts);
 
   const backends = ref<BackendChannelDto[]>([]);
   const presets = ref<BackendPresetDto[]>([]);

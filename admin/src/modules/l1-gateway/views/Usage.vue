@@ -1,32 +1,12 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from "vue";
-import { apiRequest, errorMessage } from "@/shared/api/client";
+import { useUsageDetails } from "../composables/useUsageDetails";
 import PBadge from "@/shared/primer/PBadge.vue";
 import PButton from "@/shared/primer/PButton.vue";
 import PCard from "@/shared/primer/PCard.vue";
 import PFormField from "@/shared/primer/PFormField.vue";
 import PTable, { type TableColumn } from "@/shared/primer/PTable.vue";
-import { useCredentialsStore, useEndpointsStore } from "@/shared/stores/env";
 
-const endpoints = useEndpointsStore();
-const credentials = useCredentialsStore();
-const api = (path: string, opts: Record<string, any> = {}) =>
-  apiRequest(endpoints.endpoints.l1, path, { token: credentials.credentials.l1, ...opts });
-
-const filters = reactive({
-  group_by: "day",
-  since: "",
-  until: "",
-  model: "",
-  backend: "",
-  tenant: "",
-  key_id: "",
-});
-const summary = ref<any>(null);
-const rows = ref<any[]>([]);
-const details = ref<any[]>([]);
-const loading = ref(false);
-const error = ref("");
+const { filters, summary, rows, details, loading, error, maxTokens, load } = useUsageDetails();
 
 const groupColumns: TableColumn[] = [
   { key: "group", label: "分组", mono: true },
@@ -50,48 +30,6 @@ const detailColumns: TableColumn[] = [
   { key: "cost_usd", label: "成本", width: "90px", align: "right", mono: true },
   { key: "status", label: "状态", width: "70px" },
 ];
-
-const maxTokens = computed(() => Math.max(1, ...rows.value.map((r) => Number(r.total_tokens || 0))));
-
-const query = () => ({
-  group_by: filters.group_by,
-  since: filters.since || undefined,
-  until: filters.until || undefined,
-  model: filters.model || undefined,
-  backend: filters.backend || undefined,
-  tenant: filters.tenant || undefined,
-  key_id: filters.key_id || undefined,
-});
-
-async function load() {
-  loading.value = true;
-  error.value = "";
-  try {
-    const [usage, detailsResp] = await Promise.all([
-      api("/admin/usage", { query: query() }),
-      api("/admin/usage", {
-        query: {
-          limit: 30,
-          since: filters.since || undefined,
-          until: filters.until || undefined,
-          model: filters.model || undefined,
-          backend: filters.backend || undefined,
-          tenant: filters.tenant || undefined,
-          key_id: filters.key_id || undefined,
-        },
-      }),
-    ]);
-    summary.value = usage.summary || null;
-    rows.value = usage.rows || [];
-    details.value = detailsResp.items || [];
-  } catch (err) {
-    error.value = errorMessage(err);
-  } finally {
-    loading.value = false;
-  }
-}
-
-onMounted(() => void load());
 </script>
 
 <template>

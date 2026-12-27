@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from "vue";
-import { apiRequest, errorMessage } from "@/shared/api/client";
+import { useApiKeys } from "../composables/useGateway";
+import { keyStatusTone } from "../domain/key.entity";
 import PBadge from "@/shared/primer/PBadge.vue";
 import PButton from "@/shared/primer/PButton.vue";
 import PCard from "@/shared/primer/PCard.vue";
@@ -9,30 +9,12 @@ import PTable, { type TableColumn } from "@/shared/primer/PTable.vue";
 import PPagination from "@/shared/primer/PPagination.vue";
 import { useClientPagination } from "@/shared/hooks/usePagination";
 import { PDrawer } from "@/shared/widgets";
-import { useCredentialsStore, useEndpointsStore } from "@/shared/stores/env";
 
-const endpoints = useEndpointsStore();
-const credentials = useCredentialsStore();
-const api = (path: string, opts: Record<string, any> = {}) =>
-  apiRequest(endpoints.endpoints.l1, path, { token: credentials.credentials.l1, ...opts });
-
-const keys = ref<any[]>([]);
+const {
+  keys, loading, error, notice, issuing, issueOpen, issuedKey, issueError, form, stats,
+  load, issue, toggleStatus, revoke, copy,
+} = useApiKeys();
 const { page, pageSize, total, pagedList } = useClientPagination(keys, 10);
-const loading = ref(false);
-const error = ref("");
-const notice = ref("");
-const issuing = ref(false);
-const issueOpen = ref(false);
-const issuedKey = ref<any | null>(null);
-const issueError = ref("");
-const form = reactive({
-  tenant: "local",
-  name: "admin-console",
-  rpm_limit: 60,
-  tpm_limit: 0,
-  daily_token_quota: 1000000,
-  daily_cost_budget_usd: 0,
-});
 
 const columns: TableColumn[] = [
   { key: "prefix", label: "前缀", width: "128px", mono: true },
@@ -46,79 +28,6 @@ const columns: TableColumn[] = [
   { key: "created_at", label: "创建时间", width: "150px", mono: true },
   { key: "actions", label: "操作", width: "210px" },
 ];
-
-const stats = computed(() => {
-  const total = keys.value.length;
-  const active = keys.value.filter((k) => k.status === "active").length;
-  const revoked = keys.value.filter((k) => k.status === "revoked").length;
-  const totalRpm = keys.value
-    .filter((k) => k.status === "active")
-    .reduce((sum, k) => sum + (Number(k.rpm_limit) || 0), 0);
-  return { total, active, revoked, totalRpm };
-});
-
-function showNotice(msg: string) {
-  notice.value = msg;
-  window.setTimeout(() => {
-    if (notice.value === msg) notice.value = "";
-  }, 4000);
-}
-
-async function load() {
-  loading.value = true;
-  error.value = "";
-  try {
-    const data = await api("/admin/keys");
-    keys.value = data.keys || [];
-  } catch (err) {
-    error.value = errorMessage(err);
-  } finally {
-    loading.value = false;
-  }
-}
-
-async function issue() {
-  issuing.value = true;
-  issueError.value = "";
-  try {
-    issuedKey.value = await api("/admin/keys", { method: "POST", body: { ...form } });
-    issueOpen.value = false;
-    await load();
-  } catch (err) {
-    issueError.value = errorMessage(err);
-  } finally {
-    issuing.value = false;
-  }
-}
-
-async function toggleStatus(row: any) {
-  try {
-    const next = row.status === "active" ? "disabled" : "active";
-    await api(`/admin/keys/${encodeURIComponent(row.id)}`, { method: "PATCH", body: { status: next } });
-    showNotice(`Key ${row.prefix} 已${next === "active" ? "启用" : "禁用"}`);
-    await load();
-  } catch (err) {
-    error.value = errorMessage(err);
-  }
-}
-
-async function revoke(row: any) {
-  if (!window.confirm(`确认吊销 Key ${row.prefix}？吊销不可恢复。`)) return;
-  try {
-    await api(`/admin/keys/${encodeURIComponent(row.id)}`, { method: "DELETE" });
-    showNotice(`Key ${row.prefix} 已吊销`);
-    await load();
-  } catch (err) {
-    error.value = errorMessage(err);
-  }
-}
-
-function copy(text: string) {
-  void navigator.clipboard?.writeText(text);
-  showNotice("已复制到剪贴板");
-}
-
-onMounted(() => void load());
 </script>
 
 <template>
@@ -170,7 +79,7 @@ onMounted(() => void load());
     <PCard title="Key 列表" :subtitle="`共 ${keys.length} 个 Key · POST/GET/PATCH/DELETE /admin/keys`">
       <PTable :columns="columns" :rows="pagedList" row-key="id" empty-text="暂无 API Key">
         <template #cell-status="{ row }">
-          <PBadge :tone="row.status === 'active' ? 'success' : row.status === 'disabled' ? 'warning' : 'danger'">
+          <PBadge :tone="keyStatusTone(row.status)">
             {{ row.status }}
           </PBadge>
         </template>
