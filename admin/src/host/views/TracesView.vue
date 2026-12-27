@@ -7,9 +7,12 @@ import PButton from "@/shared/primer/PButton.vue";
 import PCard from "@/shared/primer/PCard.vue";
 import PFormField from "@/shared/primer/PFormField.vue";
 import PTable, { type TableColumn } from "@/shared/primer/PTable.vue";
+import PPagination from "@/shared/primer/PPagination.vue";
+import { useClientPagination } from "@/shared/hooks/usePagination";
 import TraceWaterfall, { type SpanNode } from "@/shared/components/TraceWaterfall.vue";
 import { useCredentialsStore, useEndpointsStore } from "../stores/env";
 import { useUiStore } from "../stores/ui";
+import { RouteNames } from "../router/routes.config";
 
 const router = useRouter();
 const endpoints = useEndpointsStore();
@@ -20,6 +23,7 @@ const filters = ref({ trace_id: "", layer: "", status: "", kind: "", limit: 50 }
 const loading = ref(false);
 const error = ref("");
 const events = ref<any[]>([]);
+const { page, pageSize, total, pagedList } = useClientPagination(events, 15);
 const hasMore = ref(false);
 const offset = ref(0);
 
@@ -118,12 +122,23 @@ function fillPlayground(node: SpanNode) {
     attrs: node.attrs || {},
     ts: node.ts || "",
   });
-  router.push("/l0/playground");
+  // 按照规范：沉浸式重度调试场景跳转到 AI 业务工作台，保留 draft 上下文
+  router.push({ name: RouteNames.WORKSPACE_PLAYGROUND });
 }
 
 function gotoConsoleOf(node: SpanNode) {
   const layer = (node.layer || "L0").toLowerCase();
-  if (["l0", "l1", "l2", "l3", "l4", "l5"].includes(layer)) router.push(`/${layer}`);
+  const routeMap: Record<string, string> = {
+    l0: RouteNames.CONSOLE_L0,
+    l1: RouteNames.CONSOLE_L1,
+    l2: RouteNames.CONSOLE_L2,
+    l3: RouteNames.CONSOLE_L3,
+    l4: RouteNames.CONSOLE_L4,
+    l5: RouteNames.CONSOLE_L5,
+  };
+  if (routeMap[layer]) {
+    router.push({ name: routeMap[layer] });
+  }
 }
 
 function rowClass(row: any) {
@@ -193,8 +208,8 @@ onBeforeUnmount(() => window.clearInterval(timer));
       <div v-if="error" class="gh-error-box mt-3">{{ error }}</div>
     </PCard>
 
-    <PCard title="Trace 事件流" :subtitle="`共 ${events.length} 条（倒序）${hasMore ? '，可继续加载' : ''}`">
-      <PTable :columns="columns" :rows="events" row-key="span_id" :row-class="rowClass" empty-text="暂无 Trace 事件">
+    <PCard title="Trace 事件流" :subtitle="`当前已加载 ${events.length} 条（倒序）${hasMore ? '，可向服务端拉取更多历史' : ''}`">
+      <PTable :columns="columns" :rows="pagedList" row-key="span_id" :row-class="rowClass" empty-text="暂无 Trace 事件">
         <template #cell-ts="{ row }">
           <span class="gh-mono">{{ String(row.ts || "").replace("T", " ").replace("Z", "") }}</span>
         </template>
@@ -213,8 +228,18 @@ onBeforeUnmount(() => window.clearInterval(timer));
           <PBadge :tone="row.status === 'ok' ? 'success' : 'danger'">{{ row.status }}</PBadge>
         </template>
       </PTable>
-      <div v-if="hasMore" class="mt-3 flex justify-center">
-        <PButton size="sm" :loading="loading" @click="loadMore()">加载更多</PButton>
+
+      <!-- 列表分页与继续加载融合 -->
+      <PPagination
+        v-if="total > 0"
+        v-model:page="page"
+        v-model:pageSize="pageSize"
+        :total="total"
+        :page-sizes="[10, 15, 30, 50]"
+      />
+
+      <div v-if="hasMore" class="mt-2.5 flex justify-center border-t pt-2" :style="{ borderColor: 'var(--border-soft)' }">
+        <PButton size="sm" :loading="loading" @click="loadMore()">从后端抓取更多事件历史 (Offset +{{ filters.limit }})</PButton>
       </div>
     </PCard>
 
@@ -247,7 +272,7 @@ onBeforeUnmount(() => window.clearInterval(timer));
             <div class="flex gap-2">
               <PButton size="sm" @click="gotoConsoleOf(selectedErrorNode)">进入该层控制台</PButton>
               <PButton variant="accent" size="sm" @click="fillPlayground(selectedErrorNode)">
-                填入 Playground 复现调试
+                🚀 前往「模型游乐场工作区」复现
               </PButton>
             </div>
           </div>

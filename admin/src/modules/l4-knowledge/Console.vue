@@ -3,6 +3,7 @@ import { computed } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import PBadge from "@/shared/primer/PBadge.vue";
 import { useEndpointsStore } from "@/host/stores/env";
+import { RouteNames } from "@/host/router/routes.config";
 
 const route = useRoute();
 const router = useRouter();
@@ -37,7 +38,7 @@ function go(key: string) {
         <button
           type="button"
           class="gh-btn gh-btn-sm text-blue-400 border-blue-500/30 bg-blue-500/10 hover:bg-blue-500/20"
-          @click="router.push('/workspace/rag')"
+          @click="router.push({ name: RouteNames.WORKSPACE_RAG })"
         >
           🚀 前往前台「AI 业务工作台」
         </button>

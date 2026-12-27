@@ -1,4 +1,5 @@
 import { createRouter, createWebHistory } from "vue-router";
+import { RouteNames } from "./routes.config";
 import workspaceRoutes from "@/modules/workspace/routes";
 import l0Routes from "@/modules/l0-inference/routes";
 import l1Routes from "@/modules/l1-gateway/routes";
@@ -13,11 +14,19 @@ export const hostRouter = createRouter({
   routes: [
     {
       path: "/",
+      name: RouteNames.ROOT,
       component: () => import("../views/TopologyView.vue"),
       meta: { title: "全景微服务拓扑" },
     },
     {
+      path: "/directory",
+      name: RouteNames.SERVICE_DIRECTORY,
+      component: () => import("../views/ServiceDirectoryView.vue"),
+      meta: { title: "服务与功能目录" },
+    },
+    {
       path: "/workspace",
+      name: RouteNames.WORKSPACE_ROOT,
       component: () => import("@/modules/workspace/WorkspaceConsole.vue"),
       children: [
         { path: "", redirect: "/workspace/rag" },
@@ -27,51 +36,60 @@ export const hostRouter = createRouter({
     },
     {
       path: "/traces",
+      name: RouteNames.TRACES,
       component: () => import("../views/TracesView.vue"),
       meta: { title: "全链路 Trace" },
     },
     {
       path: "/ops",
+      name: RouteNames.OPERATIONS,
       component: () => import("../views/OperationsView.vue"),
       meta: { title: "全局运维控制台" },
     },
     {
       path: "/settings",
+      name: RouteNames.SETTINGS,
       component: () => import("../views/SettingsView.vue"),
       meta: { title: "端点与凭据" },
     },
     {
       path: "/l0",
+      name: RouteNames.CONSOLE_L0,
       component: () => import("@/modules/l0-inference/Console.vue"),
       children: l0Routes,
       meta: { layer: "l0" },
     },
     {
       path: "/l1",
+      name: RouteNames.CONSOLE_L1,
       component: () => import("@/modules/l1-gateway/Console.vue"),
       children: l1Routes,
       meta: { layer: "l1" },
     },
     {
       path: "/l2",
+      name: RouteNames.CONSOLE_L2,
       component: () => import("@/modules/l2-agent/Console.vue"),
       children: l2Routes,
       meta: { layer: "l2" },
     },
     {
       path: "/l3",
+      name: RouteNames.CONSOLE_L3,
       component: () => import("@/modules/l3-workflow/Console.vue"),
       children: l3Routes,
       meta: { layer: "l3" },
     },
     {
       path: "/l4",
+      name: RouteNames.CONSOLE_L4,
       component: () => import("@/modules/l4-knowledge/Console.vue"),
       children: l4Routes,
       meta: { layer: "l4" },
     },
     {
       path: "/l5",
+      name: RouteNames.CONSOLE_L5,
       component: () => import("@/modules/l5-eval/Console.vue"),
       children: l5Routes,
       meta: { layer: "l5" },
