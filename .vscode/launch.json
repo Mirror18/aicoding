@@ -1,0 +1,95 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "L0: 推理引擎",
+      "type": "debugpy",
+      "request": "launch",
+      "python": "${workspaceFolder}/L0-inference-engine/.venv/bin/python",
+      "program": "${workspaceFolder}/L0-inference-engine/cli.py",
+      "args": ["serve", "--host", "127.0.0.1", "--port", "8000", "--model", "models/Qwen3-0.6B"],
+      "cwd": "${workspaceFolder}/L0-inference-engine",
+      "console": "integratedTerminal",
+      "justMyCode": false,
+      "env": { "AICODING_TRACE_DIR": "${workspaceFolder}/traces" }
+    },
+    {
+      "name": "L1: 模型网关",
+      "type": "debugpy",
+      "request": "launch",
+      "python": "${workspaceFolder}/L1-model-gateway/.venv/bin/python",
+      "module": "gateway",
+      "args": ["serve"],
+      "cwd": "${workspaceFolder}/L1-model-gateway",
+      "console": "integratedTerminal",
+      "justMyCode": false,
+      "env": { "AICODING_TRACE_DIR": "${workspaceFolder}/traces" }
+    },
+    {
+      "name": "L2: Agent 运行时",
+      "type": "debugpy",
+      "request": "launch",
+      "python": "${workspaceFolder}/L2-agent-runtime/.venv/bin/python",
+      "module": "agent_runtime",
+      "args": ["serve", "--host", "127.0.0.1", "--port", "8200"],
+      "cwd": "${workspaceFolder}/L2-agent-runtime",
+      "console": "integratedTerminal",
+      "justMyCode": false,
+      "env": {
+        "AICODING_TRACE_DIR": "${workspaceFolder}/traces",
+        "AICODING_GATEWAY_URL": "http://127.0.0.1:8100/v1",
+        "AICODING_GATEWAY_KEY": "${env:AICODING_GATEWAY_KEY}"
+      }
+    },
+    {
+      "name": "L3: 工作流编排",
+      "type": "debugpy",
+      "request": "launch",
+      "python": "${workspaceFolder}/L3-workflow-orchestration/.venv/bin/python",
+      "module": "workflow_engine",
+      "args": ["serve"],
+      "cwd": "${workspaceFolder}/L3-workflow-orchestration",
+      "console": "integratedTerminal",
+      "justMyCode": false,
+      "env": {
+        "AICODING_TRACE_DIR": "${workspaceFolder}/traces",
+        "AICODING_GATEWAY_URL": "http://127.0.0.1:8100/v1",
+        "AICODING_GATEWAY_KEY": "${env:AICODING_GATEWAY_KEY}",
+        "AICODING_AGENT_URL": "http://127.0.0.1:8200"
+      }
+    },
+    {
+      "name": "L4: 应用与知识层 API",
+      "type": "debugpy",
+      "request": "launch",
+      "python": "${workspaceFolder}/L4-application-knowledge/.venv/bin/python",
+      "module": "app_server",
+      "cwd": "${workspaceFolder}/L4-application-knowledge",
+      "console": "integratedTerminal",
+      "justMyCode": false,
+      "env": {
+        "AICODING_TRACE_DIR": "${workspaceFolder}/traces",
+        "AICODING_GATEWAY_URL": "http://127.0.0.1:8100/v1",
+        "AICODING_GATEWAY_KEY": "${env:AICODING_GATEWAY_KEY}",
+        "AICODING_AGENT_URL": "http://127.0.0.1:8200",
+        "AICODING_WORKFLOW_URL": "http://127.0.0.1:8300",
+        "AICODING_DEFAULT_MODEL": "qwen3-0.6b",
+        "AICODING_LLM_MODE": "l1",
+        "AICODING_L4_CALLBACK_URL": "http://127.0.0.1:8400"
+      }
+    }
+  ],
+  "compounds": [
+    {
+      "name": "全部启动（Debug: L0–L4）",
+      "configurations": [
+        "L0: 推理引擎",
+        "L1: 模型网关",
+        "L2: Agent 运行时",
+        "L3: 工作流编排",
+        "L4: 应用与知识层 API"
+      ],
+      "stopAll": true
+    }
+  ]
+}

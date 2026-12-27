@@ -144,6 +144,19 @@ aicoding/
 六个最小 MVP 不仅能各自独立跑起来，还能按 `L0 → L1 → L2 → L3 → L4` 真实串联，L5 环绕 L2/L3 做评测：
 端口、API、环境变量、Trace 格式与端到端冒烟验收统一见 [`docs/integration.md`](docs/integration.md)。
 
+## 本地一键启动（含 VS Code）
+
+```bash
+./start-all.sh          # 启动 L0–L4 + L4 Web(:8080)，自动签发本地 L1 Key
+./scripts/down.sh       # 停止全部
+./scripts/smoke.sh      # 全链路冒烟（7 项验收）
+```
+
+- 日志在 `.run/logs/`，环境变量写入 `.run/env.sh`（shell）与 `.run/env`（dotenv）；
+- VS Code：打开仓库根目录，`终端 → 运行任务` 可选择「全部启动 / 全部停止」或单独启动 L0–L5 + Web；
+  「运行和调试」提供 `L0–L4` 各层 Debug 配置与「全部启动（Debug: L0–L4）」复合配置
+  （L2–L4 需先设置环境变量 `AICODING_GATEWAY_KEY`，或直接用任务启动）。
+
 ## 非目标
 
 - 不做模型训练与微调（L6 只做环境与数据）
