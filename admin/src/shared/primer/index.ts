@@ -1,0 +1,10 @@
+export { default as PButton } from "./PButton.vue";
+export { default as PBadge } from "./PBadge.vue";
+export { default as PCard } from "./PCard.vue";
+export { default as PModal } from "./PModal.vue";
+export { default as PTable } from "./PTable.vue";
+export { default as PFormField } from "./PFormField.vue";
+export { default as PToggle } from "./PToggle.vue";
+export { default as PTabs } from "./PTabs.vue";
+export { default as PEmpty } from "./PEmpty.vue";
+export { default as POcticon } from "./POcticon.vue";

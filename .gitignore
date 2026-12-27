@@ -24,6 +24,7 @@ secrets/
 # 构建与运行产物
 dist/
 build/
+node_modules/
 *.log
 benchmark-results/*.json
 

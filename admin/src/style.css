@@ -1,0 +1,354 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg: #0d1117;
+  --panel: #161b22;
+  --panel2: #21262d;
+  --border: #30363d;
+  --border-soft: #21262d;
+  --text: #e6edf3;
+  --muted: #8b949e;
+  --accent: #2f81f7;
+  --accent-fg: #ffffff;
+  --success: #3fb950;
+  --success-bg: rgba(46, 160, 67, 0.15);
+  --danger: #f85149;
+  --danger-bg: rgba(248, 81, 73, 0.15);
+  --warning: #d29922;
+  --warning-bg: rgba(210, 153, 34, 0.15);
+  --purple: #bc8cff;
+  --info-bg: rgba(56, 139, 253, 0.15);
+}
+
+html[data-theme="light"] {
+  --bg: #ffffff;
+  --panel: #f6f8fa;
+  --panel2: #eaeef2;
+  --border: #d0d7de;
+  --border-soft: #d8dee4;
+  --text: #1f2328;
+  --muted: #656d76;
+  --accent: #0969da;
+  --accent-fg: #ffffff;
+  --success: #1a7f37;
+  --success-bg: rgba(26, 127, 55, 0.12);
+  --danger: #cf222e;
+  --danger-bg: rgba(207, 34, 46, 0.12);
+  --warning: #9a6700;
+  --warning-bg: rgba(154, 103, 0, 0.12);
+  --purple: #8250df;
+  --info-bg: rgba(9, 105, 218, 0.12);
+}
+
+@layer base {
+  * {
+    box-sizing: border-box;
+  }
+  html,
+  body,
+  #app {
+    min-height: 100%;
+  }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans",
+      "PingFang SC", "Microsoft YaHei", Helvetica, Arial, sans-serif;
+    font-size: 14px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+  a {
+    color: var(--accent);
+    text-decoration: none;
+  }
+  a:hover {
+    text-decoration: underline;
+  }
+  ::selection {
+    background: rgba(47, 129, 247, 0.35);
+  }
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--border);
+    border-radius: 6px;
+    border: 2px solid var(--bg);
+  }
+}
+
+@layer components {
+  .gh-card {
+    @apply rounded-md border p-4;
+    background: var(--panel);
+    border-color: var(--border);
+  }
+  .gh-card-flat {
+    @apply rounded-md border;
+    background: var(--panel);
+    border-color: var(--border);
+  }
+  .gh-title {
+    @apply text-base font-semibold;
+  }
+  .gh-subtitle {
+    @apply text-xs;
+    color: var(--muted);
+  }
+  .gh-muted {
+    color: var(--muted);
+  }
+  .gh-mono {
+    font-family: ui-monospace, SFMono-Regular, SF Mono, Menlo, Consolas, monospace;
+    font-size: 12px;
+  }
+  .gh-btn {
+    @apply inline-flex items-center justify-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-medium transition;
+    background: var(--panel2);
+    border-color: var(--border);
+    color: var(--text);
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .gh-btn:hover:not(:disabled) {
+    background: var(--border);
+  }
+  .gh-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+  .gh-btn-primary {
+    background: var(--success);
+    border-color: transparent;
+    color: #ffffff;
+  }
+  .gh-btn-primary:hover:not(:disabled) {
+    filter: brightness(1.08);
+    background: var(--success);
+  }
+  .gh-btn-accent {
+    background: var(--accent);
+    border-color: transparent;
+    color: var(--accent-fg);
+  }
+  .gh-btn-accent:hover:not(:disabled) {
+    filter: brightness(1.08);
+    background: var(--accent);
+  }
+  .gh-btn-danger {
+    background: transparent;
+    border-color: var(--border);
+    color: var(--danger);
+  }
+  .gh-btn-danger:hover:not(:disabled) {
+    background: var(--danger-bg);
+    border-color: var(--danger);
+  }
+  .gh-btn-ghost {
+    background: transparent;
+    border-color: transparent;
+  }
+  .gh-btn-ghost:hover:not(:disabled) {
+    background: var(--panel2);
+  }
+  .gh-btn-sm {
+    @apply px-2 py-0.5 text-[11px];
+  }
+  .gh-input,
+  .gh-select,
+  .gh-textarea {
+    @apply w-full rounded-md border px-2.5 py-1.5 text-xs;
+    background: var(--bg);
+    border-color: var(--border);
+    color: var(--text);
+    font-family: inherit;
+  }
+  .gh-textarea {
+    font-family: ui-monospace, SFMono-Regular, SF Mono, Menlo, Consolas, monospace;
+    line-height: 1.55;
+    resize: vertical;
+  }
+  .gh-input:focus,
+  .gh-select:focus,
+  .gh-textarea:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px rgba(47, 129, 247, 0.25);
+  }
+  .gh-label {
+    @apply mb-1 block text-xs font-medium;
+    color: var(--text);
+  }
+  .gh-hint {
+    @apply text-[11px];
+    color: var(--muted);
+  }
+  .gh-badge {
+    @apply inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium;
+    border-color: var(--border);
+    background: var(--panel2);
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .gh-badge-success {
+    color: var(--success);
+    background: var(--success-bg);
+    border-color: transparent;
+  }
+  .gh-badge-danger {
+    color: var(--danger);
+    background: var(--danger-bg);
+    border-color: transparent;
+  }
+  .gh-badge-warning {
+    color: var(--warning);
+    background: var(--warning-bg);
+    border-color: transparent;
+  }
+  .gh-badge-info {
+    color: var(--accent);
+    background: var(--info-bg);
+    border-color: transparent;
+  }
+  .gh-badge-purple {
+    color: var(--purple);
+    background: rgba(188, 140, 255, 0.14);
+    border-color: transparent;
+  }
+  .gh-table {
+    @apply w-full border-collapse text-xs;
+  }
+  .gh-table th {
+    @apply border-b px-3 py-2 text-left font-semibold;
+    color: var(--muted);
+    border-color: var(--border);
+    background: var(--panel2);
+    white-space: nowrap;
+  }
+  .gh-table td {
+    @apply border-b px-3 py-2 align-middle;
+    border-color: var(--border-soft);
+  }
+  .gh-table tr:hover td {
+    background: var(--panel2);
+  }
+  .gh-code {
+    @apply rounded-md border p-3 text-xs;
+    background: var(--bg);
+    border-color: var(--border);
+    font-family: ui-monospace, SFMono-Regular, SF Mono, Menlo, Consolas, monospace;
+    overflow: auto;
+    white-space: pre-wrap;
+    word-break: break-word;
+    color: var(--text);
+  }
+  .gh-nav-tab {
+    @apply rounded-md px-2.5 py-1.5 text-xs font-medium transition;
+    color: var(--muted);
+    cursor: pointer;
+    border: 1px solid transparent;
+    background: transparent;
+  }
+  .gh-nav-tab:hover {
+    background: var(--panel2);
+    color: var(--text);
+  }
+  .gh-nav-tab.active {
+    background: var(--panel2);
+    color: var(--text);
+    border-color: var(--border);
+  }
+  .gh-empty {
+    @apply flex flex-col items-center justify-center gap-1 rounded-md border border-dashed px-4 py-8 text-xs;
+    border-color: var(--border);
+    color: var(--muted);
+    background: var(--panel);
+  }
+  .gh-section-title {
+    @apply mb-3 flex items-center justify-between gap-2;
+  }
+  .gh-kv {
+    @apply flex items-start justify-between gap-3 border-b py-1.5 text-xs last:border-b-0;
+    border-color: var(--border-soft);
+  }
+  .gh-kv dt {
+    color: var(--muted);
+    flex-shrink: 0;
+  }
+  .gh-kv dd {
+    margin: 0;
+    text-align: right;
+    word-break: break-all;
+  }
+  .gh-pre-wrap {
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .gh-term {
+    @apply rounded-md border p-3 text-[11px] leading-relaxed;
+    background: #010409;
+    border-color: var(--border);
+    color: #c9d1d9;
+    font-family: ui-monospace, SFMono-Regular, SF Mono, Menlo, Consolas, monospace;
+    height: 420px;
+    overflow: auto;
+  }
+  html[data-theme="light"] .gh-term {
+    background: #0d1117;
+    color: #e6edf3;
+  }
+  .gh-drawer-backdrop {
+    @apply fixed inset-0 z-40;
+    background: rgba(1, 4, 9, 0.55);
+  }
+  .gh-drawer {
+    @apply fixed right-0 top-0 z-50 flex h-full flex-col border-l;
+    width: 440px;
+    max-width: 94vw;
+    background: var(--panel);
+    border-color: var(--border);
+    box-shadow: -8px 0 24px rgba(1, 4, 9, 0.45);
+  }
+  .gh-error-box {
+    @apply rounded-md border px-3 py-2 text-xs;
+    background: var(--danger-bg);
+    border-color: var(--danger);
+    color: var(--danger);
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .gh-success-box {
+    @apply rounded-md border px-3 py-2 text-xs;
+    background: var(--success-bg);
+    border-color: var(--success);
+    color: var(--success);
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .gh-warn-box {
+    @apply rounded-md border px-3 py-2 text-xs;
+    background: var(--warning-bg);
+    border-color: var(--warning);
+    color: var(--warning);
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .gh-spin {
+    animation: gh-spin 1s linear infinite;
+  }
+}
+
+@keyframes gh-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

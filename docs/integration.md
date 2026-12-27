@@ -39,7 +39,9 @@ L5 评测飞轮：调用 L2 / L3 跑评测用例 → 读取统一 Trace 目录 �
 | L2 Agent 运行时 | 8200 | REST `/v1/runs*` + CLI |
 | L3 工作流编排 | 8300 | REST `/v1/workflows*`、`/v1/runs*` + CLI |
 | L4 应用与知识层 | 8400（API）/ 8080（Web） | Web UI + REST |
-| L5 评测飞轮 | CLI（可选 8500） | 评测 runner / 报告 |
+| L5 评测飞轮 | CLI / 8500 | `eval serve` 轻量 HTTP 报表服务（报告列表 / 基线 Diff / 基线固化） |
+| ops 运维代理 | 8090 | 根目录 `ops/proxy.py`：`/ops/status`、`/ops/logs/{layer}`、`POST /ops/smoke`（流式） |
+| 管理后台 | 8080 | 根目录 `admin/` Host Portal（Vue3 + Vite），各层独立模式见 `admin/scripts/dev-standalone.sh` |
 
 ### 环境变量约定
 
@@ -52,6 +54,9 @@ L5 评测飞轮：调用 L2 / L3 跑评测用例 → 读取统一 Trace 目录 �
 | `AICODING_WORKFLOW_URL` | `http://127.0.0.1:8300` | L4 / L5 |
 | `AICODING_DEFAULT_MODEL` | `qwen3-0.6b` | L3 / L4 |
 | `AICODING_L4_CALLBACK_URL` | `http://127.0.0.1:8400` | L4（L3 编排回调 L4 的地址） |
+| `AICODING_L5_URL` | `http://127.0.0.1:8500` | 管理后台（L5 报表服务） |
+| `AICODING_OPS_URL` | `http://127.0.0.1:8090` | 管理后台（根目录运维代理） |
+| `AICODING_DATABASE_URL` | `postgresql://aicoding:aicoding@127.0.0.1:55432/aicoding` | L1–L4 通用数据库兜底（层专属变量优先） |
 
 ### Trace 事件格式（JSONL，一行一条）
 
@@ -105,9 +110,10 @@ L5 评测飞轮：调用 L2 / L3 跑评测用例 → 读取统一 Trace 目录 �
 - `POST /v1/chat/completions`：鉴权 → 限流/配额 → 按模型路由 → 统计 → 失败回退；
   请求体原样透传 `tools` / `tool_choice` / assistant `tool_calls` / `role:"tool"` 消息，SSE 逐事件透传
   （含 `delta.tool_calls`）
-- 管理 API：`POST /admin/keys`、`GET /admin/keys`、`DELETE /admin/keys/{id}`、
-  `GET /admin/usage`、`GET /admin/costs`、`GET /admin/backends`、`PUT /admin/backends`
-- 后端配置：`[{name, type:"openai", base_url, api_key?, models[], priority}]`
+- 管理 API：`POST/GET/PATCH/DELETE /admin/keys*`、`GET /admin/usage`、`GET /admin/costs`、
+  `GET/POST/PUT/PATCH/DELETE /admin/backends*`、`POST /admin/backends/{name}/test`、`GET /admin/backend-presets`、
+  `GET/PATCH /admin/routing`、`GET /admin/traces`、`GET /admin/traces/{trace_id}/tree`
+- 后端配置：`[{name, type("openai|openai_compat|anthropic|gemini|deepseek|l0"), base_url, api_key?, api_key_env?, models[], model_map{}, priority, weight, timeout_s, price_*, enabled}]`
 - 被 L2 / L3 / L4 / L5 以 OpenAI SDK 接入（`base_url=http://127.0.0.1:8100/v1` + Bearer Key）
 
 ### L2 Agent 运行时（:8200）
@@ -116,6 +122,9 @@ L5 评测飞轮：调用 L2 / L3 跑评测用例 → 读取统一 Trace 目录 �
   返回 `{run_id, status, final_answer, tool_calls[], usage, trace_id}`
 - `GET /v1/runs/{run_id}`：返回运行详情（轮次、工具调用、token、耗时）
 - `GET /v1/runs`：运行列表
+- `POST /v1/runs` 支持可选 `async_mode=true`（后台执行并立即返回 `run_id`）
+- `POST /v1/runs/{run_id}/cancel`：强制中止并置 `status="cancelled"`
+- `GET /admin/mcp/tools`、`POST /admin/mcp/tools/{server}/{tool}/probe`：MCP 工具定义与健康/单工具探活
 - CLI：`agent run "<task>" [--allow ...] [--deny ...] [--model ...]`
 - 配置：模型走 `AICODING_GATEWAY_URL/KEY`；MCP Server 列表（stdio / HTTP）；沙箱资源限制
 - 被 L3 作为 `agent` 步骤调用；被 L5 作为被评测目标
@@ -128,13 +137,17 @@ L5 评测飞轮：调用 L2 / L3 跑评测用例 → 读取统一 Trace 目录 �
 - `POST /v1/runs/{run_id}/approvals/{step_id}`：`{"decision":"approve"|"reject","comment":""}`
 - `POST /v1/schedules`：cron 触发
 - `GET /v1/runs/{run_id}/export`：导出运行记录
+- `GET /v1/runs/{run_id}/timeline`：步骤生命周期 / 审批等待时间序列
+- `POST /v1/runs/{run_id}/resume` / `cancel`：断点续跑 / 取消
 - CLI：`wf run <workflow.yaml>`
 - 步骤可调用 L2（`AICODING_AGENT_URL`）与 L1（`AICODING_GATEWAY_URL`）
 - 被 L4 触发长任务；被 L5 作为评测目标之一
 
 ### L4 应用与知识层（:8400 API / :8080 Web）
 
-- Web UI + REST API（具体端点随选型在 L4 目录内定稿）
+- REST API：`/v1/spaces*`（含 `POST /v1/spaces/{space_id}/reindex` 重新切块索引）、`/v1/apps/rag/*`、`/v1/tasks*`、
+  `GET /v1/system/info`、`GET /v1/system/downstream`（统一 `services` 探活结构，保留 `l1/l2/l3` 兼容键）
+- 自带工作台 `L4-application-knowledge/web`（:8080）；根目录统一管理后台 `admin/`（:8080）聚合 L0–L5 控制台
 - 通过 `AICODING_GATEWAY_URL` / `AICODING_AGENT_URL` / `AICODING_WORKFLOW_URL` 调用下层
 - 任务编排（状态机/持久化/人工审批）统一委托 L3 工作流：L4 注册 `wf_l4_task` / `wf_l4_task_approval`，
   L3 通过内部回调 `/internal/orchestration/tasks/{execute,finalize}` 驱动 L4 执行 Profile 与落定审批；

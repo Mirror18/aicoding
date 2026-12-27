@@ -175,3 +175,25 @@ aicoding/
 | 2026-12-25 | 初始化仓库，确定 L0–L8 全景图与「本期做到 L5」的层级推进计划 |
 | 2026-12-25 | 改为六个子项目文件夹结构（L0–L5 各一个目录），每层写入 `BOUNDARY.md` 最小 MVP 边界 |
 | 2026-12-25 | 新增 `docs/integration.md` 层间串联契约；各层 `BOUNDARY.md` 补「层间契约」小节 |
+
+
+## 统一管理后台（2026-12-27 新增）
+
+全层级控制面已收敛到根目录 [`admin/`](admin/README.md)（Vue 3 + Vite + TypeScript + TailwindCSS + Pinia + GitHub Primer 风格）：
+
+- **Host Portal（:8080）**：全景微服务拓扑、全链路 Trace 瀑布流、全局运维控制台（一键冒烟测试）、端点与凭据配置；
+- **自包含微模块**：L0 性能与流式 Playground / L1 渠道与 Key 管理 / L2 Agent 调试与 MCP 工具 / L3 DAG·审批·断点续跑·调度 /
+  L4 知识空间与 RAG Inspector / L5 评测雷达与基线 Diff；支持 `admin/scripts/dev-standalone.sh <layer>` 独立启动；
+- **后端能力**：SQLite 彻底退役统一 PostgreSQL；L1 动态渠道 CRUD + 连通性探测 + 主流模型预设 + 权重轮询 + Anthropic 适配；
+  各层控制面 API（L0 指标、L2 cancel/MCP、L3 timeline、L4 reindex、L5 报表服务、Trace Span Tree）；
+- **运维代理**：`ops/proxy.py`（:8090）提供 `/ops/status`、`/ops/logs/{layer}` 与流式 `POST /ops/smoke`。
+
+```bash
+./scripts/up.sh                      # 拉起 L0–L5 + ops 代理
+cd admin && npm install && npm run build
+./scripts/dev.sh                     # 全局宿主后台 :8080（自动确保 ops 代理在线）
+./scripts/dev-standalone.sh l1 8081  # 仅 L1 独立后台
+```
+
+详细交付记录见 [`docs/reports/`](docs/reports/)，任务规划执行状态见
+[`docs/plans/2026-12-27-全层级管理后台前端设计与后端改造任务规划.md`](docs/plans/2026-12-27-全层级管理后台前端设计与后端改造任务规划.md)。
