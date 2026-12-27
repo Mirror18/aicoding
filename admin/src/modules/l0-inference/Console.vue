@@ -34,7 +34,16 @@ const active = computed(() => {
           直连 <span class="gh-mono">{{ endpoints.endpoints.l0 }}</span> · 自研分页 KV Cache + Continuous Batching 推理引擎
         </p>
       </div>
-      <PBadge tone="info">:8000</PBadge>
+      <div class="flex items-center gap-2">
+        <button
+          type="button"
+          class="gh-btn gh-btn-sm text-blue-400 border-blue-500/30 bg-blue-500/10 hover:bg-blue-500/20"
+          @click="router.push('/workspace/playground')"
+        >
+          🎮 前往全功能「模型游乐场」
+        </button>
+        <PBadge tone="info">:8000</PBadge>
+      </div>
     </div>
     <div class="flex flex-wrap gap-1 border-b pb-2" style="border-color: var(--border)">
       <button

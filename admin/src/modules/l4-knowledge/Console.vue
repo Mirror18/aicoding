@@ -28,12 +28,21 @@ function go(key: string) {
   <div class="space-y-4">
     <div class="flex flex-wrap items-center justify-between gap-2">
       <div>
-        <h2 class="gh-title">L4 知识与应用层后台</h2>
+        <h2 class="gh-title">L4 知识与应用层后台管控</h2>
         <p class="gh-subtitle mt-0.5">
-          直连 <span class="gh-mono">{{ endpoints.endpoints.l4 }}</span> · 空间资产 / 目录挂载 / 重新切块索引 / RAG 检索调试 / 任务审计
+          直连 <span class="gh-mono">{{ endpoints.endpoints.l4 }}</span> · 空间资产管理 / 本地目录挂载 / 重新切块索引 / RAG 检索调试 / 任务审计
         </p>
       </div>
-      <PBadge tone="warning">:8400</PBadge>
+      <div class="flex items-center gap-2">
+        <button
+          type="button"
+          class="gh-btn gh-btn-sm text-blue-400 border-blue-500/30 bg-blue-500/10 hover:bg-blue-500/20"
+          @click="router.push('/workspace/rag')"
+        >
+          🚀 前往前台「AI 业务工作台」
+        </button>
+        <PBadge tone="warning">:8400</PBadge>
+      </div>
     </div>
     <div class="flex flex-wrap gap-1 border-b pb-2" style="border-color: var(--border)">
       <button v-for="tab in tabs" :key="tab.key" class="gh-nav-tab" :class="{ active: tab.key === active }" @click="go(tab.key)">

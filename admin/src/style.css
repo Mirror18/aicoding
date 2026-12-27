@@ -238,6 +238,20 @@ html[data-theme="light"] {
     @apply border-b px-3 py-2 align-middle;
     border-color: var(--border-soft);
   }
+  .citation-badge {
+    @apply inline-flex items-center rounded px-1.5 py-0.5 text-[11px] font-semibold transition cursor-pointer;
+    color: var(--accent);
+    background: var(--info-bg);
+    border: 1px solid rgba(47, 129, 247, 0.35);
+  }
+  .citation-badge:hover {
+    filter: brightness(1.15);
+    background: rgba(47, 129, 247, 0.25);
+  }
+  .empty-state {
+    @apply flex flex-col items-center justify-center py-8 text-xs text-center;
+    color: var(--muted);
+  }
   .gh-table tr:hover td {
     background: var(--panel2);
   }
