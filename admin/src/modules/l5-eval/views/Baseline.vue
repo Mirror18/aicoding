@@ -1,27 +1,26 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
-import { apiRequest, errorMessage } from "@/shared/api/client";
+import { useEvalBaseline } from "../composables/useEval";
+import { deltaTone } from "../domain/eval.entity";
 import PBadge from "@/shared/primer/PBadge.vue";
 import PButton from "@/shared/primer/PButton.vue";
 import PCard from "@/shared/primer/PCard.vue";
 import PTable, { type TableColumn } from "@/shared/primer/PTable.vue";
-import { useCredentialsStore, useEndpointsStore } from "@/shared/stores/env";
 
-const endpoints = useEndpointsStore();
-const credentials = useCredentialsStore();
-const api = (path: string, opts: Record<string, any> = {}) =>
-  apiRequest(endpoints.endpoints.l5, path, { token: credentials.credentials.l5, ...opts });
+const {
+  reports, current, report, baseline, baselineMeta, diff, loading, error, notice, promoting,
+  dimensionRows, loadReports, loadAll, promote,
+} = useEvalBaseline();
+void loadReports;
 
-const reports = ref<any[]>([]);
-const current = ref("latest");
-const report = ref<any>(null);
-const baseline = ref<any>(null);
-const baselineMeta = ref<any>(null);
-const diff = ref<any>(null);
-const loading = ref(false);
-const error = ref("");
-const notice = ref("");
-const promoting = ref(false);
+function deltaText(value: number) {
+  return `${value > 0 ? "+" : ""}${Number(value).toFixed(4)}`;
+}
+
+function caseStatusTone(status: string) {
+  if (status === "improved") return "success";
+  if (status === "regressed") return "danger";
+  return "neutral";
+}
 
 const caseColumns: TableColumn[] = [
   { key: "case_id", label: "Case ID", width: "220px", mono: true },
@@ -31,92 +30,11 @@ const caseColumns: TableColumn[] = [
   { key: "status", label: "状态", width: "100px" },
 ];
 
-const dimensionRows = computed(() => {
-  const dims = diff.value?.dimension_deltas || {};
-  return Object.entries(dims).map(([dimension, delta]) => ({
-    dimension,
-    delta: Number(delta),
-    status: Number(delta) > 0 ? "improved" : Number(delta) < 0 ? "regressed" : "same",
-  }));
-});
-
 const dimColumns: TableColumn[] = [
   { key: "dimension", label: "维度", width: "160px", mono: true },
   { key: "delta", label: "Delta（current − baseline）", align: "right" },
   { key: "status", label: "变化", width: "100px" },
 ];
-
-async function loadReports() {
-  try {
-    const data = await api("/reports");
-    reports.value = data.reports || [];
-  } catch {
-    reports.value = [];
-  }
-}
-
-async function loadAll() {
-  loading.value = true;
-  error.value = "";
-  notice.value = "";
-  try {
-    const path = current.value === "latest" ? "/reports/latest" : `/reports/${encodeURIComponent(current.value)}`;
-    const [rep, baseResp] = await Promise.all([
-      api(path),
-      api("/baseline"),
-    ]);
-    report.value = rep;
-    baseline.value = baseResp?.baseline || null;
-    baselineMeta.value = baseResp || null;
-    diff.value = null;
-    try {
-      const diffResp = await api("/baseline/diff", { query: { current: current.value } });
-      diff.value = diffResp?.diff || null;
-    } catch {
-      diff.value = rep.baseline_diff || null;
-    }
-  } catch (err) {
-    error.value = errorMessage(err);
-  } finally {
-    loading.value = false;
-  }
-}
-
-async function promote() {
-  if (!window.confirm(`确认将报告「${current.value}」固化发布为系统最新基线？`)) return;
-  promoting.value = true;
-  error.value = "";
-  try {
-    const resp = await api("/baseline/promote", { method: "POST", body: { report: current.value } });
-    notice.value = `已固化基线：${resp.source} → ${resp.baseline}（total_score=${resp.total_score}）`;
-    await loadAll();
-  } catch (err) {
-    error.value = errorMessage(err);
-  } finally {
-    promoting.value = false;
-  }
-}
-
-function deltaTone(value: number) {
-  if (value > 0) return "success";
-  if (value < 0) return "danger";
-  return "neutral";
-}
-
-function deltaText(value: number) {
-  return `${value > 0 ? "+" : ""}${Number(value).toFixed(6)}`;
-}
-
-function caseStatusTone(status: string) {
-  if (status === "improved") return "success";
-  if (status === "regressed") return "danger";
-  return "neutral";
-}
-
-onMounted(async () => {
-  await loadReports();
-  await loadAll();
-});
 </script>
 
 <template>

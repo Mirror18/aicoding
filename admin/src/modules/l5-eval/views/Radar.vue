@@ -1,35 +1,13 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
-import { apiRequest, errorMessage } from "@/shared/api/client";
+import { useEvalRadar } from "../composables/useEval";
+import { scoreTone } from "../domain/eval.entity";
 import PBadge from "@/shared/primer/PBadge.vue";
 import PButton from "@/shared/primer/PButton.vue";
 import PCard from "@/shared/primer/PCard.vue";
 import PTable, { type TableColumn } from "@/shared/primer/PTable.vue";
 import PRadarChart from "@/shared/components/PRadarChart.vue";
-import { useCredentialsStore, useEndpointsStore } from "@/shared/stores/env";
 
-const endpoints = useEndpointsStore();
-const credentials = useCredentialsStore();
-const api = (path: string, opts: Record<string, any> = {}) =>
-  apiRequest(endpoints.endpoints.l5, path, { token: credentials.credentials.l5, ...opts });
-
-const reports = ref<any[]>([]);
-const selected = ref("latest");
-const report = ref<any>(null);
-const loading = ref(false);
-const error = ref("");
-
-const summary = computed(() => report.value?.summary || null);
-const radarAxes = computed(() => {
-  const dims = summary.value?.dimension_scores || {};
-  const axes = Object.entries(dims).map(([label, value]) => ({ label, value: Number(value) }));
-  if (!axes.length) {
-    const cats = summary.value?.category_pass_rates || {};
-    for (const [label, value] of Object.entries(cats)) axes.push({ label, value: Number(value) });
-  }
-  return axes;
-});
-const passed = computed(() => report.value?.gate?.passed);
+const { reports, selected, report, loading, error, summary, radarAxes, passed, failingCases, loadReports, loadReport } = useEvalRadar();
 
 const caseColumns: TableColumn[] = [
   { key: "case_id", label: "Case", width: "200px", mono: true },
@@ -40,51 +18,6 @@ const caseColumns: TableColumn[] = [
   { key: "latency_ms", label: "延迟", width: "76px", align: "right", mono: true },
   { key: "failure_tags", label: "失败标签" },
 ];
-
-const failingCases = computed(() =>
-  (report.value?.case_results || [])
-    .filter((c: any) => !c.passed || (c.failure_tags || []).length)
-    .sort((a: any, b: any) => Number(a.total_score) - Number(b.total_score))
-    .slice(0, 30),
-);
-
-async function loadReports() {
-  try {
-    const data = await api("/reports");
-    reports.value = data.reports || [];
-  } catch {
-    reports.value = [];
-  }
-}
-
-async function loadReport() {
-  loading.value = true;
-  error.value = "";
-  try {
-    const path = selected.value === "latest" ? "/reports/latest" : `/reports/${encodeURIComponent(selected.value)}`;
-    report.value = await api(path);
-  } catch (err) {
-    error.value = errorMessage(err);
-    report.value = null;
-  } finally {
-    loading.value = false;
-  }
-}
-
-async function selectReport() {
-  await loadReport();
-}
-
-function scoreTone(score: number) {
-  if (score >= 0.8) return "success";
-  if (score >= 0.5) return "warning";
-  return "danger";
-}
-
-onMounted(async () => {
-  await loadReports();
-  await loadReport();
-});
 </script>
 
 <template>
@@ -93,7 +26,7 @@ onMounted(async () => {
       <div class="flex flex-wrap items-end gap-2">
         <div>
           <div class="gh-label">报告选择</div>
-          <select v-model="selected" class="gh-select" style="width: 240px" @change="selectReport()">
+          <select v-model="selected" class="gh-select" style="width: 240px" @change="loadReport()">
             <option value="latest">latest（最新）</option>
             <option v-for="r in reports.filter((x) => x.name !== 'latest')" :key="r.name" :value="r.name">{{ r.name }}</option>
           </select>
