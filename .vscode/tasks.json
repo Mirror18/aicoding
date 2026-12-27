@@ -5,22 +5,40 @@
       "label": "aicoding: 全部启动（L0–L4 + Web）",
       "type": "shell",
       "command": "./start-all.sh",
-      "options": { "cwd": "${workspaceFolder}" },
-      "group": { "kind": "build", "isDefault": true },
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "aicoding: 启动基础设施+Flyway 迁移",
+      "type": "shell",
+      "command": "./scripts/infra-up.sh",
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
       "problemMatcher": []
     },
     {
       "label": "aicoding: 全部停止",
       "type": "shell",
       "command": "./scripts/down.sh",
-      "options": { "cwd": "${workspaceFolder}" },
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
       "problemMatcher": []
     },
     {
       "label": "L0: 启动推理引擎 (:8000)",
       "type": "shell",
       "command": "bash -lc 'source .run/env.sh 2>/dev/null || true; cd L0-inference-engine && exec .venv/bin/python cli.py serve --host 127.0.0.1 --port 8000 --model models/Qwen3-0.6B'",
-      "options": { "cwd": "${workspaceFolder}" },
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
       "isBackground": true,
       "problemMatcher": []
     },
@@ -28,7 +46,9 @@
       "label": "L1: 启动模型网关 (:8100)",
       "type": "shell",
       "command": "bash -lc 'source .run/env.sh 2>/dev/null || true; cd L1-model-gateway && exec .venv/bin/python -m gateway serve'",
-      "options": { "cwd": "${workspaceFolder}" },
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
       "isBackground": true,
       "problemMatcher": []
     },
@@ -36,7 +56,9 @@
       "label": "L2: 启动 Agent 运行时 (:8200)",
       "type": "shell",
       "command": "bash -lc 'source .run/env.sh 2>/dev/null || true; cd L2-agent-runtime && ([ -f agent.toml ] || cp docs/config.example.toml agent.toml) && exec .venv/bin/agent serve --host 127.0.0.1 --port 8200'",
-      "options": { "cwd": "${workspaceFolder}" },
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
       "isBackground": true,
       "problemMatcher": []
     },
@@ -44,7 +66,9 @@
       "label": "L3: 启动工作流编排 (:8300)",
       "type": "shell",
       "command": "bash -lc 'source .run/env.sh 2>/dev/null || true; cd L3-workflow-orchestration && exec .venv/bin/python -m workflow_engine serve'",
-      "options": { "cwd": "${workspaceFolder}" },
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
       "isBackground": true,
       "problemMatcher": []
     },
@@ -52,7 +76,9 @@
       "label": "L4: 启动 API (:8400)",
       "type": "shell",
       "command": "bash -lc 'source .run/env.sh 2>/dev/null || true; cd L4-application-knowledge && exec .venv/bin/python -m app_server'",
-      "options": { "cwd": "${workspaceFolder}" },
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
       "isBackground": true,
       "problemMatcher": []
     },
@@ -60,7 +86,9 @@
       "label": "L4: 启动 Web 工作台 (:8080)",
       "type": "shell",
       "command": "bash -lc 'cd L4-application-knowledge/web && exec ./node_modules/.bin/vite --host 0.0.0.0 --port 8080'",
-      "options": { "cwd": "${workspaceFolder}" },
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
       "isBackground": true,
       "problemMatcher": []
     },
@@ -68,7 +96,9 @@
       "label": "L5: 评测 mock 冒烟",
       "type": "shell",
       "command": "bash -lc 'source .run/env.sh 2>/dev/null || true; cd L5-eval-flywheel && exec .venv/bin/eval run --suite suites/standard_l2_suite.yaml --target mock --mock-mode oracle --report /tmp/aicoding-l5-vscode-smoke --quiet'",
-      "options": { "cwd": "${workspaceFolder}" },
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
       "problemMatcher": []
     }
   ]

@@ -109,11 +109,11 @@ L0 推理引擎       模型加载、KV Cache 分页、continuous batching、pre
 | 层 | 主要技术 |
 |---|---|
 | L0 | Python 3.12、PyTorch、Triton、FastAPI、safetensors、transformers（仅 tokenizer/config） |
-| L1 | Python、FastAPI、Redis、PostgreSQL、OpenTelemetry |
-| L2 | Python、MCP SDK、Docker SDK、SQLite/PostgreSQL |
-| L3 | Python（或 Java/Spring，视复用需要）、PostgreSQL、Redis |
-| L4 | Python、Vue 3（前端）、Docker Compose |
-| L5 | Python、PostgreSQL、OpenTelemetry、CI（GitHub Actions） |
+| L1 | Python、FastAPI、PostgreSQL（Flyway schema `l1`）、Redis、OpenTelemetry |
+| L2 | Python、MCP SDK、Docker SDK、PostgreSQL（asyncpg / Flyway schema `l2`） |
+| L3 | Python、PostgreSQL（asyncpg / Flyway schema `l3`）、RabbitMQ |
+| L4 | Python、Vue 3（前端）、PostgreSQL + pgvector（Flyway schema `l4`）、RabbitMQ、Docker Compose |
+| L5 | Python、文件型评测报告、OpenTelemetry、CI（GitHub Actions） |
 
 ## 目录结构
 
@@ -147,10 +147,14 @@ aicoding/
 ## 本地一键启动（含 VS Code）
 
 ```bash
-./start-all.sh          # 启动 L0–L4 + L4 Web(:8080)，自动签发本地 L1 Key
-./scripts/down.sh       # 停止全部
+./start-all.sh          # 启动基础设施(PostgreSQL+pgvector/Redis/RabbitMQ)+Flyway 迁移+L0–L4+Web(:8080)
+./scripts/down.sh       # 停止 L0–L4/Web（加 --all 同时停止基础设施容器）
 ./scripts/smoke.sh      # 全链路冒烟（7 项验收）
 ```
+
+> 存储架构：所有有状态层共用 PostgreSQL 库 `aicoding`，按层隔离 schema（`l1`–`l4`），
+> 迁移由 Flyway 按层自动检测执行（`scripts/db-migrate.sh` / `scripts/infra-up.sh`）；
+> 限流缓存用 Redis，异步通信用 RabbitMQ，向量检索用 pgvector。
 
 - 日志在 `.run/logs/`，环境变量写入 `.run/env.sh`（shell）与 `.run/env`（dotenv）；
 - VS Code：打开仓库根目录，`终端 → 运行任务` 可选择「全部启动 / 全部停止」或单独启动 L0–L5 + Web；

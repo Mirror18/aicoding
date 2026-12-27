@@ -15,3 +15,9 @@ for name in web l4 l3 l2 l1 l0; do
   fi
   rm -f "$pidfile"
 done
+
+if [ "${1:-}" = "--all" ]; then
+  echo "==> 停止共享基础设施容器"
+  docker stop aicoding-postgres aicoding-redis aicoding-rabbitmq >/dev/null 2>&1 || true
+  echo "stopped aicoding-postgres / aicoding-redis / aicoding-rabbitmq"
+fi

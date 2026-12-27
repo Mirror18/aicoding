@@ -1,5 +1,14 @@
 # L0–L5 数据库设计与文档架构补齐审计
 
+> **2026-12-27 迁移后现状（以本节为准）**：L1–L4 已全部迁移到**同一个 PostgreSQL 实例**（本地 Docker `pgvector/pgvector:pg17`，
+> 端口 `127.0.0.1:55432`）的 `aicoding` 数据库，按层拆分为独立 schema：`l1` / `l2` / `l3` / `l4`，
+> 由 **Flyway** 按层迁移（各层 `migrations/`，`./scripts/db-migrate.sh` 自动检测增量）。
+> 已移除全部 SQLite 代码、依赖与测试夹具：L1 psycopg3 同步连接池，L2/L3 `asyncpg` 异步（L2 全面异步），
+> L4 SQLAlchemy Async；L1 限流/配额状态使用 **Redis**；L3 事件/定时任务与 L4 任务事件使用 **RabbitMQ**；
+> L4 向量使用 **pgvector** `vector(256)` + HNSW，替代 JSON 内嵌向量与 Python 余弦计算。
+> 基础设施由 `scripts/infra-up.sh` 启动（容器：aicoding-postgres / aicoding-redis / aicoding-rabbitmq）。
+
+
 > 审查日期：2026-12-27
 > 依据：[`plans/2026-12-27-文档架构与数据库设计补齐计划.md`](plans/2026-12-27-文档架构与数据库设计补齐计划.md)
 > 范围：L0–L5 各子仓库的代码实现、数据库设计文档与 Diátaxis 文档架构，以及父仓库汇总。
