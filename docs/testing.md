@@ -52,3 +52,12 @@ cd L4-application-knowledge && .venv/bin/python -m pytest -q
 | L2 | `tests/conftest.py: store / config_file / trace_writer`，`TEST_DB_URL`/`TEST_SCHEMA` | `L2-agent-runtime/tests/` |
 | L3 | `tests/conftest.py: store / make_test_store / test_settings`，`tests/_crash_worker.py` | `L3-workflow-orchestration/tests/` |
 | L4 | `tests/conftest.py: create_test_database()`，`tests/fakes.py` 假 LLM/编排/沙箱 | `L4-application-knowledge/tests/` |
+
+## 5. 各层测试设计文档
+
+- L0：[`L0-inference-engine/docs/explanation/testing-architecture.md`](../L0-inference-engine/docs/explanation/testing-architecture.md)
+- L1：[`L1-model-gateway/docs/explanation/testing-architecture.md`](../L1-model-gateway/docs/explanation/testing-architecture.md)
+- L2：[`L2-agent-runtime/docs/explanation/testing-architecture.md`](../L2-agent-runtime/docs/explanation/testing-architecture.md)
+- L3：[`L3-workflow-orchestration/docs/explanation/testing-architecture.md`](../L3-workflow-orchestration/docs/explanation/testing-architecture.md)
+- L4：[`L4-application-knowledge/docs/explanation/testing-architecture.md`](../L4-application-knowledge/docs/explanation/testing-architecture.md)
+- L5：[`L5-eval-flywheel/docs/explanation/testing-architecture.md`](../L5-eval-flywheel/docs/explanation/testing-architecture.md)
