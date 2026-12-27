@@ -51,6 +51,14 @@ const columns: TableColumn[] = [
   { key: "actions", label: "操作", width: "220px" },
 ];
 
+const stats = computed(() => {
+  const total = backends.value.length;
+  const enabled = backends.value.filter((b) => b.enabled).length;
+  const cooling = backends.value.filter((b) => b.cooling_down).length;
+  const l0 = backends.value.filter((b) => b.type === "l0").length;
+  return { total, enabled, cooling, l0 };
+});
+
 const drawerTitle = computed(() => (editingName.value ? `编辑渠道 · ${editingName.value}` : "动态接入新上游渠道"));
 const drawerSubtitle = computed(() =>
   editingName.value ? "实时调整上游供应商连接参数、模型别名与权重分配" : "通过图形化配置快速挂载外部模型渠道或本地自研 L0 引擎",
@@ -187,6 +195,28 @@ onMounted(() => void load());
       {{ notice }}
     </div>
     <div v-if="error" class="gh-error-box">{{ error }}</div>
+
+    <!-- 顶部 KPI 指标卡片 (Master 概览) -->
+    <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <div class="rounded-lg border p-3" :style="{ borderColor: 'var(--border)', background: 'var(--panel)' }">
+        <div class="text-[11px] font-medium" :style="{ color: 'var(--muted)' }">总配置渠道</div>
+        <div class="mt-1 text-xl font-bold tracking-tight">{{ stats.total }}</div>
+      </div>
+      <div class="rounded-lg border p-3" :style="{ borderColor: 'var(--border)', background: 'var(--panel)' }">
+        <div class="text-[11px] font-medium" :style="{ color: 'var(--muted)' }">活跃在线</div>
+        <div class="mt-1 text-xl font-bold tracking-tight text-emerald-400">{{ stats.enabled }}</div>
+      </div>
+      <div class="rounded-lg border p-3" :style="{ borderColor: 'var(--border)', background: 'var(--panel)' }">
+        <div class="text-[11px] font-medium" :style="{ color: 'var(--muted)' }">本地自研 L0 引擎</div>
+        <div class="mt-1 text-xl font-bold tracking-tight text-purple-400">{{ stats.l0 }}</div>
+      </div>
+      <div class="rounded-lg border p-3" :style="{ borderColor: 'var(--border)', background: 'var(--panel)' }">
+        <div class="text-[11px] font-medium" :style="{ color: 'var(--muted)' }">故障熔断冷却中</div>
+        <div class="mt-1 text-xl font-bold tracking-tight" :class="stats.cooling > 0 ? 'text-red-400' : 'text-slate-400'">
+          {{ stats.cooling }}
+        </div>
+      </div>
+    </div>
 
     <!-- 渠道主表格 -->
     <PCard title="已就绪上游渠道" :subtitle="`共 ${backends.length} 个配置渠道`">

@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref } from "vue";
+import { computed, onMounted, reactive, ref } from "vue";
 import { apiRequest, errorMessage } from "@/shared/api/client";
 import PBadge from "@/shared/primer/PBadge.vue";
 import PButton from "@/shared/primer/PButton.vue";
 import PCard from "@/shared/primer/PCard.vue";
 import PFormField from "@/shared/primer/PFormField.vue";
-import PModal from "@/shared/primer/PModal.vue";
 import PTable, { type TableColumn } from "@/shared/primer/PTable.vue";
+import { PDrawer } from "@/shared/widgets";
 import { useCredentialsStore, useEndpointsStore } from "@/host/stores/env";
 
 const endpoints = useEndpointsStore();
@@ -43,6 +43,16 @@ const columns: TableColumn[] = [
   { key: "created_at", label: "创建时间", width: "150px", mono: true },
   { key: "actions", label: "操作", width: "210px" },
 ];
+
+const stats = computed(() => {
+  const total = keys.value.length;
+  const active = keys.value.filter((k) => k.status === "active").length;
+  const revoked = keys.value.filter((k) => k.status === "revoked").length;
+  const totalRpm = keys.value
+    .filter((k) => k.status === "active")
+    .reduce((sum, k) => sum + (Number(k.rpm_limit) || 0), 0);
+  return { total, active, revoked, totalRpm };
+});
 
 function showNotice(msg: string) {
   notice.value = msg;
@@ -125,6 +135,26 @@ onMounted(() => void load());
     <div v-if="error" class="gh-error-box">{{ error }}</div>
     <div v-if="notice" class="gh-success-box">{{ notice }}</div>
 
+    <!-- 顶部 KPI 资产大盘 -->
+    <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <div class="rounded-lg border p-3" :style="{ borderColor: 'var(--border)', background: 'var(--panel)' }">
+        <div class="text-[11px] font-medium" :style="{ color: 'var(--muted)' }">已签发 Key 总量</div>
+        <div class="mt-1 text-xl font-bold tracking-tight">{{ stats.total }}</div>
+      </div>
+      <div class="rounded-lg border p-3" :style="{ borderColor: 'var(--border)', background: 'var(--panel)' }">
+        <div class="text-[11px] font-medium" :style="{ color: 'var(--muted)' }">生效中 (Active)</div>
+        <div class="mt-1 text-xl font-bold tracking-tight text-emerald-400">{{ stats.active }}</div>
+      </div>
+      <div class="rounded-lg border p-3" :style="{ borderColor: 'var(--border)', background: 'var(--panel)' }">
+        <div class="text-[11px] font-medium" :style="{ color: 'var(--muted)' }">已吊销失效 (Revoked)</div>
+        <div class="mt-1 text-xl font-bold tracking-tight text-red-400">{{ stats.revoked }}</div>
+      </div>
+      <div class="rounded-lg border p-3" :style="{ borderColor: 'var(--border)', background: 'var(--panel)' }">
+        <div class="text-[11px] font-medium" :style="{ color: 'var(--muted)' }">活跃 Key 吞吐上限 (RPM)</div>
+        <div class="mt-1 text-xl font-bold tracking-tight text-blue-400">{{ stats.totalRpm }}</div>
+      </div>
+    </div>
+
     <div v-if="issuedKey" class="gh-warn-box">
       <div class="mb-1 font-semibold">新签发的 Key 明文只显示这一次，请立即复制保存：</div>
       <div class="flex flex-wrap items-center gap-2">
@@ -153,27 +183,28 @@ onMounted(() => void load());
       </PTable>
     </PCard>
 
-    <PModal v-model="issueOpen" title="签发 Fine-grained API Key" width="560px">
-      <div class="space-y-3">
+    <!-- 签发抽屉 (替代弹窗) -->
+    <PDrawer v-model="issueOpen" title="签发细粒度授权 API Key" subtitle="配置请求限流、Token 配额与成本预算" width="580px">
+      <div class="space-y-4">
         <div class="grid gap-3 md:grid-cols-2">
-          <PFormField label="租户 tenant">
-            <input v-model="form.tenant" class="gh-input" />
+          <PFormField label="归属租户 (Tenant)">
+            <input v-model="form.tenant" class="gh-input" placeholder="如 local / dev" />
           </PFormField>
-          <PFormField label="名称 name">
-            <input v-model="form.name" class="gh-input" />
+          <PFormField label="应用或调用者名称">
+            <input v-model="form.name" class="gh-input" placeholder="如 coding-agent" />
           </PFormField>
         </div>
         <div class="grid gap-3 md:grid-cols-2">
-          <PFormField label="RPM 请求/分钟" hint="<= 0 不限">
+          <PFormField label="RPM 限制 (请求/分钟)" hint="<= 0 表示不限速">
             <input v-model.number="form.rpm_limit" type="number" min="0" class="gh-input" />
           </PFormField>
-          <PFormField label="TPM Token/分钟" hint="0 不限；按 usage 最近 60s 判定">
+          <PFormField label="TPM 限制 (Token/分钟)" hint="0 表示不限速">
             <input v-model.number="form.tpm_limit" type="number" min="0" class="gh-input" />
           </PFormField>
-          <PFormField label="每日 Token 配额">
+          <PFormField label="每日 Token 配额上限">
             <input v-model.number="form.daily_token_quota" type="number" min="0" class="gh-input" />
           </PFormField>
-          <PFormField label="每日成本预算 USD" hint="0 不限">
+          <PFormField label="每日成本预算上限 (USD)" hint="0 表示不限额">
             <input v-model.number="form.daily_cost_budget_usd" type="number" min="0" step="0.01" class="gh-input" />
           </PFormField>
         </div>
@@ -181,8 +212,8 @@ onMounted(() => void load());
       </div>
       <template #footer>
         <PButton @click="issueOpen = false">取消</PButton>
-        <PButton variant="accent" :loading="issuing" @click="issue()">签发（明文仅展示一次）</PButton>
+        <PButton variant="accent" :loading="issuing" @click="issue()">立即签发 Key</PButton>
       </template>
-    </PModal>
+    </PDrawer>
   </div>
 </template>
