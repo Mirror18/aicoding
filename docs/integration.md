@@ -2,6 +2,7 @@
 
 > 目标：L0–L5 六个最小 MVP 不仅能各自独立跑起来，还能在外部按 `L0 → L1 → L2 → L3 → L4` 真实串起来，
 > L5 环绕 L2/L3 做评测。本文件是层间对接的唯一约定（端口、API、环境变量、Trace 格式、冒烟验收）。
+> 各层功能核心与成熟项目替换方案见 [`layer-replacement-guide.md`](layer-replacement-guide.md)。
 
 ## 1. 串联拓扑
 

@@ -1,0 +1,218 @@
+# 各层功能核心与可替换方案
+
+> 目标：明确 L0–L5 每层「不可替代的功能核心」「对外通用契约」「可替换为哪些成熟项目」「替换时改哪里」，
+> 并解释 L4 的定位与「替换」在本项目中的确切含义。
+> 层间基础契约见 [`integration.md`](integration.md)，解耦整改记录见 [`architecture-audit.md`](architecture-audit.md)。
+
+## 0. 先厘清「替换」的两种粒度
+
+本项目分层时，每层都是一个**独立可运行节点**，对外只暴露通用 HTTP 契约或端口协议。因此「可替换」分两级：
+
+| 粒度 | 含义 | 典型动作 | 适用层 |
+|---|---|---|---|
+| **整层替换** | 用成熟项目或自研新实现顶替整个层节点，上层零改动 | 改部署地址 / 环境变量 / 一个后端配置项 | L0、L1、L2、L5 |
+| **层内可插拔点替换** | 保留本层核心，换掉某个适配层或组件实现 | 实现一个已有端口 / 换一个适配器文件 | L3（存储、步骤）、L4（编排、检索、沙箱、Profile）、L5（Target、Scorer） |
+
+**共同前提**：对外契约不变（协议、端点形态、环境变量、Trace 事件格式），不引入跨层 import，
+不绕过能力归属层（模型调用归 L1、工具/沙箱归 L2、长任务编排归 L3），
+不新增层间鉴权（当前仅 L1 数据面做 API Key 鉴权）。
+
+---
+
+## 1. 总览
+
+| 层 | 功能核心（本项目自研价值） | 对外契约 | 整层替换 | 成熟替代项目 |
+|---|---|---|---|---|
+| L0 推理引擎 | PagedAttention / block manager、continuous batching + chunked prefill、Triton KV write kernel、Qwen3 模型与采样 | `/v1/chat/completions`、`/v1/models`、`/healthz` | ✅ 直接换 `base_url` | vLLM、SGLang、Ollama、llama.cpp |
+| L1 模型网关 | 多后端路由与冷却回退、API Key 鉴权、限流配额、用量成本、渠道 CRUD | OpenAI 兼容 `/v1/*` + `/admin/*` | ✅ 上层只认 `AICODING_GATEWAY_URL/KEY` | LiteLLM、One API、new-api、APISIX |
+| L2 Agent 运行时 | Agent loop（native tool_calls / react_text）、上下文压缩、工具权限、MCP stdio/HTTP/Docker 沙箱 | `POST /v1/runs`、`GET /v1/runs*` + CLI | ✅ 上层只认 `AICODING_AGENT_URL` | OpenAI Agents SDK、LangGraph、Claude Agent SDK |
+| L3 工作流编排 | Durable 状态机/checkpoint、幂等、审批挂起恢复、cron、表达式与并行分支 | `/v1/workflows*`、`/v1/runs*`、`/v1/schedules*` | ⚠️ 需写适配层 | Temporal、Airflow、Prefect、n8n |
+| L4 应用与知识 | Kernel-Profile 统一内核（知识空间、证据池与反幻觉校验、三应用 Profile、SSE 与成本透明） | `/v1/spaces*`、`/v1/apps/*`、`/v1/tasks*` | ⚠️ 见 §6：无单一等价项目 | 组件级替换见 §6.3；产品级替代见 §6.4 |
+| L5 评测飞轮 | Trace 采集、Suite 执行、工具/任务/引用/Judge 四维评分、基线门禁、报告 | `eval run` CLI + `:8500` 报表服务 | ✅ `--target` 指向任意目标 | Promptfoo、Ragas、DeepEval、Braintrust |
+
+---
+
+## 2. L0 · 推理引擎
+
+**核心**：从零实现的推理内核（`engine/`、`cache/`、`model/`、`api/`，约 2900 行），不依赖 vLLM/llama.cpp 做推理；对外是标准 OpenAI 兼容 API。
+
+**整层替换成成熟项目**（最常见）：
+
+```bash
+# 以 vLLM 为例，只需让 L1 的后端指向它
+[[backends]]
+name = "l0-local"          # 名称可保留，上层不感知
+type = "openai_compat"
+base_url = "http://<vllm-host>:8000/v1"
+models = ["Qwen/Qwen3-0.6B"]
+enabled = true
+```
+
+- **上层改动**：0。L1 走 `OpenAICompatClient`，L2–L5 只认 L1。
+- **需注意的 L0 特化行为**：`/no_think` 前缀与 `<tool_call>` 文本工具协议属于 Qwen3 特化；换成 vLLM 后由 L1 后端适配或上游模型模板消化，不影响上层。
+- **Trace 改动**：L0 的 `api/trace.py` 是薄写入器，迁移到独立 trace-service 时只改这一个文件。
+
+**候选**：vLLM（吞吐/连续批处理最成熟）、SGLang（前缀缓存强）、Ollama / llama.cpp（轻量本地基线）。
+
+---
+
+## 3. L1 · 模型网关
+
+**核心**：多后端路由 + 冷却回退、Key 签发/校验/吊销、每 Key 限流与每日配额、用量与成本统计、渠道 CRUD 与预设。
+当前是**唯一做数据面鉴权**的层。
+
+**整层替换**：L2–L5 与 admin 只依赖 `AICODING_GATEWAY_URL` + `AICODING_GATEWAY_KEY` + OpenAI 兼容 `/v1/chat/completions`。换成 LiteLLM / One API 时保留同样环境变量即可。
+
+**必须补的兼容面**（当前 L1 承载了两项非纯网关职责）：
+
+| 能力 | 现状 | 替换时要补 |
+|---|---|---|
+| `/admin/traces*` 查询与 Span 树 | `gateway/trace_query.py` 读共享 JSONL，admin 借用 | 迁至独立 `trace-service`（见 §7），或在新网关加兼容端点 |
+| `X-Cost-Usd` 响应头 | L4 优先读该头，避免重复维护单价表 | 新网关需回传该头，或由转换层补 |
+
+**层内可插拔点**：`gateway/backends/base.py::BackendClient` 是后端适配协议；新增一种上游协议只需加一个 `backends/*.py`，不动路由/鉴权/计费。
+
+**候选**：LiteLLM（OpenAI 兼容代理，最接近）、One API / new-api（渠道与 Key 管理完整）、APISIX（若侧重网关侧限流与路由）。
+
+---
+
+## 4. L2 · Agent 运行时
+
+**核心**：`loop.py` 的 ReAct/native tool_calls 循环、`context.py` 上下文压缩、`policy.py` 工具权限、`mcp/`（官方 MCP SDK stdio/Streamable HTTP + Docker 沙箱）、`runner.py` 运行记录与 Trace。
+模型调用走 `agent_runtime/llm.py`，指向任意 OpenAI 兼容端点（`AICODING_GATEWAY_URL`）。
+
+**整层替换**：上层只依赖 `POST /v1/runs`（`{task, tools_allow?, tools_deny?, max_turns?, trace_id?}` → `{run_id, status, final_answer, tool_calls[], usage, trace_id}`）与 `GET /v1/runs*`。
+
+- L3 `steps/agent_step.py` 调 `{AICODING_AGENT_URL}/v1/runs`
+- L4 `clients/l2_agent.py` 与 `apps/coding/sandbox_runner.py` 调 `/v1/runs`
+- L5 `runner/targets/agent.py` 调 `/v1/runs`
+
+因此换用 Agents SDK / LangGraph 实现时，包一层 HTTP 适配，实现上述端点即可，L3/L4/L5 零改动。
+
+**层内可插拔点**：MCP Server 列表与沙箱镜像/资源限制全在 `agent.toml`；`test_runner` 工具名由上层 `AICODING_SANDBOX_TOOL` 配置。
+
+**候选**：OpenAI Agents SDK、LangGraph、Claude Agent SDK；沙箱可换 E2B / gVisor 容器。
+
+---
+
+## 5. L3 · 工作流编排
+
+**核心**：`engine/`（状态机、durable 执行、崩溃恢复）、`idempotency/`（幂等键）、`steps/`（llm/agent/tool/approval/condition/parallel 执行器）、`parser/`（YAML/表达式/模板）、`scheduler/cron.py`。
+`store/base.py::WorkflowStore` 是存储抽象，`steps/base.py::StepContext` 是步骤执行上下文。
+
+**为什么不能「换 URL 就替」**：L3 与 L4 之间存在**双向契约**，不是单纯的下游 HTTP 服务：
+
+```
+L4 注册工作流 YAML ──▶ L3
+L3 tool 步骤 HTTP 回调 ──▶ L4 /internal/orchestration/tasks/{execute,finalize}
+```
+
+Temporal / Airflow 等工作流引擎没有「回调 L4 `/internal/*`」的内置语义，因此需要一个**适配层**把 L4 的通用编排端口映射到新引擎的活动/任务定义。
+
+**替换入口（唯一改动点）**：`L4-application-knowledge/app_server/core/orchestrator/`
+
+| 文件 | 职责 | 替换动作 |
+|---|---|---|
+| `port.py` | 通用端口 `TaskOrchestrator`、`OrchestrationOutcome`、`WORKFLOW_DIRECT/APPROVAL` | 不动（L4 核心契约） |
+| `orchestrator.py` | **L3 适配器**：逻辑模式→L3 工作流 ID 映射、注册 YAML、HTTP 转换 | 新增 `temporal_orchestrator.py` 等实现同一端口 |
+| `local_orchestrator.py` | **进程内适配器**：`AICODING_ORCHESTRATOR_MODE=local` 时脱离 L3 独立运行 | 可作为写新适配器的模板 |
+| `task_manager.py` | 只依赖端口，按 `orchestrator_mode` 选适配器 | 不动 |
+
+同时 L5 的 `runner/targets/workflow.py` 是 L3 目标适配器；若工作流目标也换引擎，在此新增对应 Target 即可（`BaseTarget` 抽象不变）。
+
+**层内可插拔点**：`WorkflowStore` 换存储实现；`steps/base.py::register_executor()` 注册自定义步骤类型；`AICODING_L4_WORKFLOW_DIRECT/APPROVAL` 覆盖工作流 ID。
+
+**候选**：Temporal（durable 执行与幂等最贴近）、Airflow（定时与 DAG 强）、Prefect、n8n（可视化编排）。
+
+---
+
+## 6. L4 · 应用与知识层（重点澄清）
+
+### 6.1 这一层到底是干什么的
+
+L4 **不是基础设施层，而是产品交付层**。它回答的问题是：「用 L0–L3 的能力，最终给用户交付什么应用」。
+
+本项目的 L4 采用 **Kernel-Profile 架构**（详见 `L4-application-knowledge/docs/explanation/kernel-profile-architecture.md`）：
+
+- **Kernel（统一内核）**：多知识空间与混合检索（`spaces/`）、证据池与反幻觉校验（`evidence/`）、SSE 事件流与计量（`core/orchestrator/`、`trace.py`）、统一任务门面（`TaskManager`）。
+- **Profile（三大应用形态）**：
+  1. **Deep Research Agent**：主题 → 子问题规划 → 网络搜索抓取 → 证据交叉整理 → 带真实引用的长报告；
+  2. **Coding Agent**：仓库/需求 → 代码检索定位 → Unified Diff → 委托 L2 沙箱跑测试 → 人工审批；
+  3. **多知识空间 RAG 助手**：空间隔离 → 语义路由 + Dense/BM25 混合检索 → 带切片/行号引用的问答。
+
+底层同构的是「知识载体、检索切分、证据溯源、执行控制、计量追踪」，L4 把它们做**一次**，三个应用共享；差异只留在各 Profile 的业务策略里。 McKinsey 式的说法：L0–L3 提供「引擎、网关、工具、工作流」，L4 提供「产品」。
+
+### 6.2 为什么没有「一个现成成熟项目直接替换 L4」
+
+因为 **L4 本身就是这个项目的产品目标，不是通用中间件**。
+
+- L0 有 vLLM、L1 有 LiteLLM、L2 有 Agents SDK、L3 有 Temporal、L5 有 Promptfoo——这些都是**通用能力层**，业界已有标准产品。
+- L4 是「用这些能力拼出 Deep Research + Coding Agent + 多空间 RAG + 统一证据池」这个**具体业务系统**。市场上不存在与本项目 Kernel-Profile 语义等价的单一开源项目；如果存在，那它就不是可替换的组件，而是另一个产品选型了。
+
+所以上一轮说的「L4 可替换」，**指的不是「拿一个现成项目整个顶替 L4」**，而是下面两种含义：
+
+1. **层内组件可替换为成熟项目**（§6.3）——L4 的内核与 Profile 由多个可插拔部件组成，每一块都能换成业界成熟方案；
+2. **编排/模型/沙箱等能力已委托下层，适配器可自由替换**——L4 核心只依赖端口，不绑定具体 L1/L2/L3 实现。
+
+### 6.3 L4 组件级替换清单（实际可落地）
+
+| L4 部件 | 当前实现 | 可替换的成熟项目 | 替换入口 |
+|---|---|---|---|
+| 模型调用与计费 | `clients/l1_gateway.py` | 委托 L1（LiteLLM / One API） | `AICODING_GATEWAY_URL/KEY`；`LLMClient` 协议 |
+| 任务编排与状态机 | `core/orchestrator/orchestrator.py`（L3 适配器） | Temporal / Airflow / 进程内 | `TaskOrchestrator` 端口 + `AICODING_ORCHESTRATOR_MODE` |
+| 代码测试沙箱 | `apps/coding/sandbox_runner.py`（委托 L2 `test_runner`） | E2B / Docker / gVisor | `AICODING_SANDBOX_TOOL` + `L2Sandbox` 适配文件 |
+| 知识空间与向量检索 | `core/spaces/`（pgvector + 哈希嵌入 + BM25） | LlamaIndex、Haystack、Qdrant、Milvus、Elasticsearch | `SpaceEngine` / `embeddings.py` |
+| Embedding | `core/spaces/embeddings.py`（本地 256 维哈希向量） | BGE、text-embedding-3、L0 `/v1/embeddings` | `embed_text()`（注意 pgvector `vector(256)` schema 约束） |
+| Web 搜索与抓取 | `apps/research/crawler.py`（DuckDuckGo HTML + 直抓） | SearXNG、Tavily、Firecrawl | `WebSearcher` / `AICODING_SEARCH_PROVIDER` |
+| 证据池与反幻觉校验 | `core/evidence/`（EvidenceCollector、Verifier） | 这是 L4 的差异化核心，通常保留；可接入 Ragas/TruLens 做校验增强 | `EvidenceCollector` / `Verifier` |
+| 应用 Profile | `apps/{rag,research,coding}/profile.py` | 新增第四类应用只需加一个 Profile | `AppProfile` 协议 + `TaskManager.register_profile()` |
+| 前端工作台 | 根目录 `admin/`（Vue 3 + Pinia，微模块自包含） | Dify / Open WebUI / LibreChat 或自研其它前端 | `admin/src/modules/workspace/` 与 `/v1/*` REST/SSE |
+
+### 6.4 若确实想「整层换掉 L4」
+
+可以用产品级平台替代整个 L4，例如 **Dify / RAGFlow / Langflow**（RAG 与工作流应用）、**OpenHands / Aider**（Coding Agent）、**Glean**（企业知识检索）。但代价是：
+
+- 失去本项目「三大应用共享一个证据池与反幻觉校验」的统一内核；
+- 需要重新对接 L1/L2/L3 的契约（模型走 L1、工具/沙箱走 L2、长任务走 L3）；
+- 需要重做统一 Trace 与成本口径。
+
+**结论**：L4 的设计目标本来就是「这一层由我们自己实现」，它的可替换性体现在**端口与组件**（§6.3），而不是整层一键换成熟项目。这也是它与 L0–L3/L5 最本质的区别。
+
+---
+
+## 7. L5 · 评测飞轮
+
+**核心**：`runner/targets/base.py::BaseTarget`（被测目标抽象）、`scorers/base.py::BaseScorer`（评分器抽象）、Trace 采集与 badcase 导入、基线对比与回归门禁、JSON/Markdown 报告。
+
+**整层替换**：消费同一 Trace 目录或 Trace 查询 API，产出评测报告与门禁结论即可；上层无依赖。
+
+**层内可插拔点**：新增被测目标实现 `BaseTarget.invoke()`；新增评分维度实现 `BaseScorer.score()`；`--target` 可指向任意 OpenAI 兼容/L2/L3/Mock 目标；`AICODING_JUDGE_MODEL` 指定 Judge 模型。
+
+**候选**：Promptfoo（回归门禁与 CI）、Ragas / DeepEval（RAG 指标）、Braintrust（评测平台）。
+
+---
+
+## 8. 横切服务的替换（起微服务时）
+
+当前 Trace 与文件存储是「各层自带薄写入器 + 共享本地目录」，详见 `docs/plans/2026-12-27-分层架构转微服务架构方案.md`。它们**不属于 L0–L5 任何一层**：
+
+| 横切能力 | 当前形态 | 独立微服务形态 | 各层改动 |
+|---|---|---|---|
+| Trace | 6 层各自写 `$AICODING_TRACE_DIR/trace.jsonl`；L1 `/admin/traces` 读文件并组 Span 树 | `trace-service`（OTel Collector + Tempo/Jaeger 或 ClickHouse，提供 `/api/traces*`） | 每层换 `api/trace.py` 等 6 个薄写入器为 OTLP/HTTP 上报；加 `AICODING_TRACE_SINK=file\|otlp` 开关，独立运行仍可保留 `file` |
+| 文件/产物 | L4 `data/`、L5 `reports/`、本地 trace 目录 | `storage-service`（MinIO/S3 + 元数据） | 替换各层文件读写适配，保留本地目录兜底 |
+| 管理后台 | 根目录 `admin/` 直连各层端口 | 经 API 网关 + Nacos 服务发现 | `admin/src/host/stores/env.ts` 端点表改指网关；Trace 数据源改指 `trace-service` |
+
+**关键点**：当前 Trace 的 6 份 writer 是「同一契约的 6 个独立出口」，不是 6 套 Trace 功能。分层改成微服务时，出口目标从文件换成 `trace-service` 即可，事件格式与 `trace_id`/`parent_id` 传播规则不变。
+
+---
+
+## 9. 替换时的契约检查清单
+
+无论替换哪一层，逐项核对以下内容（定义见 [`integration.md`](integration.md)）：
+
+- [ ] **协议与端点**：OpenAI 兼容 `/v1/*` 或本层 REST 契约形状一致（含流式 SSE、`X-Trace-Id` 响应头）
+- [ ] **环境变量**：保留 `AICODING_GATEWAY_URL/KEY`、`AICODING_AGENT_URL`、`AICODING_WORKFLOW_URL`、`AICODING_TRACE_DIR` 等契约变量
+- [ ] **Trace 事件**：`ts`（秒级 UTC `...Z`）、`trace_id`/`span_id`/`parent_id` 透传、`kind` 白名单（含 `app_task`）
+- [ ] **能力归属**：模型调用经 L1、工具/沙箱经 L2、长任务编排经 L3；不跨层直连 L0，不重建下层能力
+- [ ] **鉴权边界**：仅 L1 数据面做 API Key 鉴权，其他层与内部回调不引入额外鉴权
+- [ ] **独立运行**：替换后该层仍可脱离其他层单独启动（如 L1 `enabled=false`、L4 `orchestrator_mode=local`、L5 `MockTarget`）

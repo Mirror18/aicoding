@@ -124,6 +124,7 @@ aicoding/
 ├── README.md                      # 本文件：全景图与路线规划
 ├── docs/adr/                      # 跨层架构决策记录
 ├── docs/integration.md            # 层间接口与串联契约（端口/API/环境变量/Trace/冒烟）
+├── docs/layer-replacement-guide.md# 各层功能核心与成熟项目替换方案（含 L4 定位）
 ├── L0-inference-engine/           # L0 推理引擎
 │   └── BOUNDARY.md                #   最小 MVP 边界
 ├── L1-model-gateway/              # L1 模型网关
@@ -143,6 +144,7 @@ aicoding/
 
 六个最小 MVP 不仅能各自独立跑起来，还能按 `L0 → L1 → L2 → L3 → L4` 真实串联，L5 环绕 L2/L3 做评测：
 端口、API、环境变量、Trace 格式与端到端冒烟验收统一见 [`docs/integration.md`](docs/integration.md)。
+各层功能核心、成熟项目替换入口与 L4 定位说明见 [`docs/layer-replacement-guide.md`](docs/layer-replacement-guide.md)。
 
 ## 本地一键启动（含 VS Code）
 
