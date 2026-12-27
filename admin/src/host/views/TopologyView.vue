@@ -198,15 +198,32 @@ onBeforeUnmount(() => window.clearInterval(timer));
     </PCard>
 
     <div class="grid gap-4 md:grid-cols-3">
-      <PCard title="服务端点数" subtitle="来自本地持久化注册表">
-        <dl class="gh-kv">
-          <template v-for="layer in allLayers" :key="layer">
-            <dt>{{ LAYER_LABELS[layer] }}</dt>
-            <dd class="gh-mono">{{ endpoints.endpoints[layer] }}</dd>
-          </template>
-        </dl>
-        <div class="mt-2">
-          <button class="gh-btn gh-btn-sm" @click="router.push('/settings')">修改端点与凭据</button>
+      <PCard title="服务端点数" subtitle="微服务本地持久化直连注册表">
+        <div class="space-y-1.5 divide-y divide-[var(--border-soft)] text-xs">
+          <div
+            v-for="layer in allLayers"
+            :key="layer"
+            class="flex items-center justify-between gap-2 pt-1.5 first:pt-0"
+          >
+            <div class="flex items-center gap-1.5 min-w-0">
+              <span class="rounded px-1.5 py-0.2 text-[10px] font-bold uppercase gh-mono bg-[var(--panel2)] border border-[var(--border)] shrink-0">
+                {{ layer }}
+              </span>
+              <span class="truncate text-[var(--muted)]" :title="LAYER_LABELS[layer]">
+                {{ LAYER_LABELS[layer] }}
+              </span>
+            </div>
+            <div
+              class="gh-mono text-[11px] truncate max-w-[150px] shrink-0 text-right font-tabular text-[var(--accent)]"
+              :title="endpoints.endpoints[layer]"
+            >
+              {{ endpoints.endpoints[layer] }}
+            </div>
+          </div>
+        </div>
+        <div class="mt-3 pt-2 border-t border-[var(--border-soft)] flex items-center justify-between">
+          <span class="text-[11px] text-[var(--muted)]">共 {{ allLayers.length }} 个端点已挂载</span>
+          <button class="gh-btn gh-btn-sm" @click="router.push('/settings')">修改端点与凭据 →</button>
         </div>
       </PCard>
       <PCard title="快捷入口">

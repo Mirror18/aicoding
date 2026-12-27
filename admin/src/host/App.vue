@@ -66,7 +66,7 @@ onMounted(() => ui.applyTheme());
     <aside
       class="flex h-full shrink-0 flex-col border-r transition-all duration-200 z-20 overflow-hidden"
       :style="{
-        width: ui.state.sidebarCollapsed ? '56px' : '240px',
+        width: ui.state.sidebarCollapsed ? '56px' : '246px',
         borderColor: 'var(--border)',
         background: 'var(--panel)',
       }"
@@ -124,13 +124,13 @@ onMounted(() => ui.applyTheme());
               :title="item.title"
               @click="router.push(item.path)"
             >
-              <div class="flex items-center gap-2.5 min-w-0">
-                <POcticon :name="item.icon" :size="14" :style="{ color: isActive(item.path) ? 'var(--accent)' : 'inherit' }" />
-                <span v-if="!ui.state.sidebarCollapsed" class="truncate">{{ item.title }}</span>
+              <div class="flex items-center gap-2 min-w-0 flex-1 overflow-hidden">
+                <POcticon :name="item.icon" :size="14" class="shrink-0" :style="{ color: isActive(item.path) ? 'var(--accent)' : 'inherit' }" />
+                <span v-if="!ui.state.sidebarCollapsed" class="truncate min-w-0">{{ item.title }}</span>
               </div>
               <span
                 v-if="!ui.state.sidebarCollapsed && item.badge"
-                class="text-[10px] rounded px-1 py-0.2"
+                class="text-[10px] rounded px-1.5 py-0.5 shrink-0 whitespace-nowrap leading-none font-medium ml-1.5"
                 :style="{
                   background: isActive(item.path) ? 'rgba(47, 129, 247, 0.2)' : 'transparent',
                   color: isActive(item.path) ? 'var(--accent)' : 'var(--muted)',
@@ -285,11 +285,11 @@ onMounted(() => ui.applyTheme());
       </div>
     </aside>
 
-    <!-- 右侧主体内容容器（绝不横向溢出，绝对限制在 100vh 与剩余宽度中） -->
-    <div class="flex min-w-0 flex-1 flex-col h-full max-h-screen overflow-hidden">
-      <!-- 统一极简顶栏（无冗余 tab，保留面包屑与独立毛玻璃开关、亮暗切换和用户下拉） -->
+    <!-- 右侧主体内容容器（顶层 z 上下文保证弹窗绝不被遮挡） -->
+    <div class="flex min-w-0 flex-1 flex-col h-full max-h-screen relative overflow-visible">
+      <!-- 统一极简顶栏（z-50 + overflow-visible 确保下拉菜单绝对在最顶层且绝不被裁剪） -->
       <header
-        class="flex h-13 shrink-0 items-center justify-between border-b px-5"
+        class="relative z-50 overflow-visible flex h-13 shrink-0 items-center justify-between border-b px-5"
         :style="{ borderColor: 'var(--border)', background: 'var(--panel)' }"
       >
         <!-- 左侧：面包屑导航（纯净极简，根据路由自动派生） -->
@@ -336,8 +336,8 @@ onMounted(() => ui.applyTheme());
         </div>
       </header>
 
-      <!-- 路由页面主体容器（内部滚动，防止整页横向被文本挤出页面） -->
-      <main class="min-w-0 flex-1 p-5 overflow-y-auto overflow-x-hidden max-w-full">
+      <!-- 路由页面主体容器（内部滚动，低层级 z-0，防止遮挡顶栏弹窗） -->
+      <main class="min-w-0 flex-1 p-5 overflow-y-auto overflow-x-hidden max-w-full relative z-0">
         <router-view />
       </main>
     </div>
