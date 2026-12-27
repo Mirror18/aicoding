@@ -63,3 +63,50 @@ cd /home/mirror/projects/dev/aicoding
   尚未引入跨层 `parent_span_id` 请求头。
 - 使用 Qwen3 思考模型时，短 `max_tokens` 会被思考内容占满导致 `content` 为空；冒烟中统一用 `/no_think` 或足够大的
   `max_tokens`，属于模型行为而非链路问题。
+
+---
+
+## 5. 解耦整改后复测（本地环境二次联调）
+
+> 触发原因：L0–L5 完成「独立运行 / 可替换」解耦整改（L4 编排端口化、L1 预设默认关闭、
+> L0 模型名派生、Trace 契约对齐等）后，对全后端层级做一次真实本地环境复测（RTX 4060 8G + 本地 PG/Redis/RabbitMQ）。
+> 复测脚本与拓扑不变：`./scripts/up.sh` → `./scripts/smoke.sh`，并追加控制面与独立运行检查。
+
+### 5.1 复测结果
+
+| 检查项 | 结果 |
+|---|---|
+| `up.sh` 全量拉起 L0–L5 + ops | ✅ 全部就绪（L5 首次启动曾失败，见 §5.2 #1，修复后正常） |
+| 7 项全链路冒烟（`scripts/smoke.sh`） | ✅ 连续 2 次通过（含 L4 九步与 L5 judge） |
+| ops 代理触发冒烟（`POST /ops/smoke` 流式） | ✅ `exit_code=0`；`GET /ops/smoke/status` 记录完整 |
+| L1 控制面：`/admin/usage` `/admin/costs` `/admin/keys` `/admin/backends` `/admin/routing` `/admin/backend-presets` `/admin/traces` `/admin/traces/{id}/tree` | ✅ 全部 200，Trace 树跨层成链（L2→L1→L0） |
+| L1 后端开关：`l0-local` 由 `up.sh` 显式启用，其余预设（deepseek/anthropic/gemini/openai/openai-compat）`enabled=false` | ✅ 符合「默认无启用后端」约定 |
+| L1 异常路径：鉴权失败 401、未知模型 404 `model_not_found` | ✅ 错误码与契约一致 |
+| L2 `/v1/runs`、`/admin/mcp/tools`、`/v1/runs/{id}` | ✅ 正常（`/admin/mcp/tools` 返回 calc 等 Server 状态） |
+| L3 `/v1/workflows` `/v1/runs` `/v1/schedules`（注册 + `fire` → run `SUSPENDED` 停在审批） | ✅ 调度与审批链路正常 |
+| L4 `/v1/system/info`（`orchestrator_mode=l3`、`llm_mode=l1`、`sandbox_mode=l2`）、`/v1/system/downstream`（l1/l2/l3 均 `ok`） | ✅ |
+| L4 独立运行：`AICODING_ORCHESTRATOR_MODE=local` + `AICODING_LLM_MODE=mock` 另起 :8401，建空间→入库→提交 RAG 任务 | ✅ 任务 `completed` 且带引用 `[1]`（未依赖 L3/L1） |
+| L5 报表服务：`/reports` `/reports/latest` `/baseline` `/baseline/diff` | ✅ 全部 200 |
+| L5 评测 L2（`--target 8200`）与 L5 评测 L3 工作流（`--target 8300 --workflow-id wf_it_eval_agent`） | ✅ 均通过，Trace 贯穿 L5→…→L0 |
+| admin 构建（`npm run build` + `check:arch`） | ✅ 通过 |
+| 各层日志 `Traceback/ERROR/WARNING` 扫描 | ✅ 无（`traces/trace.jsonl` 中仅历史/负向用例错误） |
+
+### 5.2 本轮发现并修复的问题
+
+| # | 问题（现象） | 根因 | 修复 | 涉及层 |
+|---|---|---|---|---|
+| 1 | `up.sh` 启动 L5 失败：`Error: Invalid value for '--baseline': Directory 'baselines/current_baseline.json' is a file.` | `eval serve` 的 `--baseline` 选项声明为目录（`file_okay=False`），但默认值是**文件**路径，Click 校验默认值时直接报错 | 改为 `click.Path(dir_okay=False, path_type=Path)`（不加 `exists=True`，保持缺失基线可启动）；新增 `tests/unit/test_cli.py` 回归测试 | L5 |
+| 2 | 首次冒烟第 3 步失败：`L2 Agent run` 返回 `tool_calls=[]`（模型未发起 `calc.multiply` 调用，直接答 84） | L2 的 Agent 循环**从未传 temperature**，L0 默认 `0.7`，小模型工具选择不稳定（约 1/8 概率不调工具） | `AgentConfig` 新增 `temperature: float \| None = 0.0`（可配 0–2），`run_loop` 透传给 `chat_completion`；同步 `docs/config.example.toml`、`docs/reference/config.md`，补单测断言透传与默认值 | L2 |
+| 3 | admin L2 模块的 `l2Api.listMcpTools()` 指向 `/v1/mcp/tools`（404） | 该文件沿用旧路径；实际契约与 `useMcpTools.ts` 均为 `/admin/mcp/tools` | 改为 `/admin/mcp/tools`（当前为未被引用的残留 API，顺手对齐契约） | admin |
+
+### 5.3 复测后测试基线
+
+| 层 | 结果 |
+|---|---|
+| L0 | 57 passed |
+| L1 | 83 passed |
+| L2 | 171 passed |
+| L3 | 221 passed |
+| L4 | 89 passed |
+| L5 | 97 passed |
+| 合计 | **718 passed** |

@@ -9,6 +9,6 @@ export const l2Api = {
   getRun: (runId: string) => api.get(`/v1/runs/${encodeURIComponent(runId)}`),
   startRun: (body: Record<string, unknown>) => api.post("/v1/runs", body, { timeoutMs: 300000 }),
   cancelRun: (runId: string) => api.post(`/v1/runs/${encodeURIComponent(runId)}/cancel`),
-  listMcpTools: () => api.get("/v1/mcp/tools"),
+  listMcpTools: () => api.get("/admin/mcp/tools"),
   errorMessage,
 };
