@@ -7,6 +7,7 @@ import PCard from "@/shared/primer/PCard.vue";
 import PFormField from "@/shared/primer/PFormField.vue";
 import PTable, { type TableColumn } from "@/shared/primer/PTable.vue";
 import PPagination from "@/shared/primer/PPagination.vue";
+import { PDrawer } from "@/shared/widgets";
 import { useClientPagination } from "@/shared/hooks/usePagination";
 import { useCredentialsStore, useEndpointsStore } from "@/host/stores/env";
 
@@ -21,6 +22,7 @@ const loading = ref(false);
 const error = ref("");
 const notice = ref("");
 const filters = reactive({ app_type: "", status: "", limit: 50 });
+const drawerOpen = ref(false);
 const selectedId = ref("");
 const detail = ref<any>(null);
 const steps = ref<any[]>([]);
@@ -67,6 +69,7 @@ async function load() {
 
 async function openDetail(task: any) {
   selectedId.value = task.id;
+  drawerOpen.value = true;
   detailLoading.value = true;
   error.value = "";
   try {
@@ -176,32 +179,39 @@ onMounted(() => void load());
       />
     </PCard>
 
-    <PCard
-      v-if="selectedId"
+    <!-- 任务审计详情【使用滑出抽屉 PDrawer 展示，绝不堆在列表下面】 -->
+    <PDrawer
+      v-model="drawerOpen"
       :title="`任务审计详情 · ${selectedId}`"
-      :subtitle="detail ? `${detail.app_type} · ${detail.title} · trace=${detail.trace_id}` : ''"
+      :subtitle="detail ? `${detail.app_type} · ${detail.title} · trace=${detail.trace_id}` : '业务任务执行时序与事件流审计'"
+      width="820px"
     >
-      <template #actions>
-        <PButton size="sm" :loading="detailLoading" @click="openDetail({ id: selectedId })">刷新</PButton>
-        <PButton
-          v-if="detail && !['completed', 'failed', 'cancelled'].includes(detail.status)"
-          variant="danger"
-          size="sm"
-          @click="cancelTask()"
-        >
-          Cancel 取消任务
-        </PButton>
-      </template>
-      <div v-if="detailLoading && !detail" class="gh-empty">加载中…</div>
-      <template v-else-if="detail">
-        <div class="mb-3 flex flex-wrap gap-2">
-          <PBadge :tone="statusTone(detail.status)">{{ detail.status }}</PBadge>
-          <PBadge>tokens={{ detail.total_tokens }}</PBadge>
-          <PBadge>cost=${{ Number(detail.total_cost_usd || 0).toFixed(6) }}</PBadge>
-          <PBadge>latency={{ detail.latency_ms }}ms</PBadge>
-          <PBadge v-if="detail.l3_run_id">l3_run={{ detail.l3_run_id }}</PBadge>
+      <div v-if="detailLoading && !detail" class="gh-empty py-12">加载中…</div>
+      <div v-else-if="detail" class="space-y-4">
+        <!-- 控制栏 -->
+        <div class="flex items-center justify-between p-3 rounded-md border" :style="{ borderColor: 'var(--border)', background: 'var(--panel2)' }">
+          <div class="flex flex-wrap items-center gap-2">
+            <PBadge :tone="statusTone(detail.status)">{{ detail.status }}</PBadge>
+            <PBadge>tokens={{ detail.total_tokens }}</PBadge>
+            <PBadge>cost=${{ Number(detail.total_cost_usd || 0).toFixed(6) }}</PBadge>
+            <PBadge>latency={{ detail.latency_ms }}ms</PBadge>
+            <PBadge v-if="detail.l3_run_id">l3_run={{ detail.l3_run_id }}</PBadge>
+          </div>
+          <div class="flex items-center gap-2">
+            <PButton size="sm" :loading="detailLoading" @click="openDetail({ id: selectedId })">刷新</PButton>
+            <PButton
+              v-if="detail && !['completed', 'failed', 'cancelled'].includes(detail.status)"
+              variant="danger"
+              size="sm"
+              @click="cancelTask()"
+            >
+              Cancel 取消任务
+            </PButton>
+          </div>
         </div>
-        <div v-if="detail.error_message" class="gh-error-box mb-3">{{ detail.error_message }}</div>
+
+        <div v-if="detail.error_message" class="gh-error-box">{{ detail.error_message }}</div>
+
         <div class="grid gap-4 lg:grid-cols-2">
           <div>
             <div class="gh-label">输入参数 input_params</div>
@@ -225,7 +235,7 @@ onMounted(() => void load());
             </div>
           </div>
         </div>
-      </template>
-    </PCard>
+      </div>
+    </PDrawer>
   </div>
 </template>
