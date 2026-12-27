@@ -11,6 +11,25 @@
 | 集成测试（`integration`） | 真实 PostgreSQL/schema 迁移、Redis Lua 限流、pgvector 检索、Store/API 边界 | Docker 基础设施 | L1 `test_store`/`test_ratelimit`/`test_api`、L2 `test_store`/`test_runner`、L3 `test_store`/`test_api`、L4 `test_store`/`test_spaces` |
 | 端到端测试（`e2e`） | CLI/HTTP 串联、断点恢复、应用三 Profile、与 L0 联调 | 基础设施 + 对应服务（部分自动 skip） | L1 `test_integration_l0`、L2 `test_e2e_cli`/`test_sandbox`、L3 `test_e2e_integration`、L4 `test_e2e_profiles` |
 
+## 2. 测试目录统一结构
+
+各层 `tests/` 目录统一按「分层 + 公共支撑」组织，避免所有测试文件平铺在根目录：
+
+```text
+tests/
+├── __init__.py
+├── conftest.py          # 公共夹具（测试 schema、TRUNCATE、配置、Trace、替身工厂）
+├── stubs/ 或 fakes.py   # 外部依赖替身（LLM/MCP/网关/沙箱/编排器）
+├── helpers/             # 测试辅助脚本（如 L3 崩溃恢复 worker）
+├── unit/                # 纯配置/协议/算法/状态机等无外部依赖测试
+├── integration/         # PostgreSQL/pgvector/Redis + 组件/API/CLI 集成测试
+└── e2e/                 # 跨层链路、真实子进程/真实服务联调测试
+```
+
+- pytest 从 `tests/` 递归收集，测试文件名在同一层内保持唯一；
+- 测试移动目录后，文件定位仓库根统一使用 `Path(__file__).resolve().parents[2]`；
+- 各层详细目录树与文件职责见本页末尾的「各层测试设计文档」。
+
 ## 2. 测试隔离设计
 
 - **独立测试 schema**：每层测试固定使用 `l1_test` / `l2_test` / `l3_test` / `l4_test`，与业务 schema
@@ -32,7 +51,7 @@
 ## 3. 运行方式
 
 ```bash
-./scripts/test-all.sh                 # 启动基础设施 + Flyway，依次跑 L1–L4
+./scripts/test-all.sh                 # 启动基础设施 + Flyway，依次跑 L0–L5
 ./scripts/test-all.sh -m unit         # 只跑标记为 unit 的测试
 cd L1-model-gateway && .venv/bin/python -m pytest -q
 cd L2-agent-runtime && .venv/bin/python -m pytest -q
@@ -48,10 +67,12 @@ cd L4-application-knowledge && .venv/bin/python -m pytest -q
 
 | 层 | 主要夹具/工厂 | 测试目录 |
 |---|---|---|
+| L0 | 无 DB；模块级真实模型/基线夹具；`tests/unit` + `tests/integration` | `L0-inference-engine/tests/` |
 | L1 | `tests/conftest.py: store`（PG）、`TEST_REDIS_URL`、`tests/stubs.py: make_env/make_router` | `L1-model-gateway/tests/` |
 | L2 | `tests/conftest.py: store / config_file / trace_writer`，`TEST_DB_URL`/`TEST_SCHEMA` | `L2-agent-runtime/tests/` |
 | L3 | `tests/conftest.py: store / make_test_store / test_settings`，`tests/_crash_worker.py` | `L3-workflow-orchestration/tests/` |
 | L4 | `tests/conftest.py: create_test_database()`，`tests/fakes.py` 假 LLM/编排/沙箱 | `L4-application-knowledge/tests/` |
+| L5 | `tests/conftest.py` 环境/配置单例隔离；`helpers` 无；临时目录文件存储 | `L5-eval-flywheel/tests/` |
 
 ## 5. 各层测试设计文档
 
