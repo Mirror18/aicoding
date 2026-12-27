@@ -77,6 +77,20 @@
 3. **文档层级描述与实现对齐（已修复）**
    - 原 `ARCHITECTURE.md` 将「网页抓取工具」画在 L2 客户端下，实际 Deep Research 抓取由 L4 `apps/research/crawler.py` 完成；已更新图示与任务编排说明。
 
+### 待收敛（L4 内核能力）
+
+1. **嵌入不是语义向量（P1）**：`core/spaces/embeddings.py` 用 blake2b 哈希 trick（256 维），Dense 路近似词面匹配；`embedding_dim` 强校验 `== 256` 且与 `vector(256)` schema 绑死。
+   - 建议：抽 `EmbeddingProvider` 端口（哈希实现作离线兜底），可切 BGE / L0 `/v1/embeddings` / 云端 API；维度改迁移可配。
+2. **缺上下文预算管理（P1）**：证据仅按 `max_chars` 截断，RAG 历史固定最近 10 条，无按模型窗口分摊。
+   - 建议：Runtime 层加 `BudgetedContext`，按模型窗口与 L1 usage 分配 system / 证据 / 历史 / 输出预算。
+3. **检索策略不可调（P2）**：融合权重写死 0.5/0.5，无 reranker / 查询改写 / 检索缓存。
+   - 建议：权重、reranker、元数据过滤做成 `SpaceEngine` 可选策略参数。
+4. **校验只到格式级（P2）**：`Verifier` 只校验 `[n]` 编号与代码行号存在性，不判语义蕴含；指标口径需区分「引用正确率」与「事实正确率」。
+   - 建议：保留格式校验为必做层，新增可选 `EntailmentVerifier` 端口。
+
+> 完整内核能力清单与缺口见 [`layer-replacement-guide.md`](layer-replacement-guide.md) §6.5 与
+> `L4-application-knowledge/docs/explanation/kernel-profile-architecture.md` 第四节。
+
 ---
 
 ## L3 工作流编排

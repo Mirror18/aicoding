@@ -178,6 +178,39 @@ L4 **不是基础设施层，而是产品交付层**。它回答的问题是：�
 
 **结论**：L4 的设计目标本来就是「这一层由我们自己实现」，它的可替换性体现在**端口与组件**（§6.3），而不是整层一键换成熟项目。这也是它与 L0–L3/L5 最本质的区别。
 
+### 6.5 L4 内核能力清单与缺口
+
+内核位于 `L4-application-knowledge/app_server/core/`（约 3900 行）。对当前三大 Profile 的最小 MVP **够用**（入库→检索→证据→LLM→校验→引用→SSE→成本/Trace 已闭合），但若要当产品级底座、且要让替换成熟组件真正成立，下列缺口需补：
+
+**已具备的内核能力**
+
+| 部件 | 位置 | 能力 | 边界 |
+|---|---|---|---|
+| 知识空间 | `core/spaces/engine.py` | 空间 CRUD、文档/代码/目录入库、切块、`content_hash` 去重、`reindex`、`tenant_id`/`is_public` | 只处理纯文本；多租户仅落字段 |
+| 混合检索 | `core/spaces/engine.py` | pgvector HNSW（Dense）+ BM25，两路 min-max 归一化后 0.5/0.5 加权融合 | 权重固定；无 rerank / 查询改写 / 缓存 |
+| 嵌入 | `core/spaces/embeddings.py` | 本地 256 维 blake2b 哈希向量（Hashing Trick） | **非语义向量**；维度硬校验 `== 256` |
+| 证据池 | `core/evidence/collector.py` | 稳定 `[n]` 编号、内存+DB 双写、原文只增不改 | `render_context()` 只按字符截断 |
+| 反幻觉校验 | `core/evidence/verifier.py` | `[n]` 背书校验 + 代码 `path:line` 行号范围校验 | **格式级**，不判语义蕴含 |
+| 任务运行时 | `core/orchestrator/runtime.py` | 步骤生命周期、用量汇总、Trace、证据/校验门面、SSE 广播 | 经 `TaskOrchestrator` 端口对接编排后端 |
+| 任务门面/事件流 | `task_manager.py`、`event_stream.py` | 任务 CRUD、状态委托编排层、SSE 订阅与历史回放 | 单进程内存事件流，历史上限 500 条 |
+| 存储与客户端 | `core/store/`、`clients/` | SQLAlchemy async PG（10 张表）、L1/L2/L3 契约客户端 + Mock | 客户端协议可替换 |
+
+**待补充（按影响排序）**
+
+| 优先级 | 缺口 | 现状 | 建议 |
+|---|---|---|---|
+| P1 | 嵌入不是语义向量 | 哈希向量；`embedding_dim` 硬校验 `== 256`，与 `vector(256)` schema 绑死 | 抽 `EmbeddingProvider` 端口：保留哈希作离线兜底，可切 BGE / L0 `/v1/embeddings` / 云端 API；维度改迁移可配 |
+| P1 | 缺上下文预算管理 | 证据按字符截断；RAG 历史固定最近 10 条；无按模型窗口分摊 | Runtime 层加 `BudgetedContext`，按模型窗口与 L1 usage 分配 system/证据/历史/输出预算 |
+| P2 | 检索策略不可调 | 融合权重写死 0.5/0.5；无 reranker / 查询改写 / 缓存 | 把权重、reranker、元数据过滤做成 `SpaceEngine` 可选策略参数 |
+| P2 | 校验只到格式级 | 只核验引用编号与行号存在性 | 保留格式校验为必做层，新增可选 `EntailmentVerifier` 端口；指标口径需区分「引用正确率」与「事实正确率」 |
+| P3 | 多租户强制隔离 | `tenant_id` 仅落字段、API 不鉴权（当前仅 L1 做鉴权） | 需另立鉴权体系时一并做 |
+| P3 | 长期/会话记忆 | 仅 `chat_threads` + 最近 10 条消息 | 与 L2 记忆能力边界对齐后再做 |
+| P3 | 多模态 | `chunk_text`/`tokenize` 仅处理纯文本 | 后续接成熟解析器 |
+
+**组件替换入口**：嵌入 `core/spaces/embeddings.py::embed_text()`（连带 schema）；检索 `core/spaces/engine.py::search()`（维持 `RetrievedChunk` 契约）；校验 `core/evidence/verifier.py::Verifier`（维持 `VerificationReport`）；编排见 §5；模型委托 L1。
+
+完整内核边界说明见 `L4-application-knowledge/docs/explanation/kernel-profile-architecture.md` 第四节。
+
 ---
 
 ## 7. L5 · 评测飞轮
