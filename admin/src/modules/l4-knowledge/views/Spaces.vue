@@ -7,6 +7,8 @@ import PCard from "@/shared/primer/PCard.vue";
 import PFormField from "@/shared/primer/PFormField.vue";
 import PModal from "@/shared/primer/PModal.vue";
 import PTable, { type TableColumn } from "@/shared/primer/PTable.vue";
+import PPagination from "@/shared/primer/PPagination.vue";
+import { useClientPagination } from "@/shared/hooks/usePagination";
 import { useCredentialsStore, useEndpointsStore } from "@/host/stores/env";
 
 const endpoints = useEndpointsStore();
@@ -15,6 +17,7 @@ const api = (path: string, opts: Record<string, any> = {}) =>
   apiRequest(endpoints.endpoints.l4, path, { token: credentials.credentials.l4, ...opts });
 
 const spaces = ref<any[]>([]);
+const { page, pageSize, total, pagedList } = useClientPagination(spaces, 10);
 const loading = ref(false);
 const error = ref("");
 const notice = ref("");
@@ -225,7 +228,7 @@ onMounted(() => void load());
     <div v-if="reindexResult" class="gh-code max-h-52">{{ JSON.stringify(reindexResult, null, 2) }}</div>
 
     <PCard title="空间列表" :subtitle="`共 ${spaces.length} 个空间 · GET /v1/spaces`">
-      <PTable :columns="columns" :rows="spaces" row-key="id" empty-text="暂无知识空间">
+      <PTable :columns="columns" :rows="pagedList" row-key="id" empty-text="暂无知识空间">
         <template #cell-space_type="{ row }">
           <PBadge :tone="row.space_type === 'code_repo' ? 'purple' : row.space_type === 'web_snapshot' ? 'info' : 'neutral'">
             {{ row.space_type }}
@@ -252,6 +255,13 @@ onMounted(() => void load());
           </div>
         </template>
       </PTable>
+      <PPagination
+        v-if="total > 0"
+        v-model:page="page"
+        v-model:pageSize="pageSize"
+        :total="total"
+        :page-sizes="[5, 10, 20, 50]"
+      />
     </PCard>
 
     <PModal v-model="createOpen" title="创建知识空间" width="560px">

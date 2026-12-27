@@ -8,3 +8,4 @@ export { default as PToggle } from "./PToggle.vue";
 export { default as PTabs } from "./PTabs.vue";
 export { default as PEmpty } from "./PEmpty.vue";
 export { default as POcticon } from "./POcticon.vue";
+export { default as PPagination } from "./PPagination.vue";

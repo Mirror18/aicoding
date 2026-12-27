@@ -6,6 +6,8 @@ import PButton from "@/shared/primer/PButton.vue";
 import PCard from "@/shared/primer/PCard.vue";
 import PFormField from "@/shared/primer/PFormField.vue";
 import PTable, { type TableColumn } from "@/shared/primer/PTable.vue";
+import PPagination from "@/shared/primer/PPagination.vue";
+import { useClientPagination } from "@/shared/hooks/usePagination";
 import { useCredentialsStore, useEndpointsStore } from "@/host/stores/env";
 
 const endpoints = useEndpointsStore();
@@ -14,6 +16,7 @@ const api = (path: string, opts: Record<string, any> = {}) =>
   apiRequest(endpoints.endpoints.l4, path, { token: credentials.credentials.l4, ...opts });
 
 const tasks = ref<any[]>([]);
+const { page, pageSize, total, pagedList } = useClientPagination(tasks, 10);
 const loading = ref(false);
 const error = ref("");
 const notice = ref("");
@@ -147,7 +150,7 @@ onMounted(() => void load());
     <div v-if="notice" class="gh-success-box">{{ notice }}</div>
 
     <PCard title="业务任务审计流" subtitle="GET /v1/tasks · Coding Agent / Research Agent / RAG 任务事件与步骤审计">
-      <PTable :columns="columns" :rows="tasks" row-key="id" empty-text="暂无业务任务记录">
+      <PTable :columns="columns" :rows="pagedList" row-key="id" empty-text="暂无业务任务记录">
         <template #cell-id="{ row }">
           <button class="gh-mono underline" style="color: var(--accent)" @click="openDetail(row)">{{ row.id }}</button>
         </template>
@@ -164,6 +167,13 @@ onMounted(() => void load());
           <span class="gh-mono text-[11px]">{{ String(row.created_at || "").replace("T", " ").slice(0, 19) }}</span>
         </template>
       </PTable>
+      <PPagination
+        v-if="total > 0"
+        v-model:page="page"
+        v-model:pageSize="pageSize"
+        :total="total"
+        :page-sizes="[10, 20, 50]"
+      />
     </PCard>
 
     <PCard

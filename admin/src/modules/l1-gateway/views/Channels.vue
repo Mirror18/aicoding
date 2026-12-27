@@ -6,6 +6,8 @@ import PCard from "@/shared/primer/PCard.vue";
 import PFormField from "@/shared/primer/PFormField.vue";
 import PTable, { type TableColumn } from "@/shared/primer/PTable.vue";
 import PToggle from "@/shared/primer/PToggle.vue";
+import PPagination from "@/shared/primer/PPagination.vue";
+import { useClientPagination } from "@/shared/hooks/usePagination";
 import { PDrawer, PKeyValueEditor, PTagInput } from "@/shared/widgets";
 import type { BackendChannelDto, ChannelFormViewModel } from "../domain/channel.types";
 import {
@@ -30,6 +32,8 @@ const {
   removeChannel,
   saveChannel,
 } = useChannelManagement();
+
+const { page, pageSize, total, pagedList } = useClientPagination(backends, 10);
 
 const drawerOpen = ref(false);
 const editingName = ref<string | null>(null);
@@ -143,7 +147,7 @@ onMounted(() => void loadChannels());
 
     <!-- 渠道主表格 -->
     <PCard title="已就绪上游渠道" :subtitle="`共 ${backends.length} 个配置渠道`">
-      <PTable :columns="columns" :rows="backends" :row-key="'name'" empty-text="当前网关未配置任何动态上游渠道">
+      <PTable :columns="columns" :rows="pagedList" :row-key="'name'" empty-text="当前网关未配置任何动态上游渠道">
         <template #cell-type="{ row }">
           <PBadge :tone="row.type === 'l0' ? 'purple' : 'neutral'">{{ row.type }}</PBadge>
         </template>
@@ -194,6 +198,13 @@ onMounted(() => void loadChannels());
           </div>
         </template>
       </PTable>
+      <PPagination
+        v-if="total > 0"
+        v-model:page="page"
+        v-model:pageSize="pageSize"
+        :total="total"
+        :page-sizes="[5, 10, 20]"
+      />
     </PCard>
 
     <!-- 右侧配置抽屉 (取代原来的居中 Modal，保留列表对照上下文) -->

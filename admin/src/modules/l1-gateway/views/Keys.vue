@@ -6,6 +6,8 @@ import PButton from "@/shared/primer/PButton.vue";
 import PCard from "@/shared/primer/PCard.vue";
 import PFormField from "@/shared/primer/PFormField.vue";
 import PTable, { type TableColumn } from "@/shared/primer/PTable.vue";
+import PPagination from "@/shared/primer/PPagination.vue";
+import { useClientPagination } from "@/shared/hooks/usePagination";
 import { PDrawer } from "@/shared/widgets";
 import { useCredentialsStore, useEndpointsStore } from "@/host/stores/env";
 
@@ -15,6 +17,7 @@ const api = (path: string, opts: Record<string, any> = {}) =>
   apiRequest(endpoints.endpoints.l1, path, { token: credentials.credentials.l1, ...opts });
 
 const keys = ref<any[]>([]);
+const { page, pageSize, total, pagedList } = useClientPagination(keys, 10);
 const loading = ref(false);
 const error = ref("");
 const notice = ref("");
@@ -165,7 +168,7 @@ onMounted(() => void load());
     </div>
 
     <PCard title="Key 列表" :subtitle="`共 ${keys.length} 个 Key · POST/GET/PATCH/DELETE /admin/keys`">
-      <PTable :columns="columns" :rows="keys" row-key="id" empty-text="暂无 API Key">
+      <PTable :columns="columns" :rows="pagedList" row-key="id" empty-text="暂无 API Key">
         <template #cell-status="{ row }">
           <PBadge :tone="row.status === 'active' ? 'success' : row.status === 'disabled' ? 'warning' : 'danger'">
             {{ row.status }}
@@ -181,6 +184,13 @@ onMounted(() => void load());
           </div>
         </template>
       </PTable>
+      <PPagination
+        v-if="total > 0"
+        v-model:page="page"
+        v-model:pageSize="pageSize"
+        :total="total"
+        :page-sizes="[5, 10, 20, 50]"
+      />
     </PCard>
 
     <!-- 签发抽屉 (替代弹窗) -->
