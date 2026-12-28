@@ -3,21 +3,19 @@ server:
 spring:
   application:
     name: storage-service
+  profiles:
+    default: standalone
   config:
     import:
       - optional:nacos:common.yaml?group=${AICODING_NACOS_GROUP:aicoding}&refreshEnabled=true
       - optional:nacos:storage.yaml?group=${AICODING_NACOS_GROUP:aicoding}&refreshEnabled=true
-  datasource:
-    url: jdbc:postgresql://${POSTGRES_HOST:postgres}:${POSTGRES_PORT:5432}/aicoding
-    username: ${POSTGRES_USER:aicoding}
-    password: ${POSTGRES_PASSWORD:aicoding}
   cloud:
     nacos:
       discovery:
         server-addr: ${NACOS_SERVER:nacos:8848}
         enabled: ${NACOS_ENABLED:false}
-        username: nacos
-        password: nacos
+        username: ${NACOS_USER:nacos}
+        password: ${NACOS_PASSWORD:nacos}
       config:
         server-addr: ${NACOS_SERVER:nacos:8848}
         enabled: ${NACOS_ENABLED:false}
@@ -28,11 +26,3 @@ management:
     web:
       exposure:
         include: health,info,prometheus
-aicoding:
-  storage:
-    backend: ${AICODING_STORAGE_BACKEND:service}
-    s3-endpoint: ${AICODING_S3_ENDPOINT:http://seaweedfs:8333}
-    bucket: ${AICODING_S3_BUCKET:aicoding}
-    access-key: ${AICODING_S3_KEY:aicoding}
-    secret-key: ${AICODING_S3_SECRET:aicoding-s3-secret}
-    local-dir: ${AICODING_STORAGE_LOCAL_DIR:./.run/storage}

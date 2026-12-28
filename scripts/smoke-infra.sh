@@ -230,6 +230,9 @@ PROM_BODY="$(curl -s -m 5 http://127.0.0.1:8180/actuator/prometheus)"
 echo "$PROM_BODY" | grep -q "http_server_requests_seconds_count" && ok "auth-service /actuator/prometheus 含 HTTP 指标" || fail "actuator 指标缺失"
 MET_BODY="$(curl -s -m 5 http://127.0.0.1:8300/metrics)"
 echo "$MET_BODY" | grep -q "aicoding_http_requests_total" && ok "l3 /metrics 含 aicoding_http_requests_total" || fail "L3 /metrics 指标缺失"
+RULES="$(curl -s -m 5 "$PROM_URL/api/v1/rules" 2>/dev/null)"
+echo "$RULES" | python3 -c 'import json,sys;d=json.load(sys.stdin);assert d["status"]=="success" and len(d["data"]["groups"])>=1' 2>/dev/null \
+  && ok "Prometheus alert rules 已加载" || fail "Prometheus alert rules 未加载"
 DASH="$(curl -s -m 5 -u admin:aicoding "$GRAFANA_URL/api/search" 2>/dev/null)"
 echo "$DASH" | python3 -c 'import json,sys;d=json.load(sys.stdin);assert len(d)>=2' 2>/dev/null \
   && ok "Grafana provisioning dashboards >= 2" || fail "Grafana dashboard 缺失: ${DASH:0:120}"

@@ -3,6 +3,8 @@ server:
 spring:
   application:
     name: api-gateway
+  profiles:
+    default: standalone
   config:
     import:
       - optional:nacos:common.yaml?group=${AICODING_NACOS_GROUP:aicoding}&refreshEnabled=true
@@ -16,140 +18,15 @@ spring:
       discovery:
         server-addr: ${NACOS_SERVER:nacos:8848}
         enabled: ${NACOS_ENABLED:false}
-        username: nacos
-        password: nacos
+        username: ${NACOS_USER:nacos}
+        password: ${NACOS_PASSWORD:nacos}
       config:
         server-addr: ${NACOS_SERVER:nacos:8848}
         enabled: ${NACOS_ENABLED:false}
         username: ${NACOS_USER:nacos}
         password: ${NACOS_PASSWORD:nacos}
-    gateway:
-      discovery:
-        locator:
-          enabled: false
-          lower-case-service-id: true
-      # 官方 RedisRateLimiter（GatewayRateLimitFilter 调用；Redis Lua 令牌桶）
-      redis-rate-limiter:
-        replenishRate: ${AICODING_RATE_LIMIT_REPLENISH:600}
-        burstCapacity: ${AICODING_RATE_LIMIT_BURST:1200}
-        requestedTokens: 1
-        includeHeaders: true
-      routes:
-        - id: auth
-          uri: lb://auth-service
-          predicates:
-            - Path=/auth/**,/oauth2/**,/userinfo,/.well-known/**
-          filters:
-            - StripPrefix=1
-            - RemoveRequestHeader=Cookie
-        - id: l1-data
-          uri: lb://l1-gateway
-          predicates:
-            - Path=/v1/**
-        - id: l4
-          uri: lb://l4-app
-          predicates:
-            - Path=/api/l4/**
-          filters:
-            - RewritePath=/api/l4/(?<segment>.*), /$\{segment}
-        - id: l3
-          uri: lb://l3-workflow
-          predicates:
-            - Path=/api/l3/**
-          filters:
-            - RewritePath=/api/l3/(?<segment>.*), /$\{segment}
-        - id: l2
-          uri: lb://l2-agent
-          predicates:
-            - Path=/api/l2/**
-          filters:
-            - RewritePath=/api/l2/(?<segment>.*), /$\{segment}
-        - id: l5
-          uri: lb://l5-eval
-          predicates:
-            - Path=/api/l5/**
-          filters:
-            - RewritePath=/api/l5/(?<segment>.*), /$\{segment}
-        - id: l0
-          uri: lb://l0-inference
-          predicates:
-            - Path=/api/l0/**
-          filters:
-            - RewritePath=/api/l0/(?<segment>.*), /$\{segment}
-        # L1 管理面：网关注入与 l1-gateway 一致的管理令牌（隔离前端JWT）
-        - id: l1-admin
-          uri: lb://l1-gateway
-          predicates:
-            - Path=/api/l1/admin/**
-          filters:
-            - RewritePath=/api/l1/admin/(?<segment>.*), /admin/${segment}
-            - SetRequestHeader=Authorization, Bearer ${AICODING_L1_ADMIN_TOKEN:local-l1-admin-token}
-        # L1 数据面：透传登录 JWT，由 l1-gateway 按 AICODING_L1_JWT_SECRET 校验（不注入管理令牌）
-        - id: l1-data-ext
-          uri: lb://l1-gateway
-          predicates:
-            - Path=/api/l1/**
-          filters:
-            - RewritePath=/api/l1/(?<segment>.*), /${segment}
-        - id: trace
-          uri: lb://trace-service
-          predicates:
-            - Path=/api/traces/**
-        - id: storage
-          uri: lb://storage-service
-          predicates:
-            - Path=/api/storage/**
-        - id: audit
-          uri: lb://audit-service
-          predicates:
-            - Path=/api/audit/**,/api/platform/**
-        - id: ops
-          uri: ${AICODING_OPS_URI:http://ops:8090}
-          predicates:
-            - Path=/api/ops/**
-          filters:
-            - RewritePath=/api/ops/(?<segment>.*), /ops/$\{segment}
-      default-filters:
-        # 下游 FastAPI 层自带 CORSMiddleware（standalone 直连用），经网关时会重复加 CORS 头，去重
-        - name: DedupeResponseHeader
-          args:
-            strategy: RETAIN_FIRST
-            names: "Access-Control-Allow-Origin,Access-Control-Allow-Credentials,Access-Control-Allow-Methods,Access-Control-Allow-Headers,Access-Control-Expose-Headers"
-      httpclient:
-        response-timeout: 30m
-        connect-timeout: 5000
-      globalcors:
-        cors-configurations:
-          '[/**]':
-            # admin SPA（8080）等浏览器源跨域访问网关；允许所有本地源，生产用 AICODING_CORS_ORIGINS 收紧
-            allowedOriginPatterns: ${AICODING_CORS_ORIGINS:http://localhost:*,http://127.0.0.1:*}
-            allowedMethods: "*"
-            allowedHeaders: "*"
-            exposedHeaders: "Authorization,Content-Type,X-Trace-Id,X-Request-Id,traceparent,X-RateLimit-Limit,X-RateLimit-Remaining,X-RateLimit-Reset,Retry-After,ETag,Deprecation,Sunset,X-Idempotent-Replay"
-            maxAge: 3600
-  data:
-    redis:
-      host: ${REDIS_HOST:redis}
-      port: ${REDIS_PORT:6379}
-      password: ${REDIS_PASSWORD:aicoding-redis}
 management:
-  health:
-    jdbc:
-      enabled: false
   endpoints:
     web:
       exposure:
         include: health,info,prometheus
-aicoding:
-  jwt-secret: ${AICODING_JWT_SECRET:aicoding-local-jwt-secret-please-change-in-production-32chars}
-  gateway:
-    auth-enabled: ${AUTH_ENABLED:true}
-    normalization:
-      enabled: ${AICODING_NORMALIZATION_ENABLED:true}
-    idempotency:
-      enabled: ${AICODING_IDEMPOTENCY_ENABLED:true}
-    rate-limit:
-      replenish-rate: ${AICODING_RATE_LIMIT_REPLENISH:600}
-      burst-capacity: ${AICODING_RATE_LIMIT_BURST:1200}
-  nacos:
-    group: aicoding

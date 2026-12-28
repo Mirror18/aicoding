@@ -12,6 +12,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.server.reactive.ServerHttpResponse;
+import org.springframework.cloud.context.config.annotation.RefreshScope;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
@@ -24,6 +25,7 @@ import java.nio.charset.StandardCharsets;
  * 平台鉴权只在本网关与 auth-service；层内不自建 JWT/RBAC。
  */
 @Component
+@RefreshScope
 public class IdentityHeaderFilter implements GlobalFilter, Ordered {
     private final SecretKey key;
     private final GatewayIdempotencyService idempotency;

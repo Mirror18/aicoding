@@ -25,7 +25,6 @@ import software.amazon.awssdk.services.s3.presigner.model.GetObjectPresignReques
 import software.amazon.awssdk.services.s3.presigner.model.PutObjectPresignRequest;
 
 import java.net.URI;
-import java.nio.file.*;
 import java.time.Duration;
 import java.util.*;
 
@@ -42,7 +41,6 @@ public class StorageController {
     @Value("${aicoding.storage.bucket}") private String bucket;
     @Value("${aicoding.storage.access-key}") private String accessKey;
     @Value("${aicoding.storage.secret-key}") private String secretKey;
-    @Value("${aicoding.storage.local-dir}") private String localDir;
     private S3Client s3;
     private S3Presigner presigner;
 
@@ -65,8 +63,8 @@ public class StorageController {
                 s3.createBucket(CreateBucketRequest.builder().bucket(bucket).build());
             }
         } catch (Exception e) {
-            System.err.println("S3 init failed, using local dir fallback: " + e.getMessage());
-            s3 = null;
+            // 显式失败：对象存储不可用时不再静默降级本地目录
+            throw new IllegalStateException("SeaweedFS S3 初始化失败（endpoint=" + endpoint + ", bucket=" + bucket + "）: " + e.getMessage(), e);
         }
     }
 
@@ -131,12 +129,11 @@ public class StorageController {
                 bucket, key);
         if (rows.isEmpty()) throw ApiException.notFound("存储对象不存在");
         RequestContext.requireTenant((String) rows.get(0).get("tenant_id"));
-        if (s3 != null) {
-            try { s3.deleteObject(DeleteObjectRequest.builder().bucket(bucket).key(key).build()); }
-            catch (Exception e) { org.slf4j.LoggerFactory.getLogger(StorageController.class).warn("S3 删除失败: {}", key, e); }
+        try {
+            s3.deleteObject(DeleteObjectRequest.builder().bucket(bucket).key(key).build());
+        } catch (Exception e) {
+            throw new ApiException(502, "upstream_error", "UPSTREAM_UNAVAILABLE", "对象存储删除失败: " + e.getMessage());
         }
-        try { Files.deleteIfExists(Paths.get(localDir, key)); }
-        catch (Exception e) { org.slf4j.LoggerFactory.getLogger(StorageController.class).warn("本地删除失败: {}", key, e); }
         int n = jdbc.update("UPDATE storage.objects SET status='DELETED' WHERE bucket=? AND object_key=?", bucket, key);
         return ApiResponse.ok(Map.of("deleted", n, "key", key));
     }
@@ -152,9 +149,6 @@ public class StorageController {
         if (!rows.isEmpty()) RequestContext.requireTenant((String) rows.get(0).get("tenant_id"));
         if (!method.equalsIgnoreCase("GET") && !method.equalsIgnoreCase("PUT")) {
             throw new ApiException(400, "invalid_request_error", "INVALID_ENUM", "method 仅支持 GET 或 PUT");
-        }
-        if (presigner == null) {
-            return ApiResponse.ok(Map.of("url", "/api/storage/objects/" + key, "method", method, "expires_in", expiresSeconds));
         }
         Duration ttl = Duration.ofSeconds(expiresSeconds);
         String url = method.equalsIgnoreCase("PUT")
@@ -177,32 +171,24 @@ public class StorageController {
     }
 
     private String putObject(String key, byte[] data, String contentType) {
-        if (s3 == null) {
-            try {
-                Path p = Paths.get(localDir, key).normalize();
-                Path root = Paths.get(localDir).normalize();
-                if (!p.startsWith(root)) throw new ApiException(400, "invalid_request_error", "INVALID_FILE_PATH", "路径越界");
-                Files.createDirectories(p.getParent());
-                Files.write(p, data);
-                return "/api/storage/objects/" + key;
-            } catch (java.io.IOException e) { throw new RuntimeException(e); }
+        try {
+            s3.putObject(PutObjectRequest.builder().bucket(bucket).key(key)
+                    .contentType(contentType).build(), RequestBody.fromBytes(data));
+        } catch (Exception e) {
+            throw new ApiException(502, "upstream_error", "UPSTREAM_UNAVAILABLE", "对象存储写入失败: " + e.getMessage());
         }
-        s3.putObject(PutObjectRequest.builder().bucket(bucket).key(key)
-                .contentType(contentType).build(), RequestBody.fromBytes(data));
         return endpoint + "/" + bucket + "/" + key;
     }
 
     private byte[] getObject(String key) {
         try { validatePath(key); } catch (ApiException e) { return null; }
-        if (s3 != null) {
-            try { return s3.getObjectAsBytes(GetObjectRequest.builder().bucket(bucket).key(key).build()).asByteArray(); }
-            catch (Exception ignored) { }
-        }
         try {
-            Path p = Paths.get(localDir, key).normalize();
-            if (!p.startsWith(Paths.get(localDir).normalize())) return null;
-            return Files.readAllBytes(p);
-        } catch (Exception e) { return null; }
+            return s3.getObjectAsBytes(GetObjectRequest.builder().bucket(bucket).key(key).build()).asByteArray();
+        } catch (software.amazon.awssdk.services.s3.model.NoSuchKeyException e) {
+            return null;
+        } catch (Exception e) {
+            throw new ApiException(502, "upstream_error", "UPSTREAM_UNAVAILABLE", "对象存储读取失败: " + e.getMessage());
+        }
     }
 
     private String cleanName(String name) {
@@ -210,6 +196,6 @@ public class StorageController {
     }
 
     @GetMapping("/healthz") public ApiResponse<Map<String, String>> healthz() {
-        return ApiResponse.ok(Map.of("status", "ok", "backend", s3 == null ? "local" : "seaweedfs"));
+        return ApiResponse.ok(Map.of("status", "ok", "backend", "seaweedfs"));
     }
 }

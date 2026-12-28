@@ -4,8 +4,8 @@
       "name": "aicoding",
       "credentials": [
         {
-          "accessKey": "aicoding",
-          "secretKey": "aicoding-s3-secret"
+          "accessKey": "__SEAWEEDFS_S3_KEY__",
+          "secretKey": "__SEAWEEDFS_S3_SECRET__"
         }
       ],
       "actions": [

@@ -45,6 +45,7 @@ LOCAL_REPLACEMENTS = [
     ("http://seaweedfs:8333", "http://127.0.0.1:8333"),
     ("http://storage-service:8650", "http://127.0.0.1:8650"),
     ("http://audit-service:8660", "http://127.0.0.1:8660"),
+    ("http://trace-service:8600", "http://127.0.0.1:8600"),
     ("http://auth-service:8180", "http://127.0.0.1:8180"),
     ("http://l1-gateway:8100", "http://127.0.0.1:8100"),
     ("http://l2-agent:8200", "http://127.0.0.1:8200"),

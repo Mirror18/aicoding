@@ -22,6 +22,8 @@ import java.util.zip.GZIPOutputStream;
  */
 @Configuration
 public class GatewayNormalizationConfig {
+    private static final String DEDUPE_HEADERS = "Access-Control-Allow-Origin Access-Control-Allow-Credentials "
+            + "Access-Control-Allow-Methods Access-Control-Allow-Headers Access-Control-Expose-Headers";
     private final ModifyResponseBodyGatewayFilterFactory modifyResponseBody;
     private final boolean enabled;
 
@@ -50,24 +52,24 @@ public class GatewayNormalizationConfig {
         var filter = normalizationFilter();
         return builder.routes()
                 .route("auth", r -> r.path("/auth/**", "/oauth2/**", "/userinfo", "/.well-known/**")
-                        .filters(f -> f.stripPrefix(1).removeRequestHeader("Cookie").filter(filter))
+                        .filters(f -> f.stripPrefix(1).removeRequestHeader("Cookie").dedupeResponseHeader(DEDUPE_HEADERS, "RETAIN_FIRST").filter(filter))
                         .uri("lb://auth-service"))
-                .route("trace", r -> r.path("/api/traces/**").filters(f -> f.filter(filter)).uri("lb://trace-service"))
-                .route("storage", r -> r.path("/api/storage/**").filters(f -> f.filter(filter)).uri("lb://storage-service"))
-                .route("audit", r -> r.path("/api/audit/**", "/api/platform/**").filters(f -> f.filter(filter)).uri("lb://audit-service"))
+                .route("trace", r -> r.path("/api/traces/**").filters(f -> f.dedupeResponseHeader(DEDUPE_HEADERS, "RETAIN_FIRST").filter(filter)).uri("lb://trace-service"))
+                .route("storage", r -> r.path("/api/storage/**").filters(f -> f.dedupeResponseHeader(DEDUPE_HEADERS, "RETAIN_FIRST").filter(filter)).uri("lb://storage-service"))
+                .route("audit", r -> r.path("/api/audit/**", "/api/platform/**").filters(f -> f.dedupeResponseHeader(DEDUPE_HEADERS, "RETAIN_FIRST").filter(filter)).uri("lb://audit-service"))
                 .route("ops", r -> r.path("/api/ops/**")
-                        .filters(f -> f.rewritePath("/api/ops/(?<segment>.*)", "/ops/${segment}").filter(filter))
+                        .filters(f -> f.rewritePath("/api/ops/(?<segment>.*)", "/ops/${segment}").dedupeResponseHeader(DEDUPE_HEADERS, "RETAIN_FIRST").filter(filter))
                         .uri(opsUri))
                 .route("l1-admin", r -> r.path("/api/l1/admin/**")
                         .filters(f -> f.rewritePath("/api/l1/admin/(?<segment>.*)", "/admin/${segment}")
-                                .setRequestHeader("Authorization", "Bearer " + l1AdminToken).filter(filter))
+                                .setRequestHeader("Authorization", "Bearer " + l1AdminToken).dedupeResponseHeader(DEDUPE_HEADERS, "RETAIN_FIRST").filter(filter))
                         .uri("lb://l1-gateway"))
-                .route("l1-data", r -> r.path("/api/l1/**", "/v1/**").filters(f -> f.rewritePath("/api/l1/(?<segment>.*)", "/${segment}").filter(filter)).uri("lb://l1-gateway"))
-                .route("l2", r -> r.path("/api/l2/**").filters(f -> f.rewritePath("/api/l2/(?<segment>.*)", "/${segment}").filter(filter)).uri("lb://l2-agent"))
-                .route("l3", r -> r.path("/api/l3/**").filters(f -> f.rewritePath("/api/l3/(?<segment>.*)", "/${segment}").filter(filter)).uri("lb://l3-workflow"))
-                .route("l4", r -> r.path("/api/l4/**").filters(f -> f.rewritePath("/api/l4/(?<segment>.*)", "/${segment}").filter(filter)).uri("lb://l4-app"))
-                .route("l5", r -> r.path("/api/l5/**").filters(f -> f.rewritePath("/api/l5/(?<segment>.*)", "/${segment}").filter(filter)).uri("lb://l5-eval"))
-                .route("l0", r -> r.path("/api/l0/**").filters(f -> f.rewritePath("/api/l0/(?<segment>.*)", "/${segment}").filter(filter)).uri("lb://l0-inference"))
+                .route("l1-data", r -> r.path("/api/l1/**", "/v1/**").filters(f -> f.rewritePath("/api/l1/(?<segment>.*)", "/${segment}").dedupeResponseHeader(DEDUPE_HEADERS, "RETAIN_FIRST").filter(filter)).uri("lb://l1-gateway"))
+                .route("l2", r -> r.path("/api/l2/**").filters(f -> f.rewritePath("/api/l2/(?<segment>.*)", "/${segment}").dedupeResponseHeader(DEDUPE_HEADERS, "RETAIN_FIRST").filter(filter)).uri("lb://l2-agent"))
+                .route("l3", r -> r.path("/api/l3/**").filters(f -> f.rewritePath("/api/l3/(?<segment>.*)", "/${segment}").dedupeResponseHeader(DEDUPE_HEADERS, "RETAIN_FIRST").filter(filter)).uri("lb://l3-workflow"))
+                .route("l4", r -> r.path("/api/l4/**").filters(f -> f.rewritePath("/api/l4/(?<segment>.*)", "/${segment}").dedupeResponseHeader(DEDUPE_HEADERS, "RETAIN_FIRST").filter(filter)).uri("lb://l4-app"))
+                .route("l5", r -> r.path("/api/l5/**").filters(f -> f.rewritePath("/api/l5/(?<segment>.*)", "/${segment}").dedupeResponseHeader(DEDUPE_HEADERS, "RETAIN_FIRST").filter(filter)).uri("lb://l5-eval"))
+                .route("l0", r -> r.path("/api/l0/**").filters(f -> f.rewritePath("/api/l0/(?<segment>.*)", "/${segment}").dedupeResponseHeader(DEDUPE_HEADERS, "RETAIN_FIRST").filter(filter)).uri("lb://l0-inference"))
                 .build();
     }
 

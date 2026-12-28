@@ -17,9 +17,11 @@ services:
       SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: aicoding-nacos:8848
       NACOS_SERVER: aicoding-nacos:8848
       NACOS_ENABLED: "true"
+      SPRING_PROFILES_ACTIVE: cloud
       SPRING_CLOUD_NACOS_DISCOVERY_ENABLED: "true"
       SPRING_CLOUD_NACOS_DISCOVERY_USERNAME: nacos
       SPRING_CLOUD_NACOS_DISCOVERY_PASSWORD: nacos
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-aicoding-redis}
       AICODING_AUTH_ISSUER: http://127.0.0.1:8088/auth
     ports: ["127.0.0.1:8180:8180"]
     depends_on:
@@ -48,6 +50,7 @@ services:
       SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: aicoding-nacos:8848
       NACOS_SERVER: aicoding-nacos:8848
       NACOS_ENABLED: "true"
+      SPRING_PROFILES_ACTIVE: cloud
       SPRING_CLOUD_NACOS_DISCOVERY_ENABLED: "true"
       SPRING_CLOUD_NACOS_DISCOVERY_USERNAME: nacos
       SPRING_CLOUD_NACOS_DISCOVERY_PASSWORD: nacos
@@ -76,6 +79,7 @@ services:
       SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: aicoding-nacos:8848
       NACOS_SERVER: aicoding-nacos:8848
       NACOS_ENABLED: "true"
+      SPRING_PROFILES_ACTIVE: cloud
       SPRING_CLOUD_NACOS_DISCOVERY_ENABLED: "true"
       SPRING_CLOUD_NACOS_DISCOVERY_USERNAME: nacos
       SPRING_CLOUD_NACOS_DISCOVERY_PASSWORD: nacos
@@ -83,7 +87,6 @@ services:
       AICODING_S3_BUCKET: aicoding
       AICODING_S3_KEY: aicoding
       AICODING_S3_SECRET: aicoding-s3-secret
-      AICODING_STORAGE_LOCAL_DIR: /tmp/storage
     ports: ["127.0.0.1:8650:8650"]
     depends_on:
       postgres:
@@ -111,6 +114,7 @@ services:
       SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: aicoding-nacos:8848
       NACOS_SERVER: aicoding-nacos:8848
       NACOS_ENABLED: "true"
+      SPRING_PROFILES_ACTIVE: cloud
       SPRING_CLOUD_NACOS_DISCOVERY_ENABLED: "true"
       SPRING_CLOUD_NACOS_DISCOVERY_USERNAME: nacos
       SPRING_CLOUD_NACOS_DISCOVERY_PASSWORD: nacos
@@ -136,6 +140,7 @@ services:
       SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: aicoding-nacos:8848
       NACOS_SERVER: aicoding-nacos:8848
       NACOS_ENABLED: "true"
+      SPRING_PROFILES_ACTIVE: cloud
       SPRING_CLOUD_NACOS_DISCOVERY_ENABLED: "true"
       SPRING_CLOUD_NACOS_DISCOVERY_USERNAME: nacos
       SPRING_CLOUD_NACOS_DISCOVERY_PASSWORD: nacos

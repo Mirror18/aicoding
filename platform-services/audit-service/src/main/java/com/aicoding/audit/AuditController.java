@@ -8,6 +8,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Size;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.bind.annotation.*;
 
@@ -138,5 +139,9 @@ public class AuditController {
         return ApiResponse.ok(sb.toString());
     }
 
-    @GetMapping("/healthz") public ApiResponse<Map<String, String>> healthz() { return ApiResponse.ok(Map.of("status", "ok")); }
+    @Value("${aicoding.audit.retention-days:365}") private int retentionDays;
+
+    @GetMapping("/healthz") public ApiResponse<Map<String, Object>> healthz() {
+        return ApiResponse.ok(Map.of("status", "ok", "retention_days", retentionDays));
+    }
 }

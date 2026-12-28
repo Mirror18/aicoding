@@ -7,6 +7,7 @@ import org.springframework.data.redis.core.ReactiveRedisTemplate;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.cloud.context.config.annotation.RefreshScope;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Mono;
 
@@ -20,6 +21,7 @@ import java.util.Map;
  * 同键同参重放返回首响，同键改参返回 40903 IDEMPOTENCY_CONFLICT（多实例共享）。
  */
 @Service
+@RefreshScope
 public class GatewayIdempotencyService {
     private static final ObjectMapper MAPPER = new ObjectMapper();
     private static final String PREFIX = "aicoding:idem:";

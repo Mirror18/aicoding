@@ -4,43 +4,27 @@
 # 唯一配置真相源：微服务模式下所有服务地址、凭据、后端开关、限流熔断、模型参数均在此处，禁止硬编码。
 
 common.yaml: |
-  aicoding:
-    env: local
-    nacos:
-      server: ${NACOS_SERVER:nacos:8848}
-      group: aicoding
-    postgres:
-      url: jdbc:postgresql://postgres:5432/aicoding
-      async-url: postgresql+asyncpg://${POSTGRES_USER:aicoding}:${POSTGRES_PASSWORD:aicoding}@postgres:5432/aicoding
-      user: ${POSTGRES_USER:aicoding}
+  spring:
+    datasource:
+      url: jdbc:postgresql://${POSTGRES_HOST:postgres}:${POSTGRES_PORT:5432}/${POSTGRES_DB:aicoding}
+      username: ${POSTGRES_USER:aicoding}
       password: ${POSTGRES_PASSWORD:aicoding}
-      pool:
-        minimum-idle: 5
-        maximum-pool-size: 20
-        connection-timeout-ms: 30000
-        idle-timeout-ms: 600000
-        max-lifetime-ms: 1800000
+    data:
+      redis:
+        host: ${REDIS_HOST:redis}
+        port: ${REDIS_PORT:6379}
+        password: ${REDIS_PASSWORD:aicoding-redis}
+        timeout: 3s
+  aicoding:
     redis:
       url: redis://:${REDIS_PASSWORD:aicoding-redis}@redis:6379/0
-      host: redis
-      port: 6379
-      password: ${REDIS_PASSWORD:aicoding-redis}
-      pool:
-        max-active: 50
-        max-idle: 10
-        min-idle: 2
-        timeout-ms: 3000
     rabbitmq:
       url: amqp://${RABBITMQ_USER:aicoding}:${RABBITMQ_PASSWORD:aicoding}@rabbitmq:5672/
       exchange: aicoding.events
-    seaweedfs:
-      s3-endpoint: http://seaweedfs:8333
-      bucket: aicoding
-      access-key: ${SEAWEEDFS_S3_KEY:aicoding}
-      secret-key: ${SEAWEEDFS_S3_SECRET:aicoding-s3-secret}
-    # 微服务治理后端开关（微服务模式统一开启，单机独立运行可覆写为 file/local/false）
+    # 微服务治理后端开关（微服务模式统一开启，单机独立运行由各层本地配置兜底）
     trace-backend: db
     trace-db-url: postgresql://${POSTGRES_USER:aicoding}:${POSTGRES_PASSWORD:aicoding}@postgres:5432/aicoding
+    trace-ingest-url: http://trace-service:8600/api/traces/spans
     storage-backend: service
     storage-url: http://storage-service:8650/api/storage
     audit-enabled: true
@@ -51,11 +35,6 @@ common.yaml: |
       level:
         root: INFO
         com.aicoding: DEBUG
-        gateway: INFO
-        agent_runtime: INFO
-        workflow_engine: INFO
-        app_server: INFO
-
 gateway.yaml: |
   server:
     port: 8088
@@ -73,22 +52,17 @@ gateway.yaml: |
         httpclient:
           connect-timeout: 10000
           response-timeout: 600s
-        routes:
-          - { id: auth, uri: "lb://auth-service", predicates: ["Path=/auth/**,/oauth2/**,/userinfo,/.well-known/**"] }
-          - { id: trace, uri: "lb://trace-service", predicates: ["Path=/api/traces/**"] }
-          - { id: storage, uri: "lb://storage-service", predicates: ["Path=/api/storage/**"] }
-          - { id: audit, uri: "lb://audit-service", predicates: ["Path=/api/audit/**,/api/platform/**"] }
-          - { id: ops, uri: "${AICODING_OPS_URI:http://host.docker.internal:8090}", predicates: ["Path=/api/ops/**"] }
-          - { id: l1-admin, uri: "lb://l1-gateway", predicates: ["Path=/api/l1/admin/**"] }
-          - { id: l1-data, uri: "lb://l1-gateway", predicates: ["Path=/api/l1/**,/v1/**"] }
-          - { id: l2, uri: "lb://l2-agent", predicates: ["Path=/api/l2/**"] }
-          - { id: l3, uri: "lb://l3-workflow", predicates: ["Path=/api/l3/**"] }
-          - { id: l4, uri: "lb://l4-app", predicates: ["Path=/api/l4/**"] }
-          - { id: l5, uri: "lb://l5-eval", predicates: ["Path=/api/l5/**"] }
-          - { id: l0, uri: "lb://l0-inference", predicates: ["Path=/api/l0/**"] }
+        globalcors:
+          cors-configurations:
+            '[/**]':
+              allowedOriginPatterns: ${AICODING_CORS_ORIGINS:http://localhost:*,http://127.0.0.1:*}
+              allowedMethods: "*"
+              allowedHeaders: "*"
+              exposedHeaders: "Authorization,Content-Type,X-Trace-Id,X-Request-Id,traceparent,X-RateLimit-Limit,X-RateLimit-Remaining,X-RateLimit-Reset,Retry-After,ETag,Deprecation,Sunset,X-Idempotent-Replay"
+              maxAge: 3600
   aicoding:
     jwt-secret: ${AICODING_JWT_SECRET:aicoding-local-jwt-secret-please-change-in-production-32chars}
-    l1-admin-token: local-l1-admin-token
+    l1-admin-token: ${AICODING_L1_ADMIN_TOKEN:local-l1-admin-token}
     gateway:
       auth-enabled: true
       normalization:
@@ -105,13 +79,13 @@ gateway.yaml: |
         replenish-rate: 600
         burst-capacity: 1200
       cors-origins: "http://localhost:*,http://127.0.0.1:*"
-
 auth.yaml: |
   server:
     port: 8180
   aicoding:
     auth:
       issuer: ${AICODING_AUTH_ISSUER:http://127.0.0.1:8088/auth}
+      jwt-secret: ${AICODING_JWT_SECRET:aicoding-local-jwt-secret-please-change-in-production-32chars}
       admin-username: ${AICODING_TEST_ADMIN_USER:admin}
       admin-password: ${AICODING_TEST_ADMIN_PASSWORD:admin123456}
       access-token-ttl-seconds: 18000
@@ -120,58 +94,34 @@ auth.yaml: |
       max-login-attempts: 5
       lockout-duration-minutes: 15
       env: dev
-
 trace.yaml: |
   server:
     port: 8600
   aicoding:
     trace:
       retention-days: 30
-      buffer:
-        batch-size: 100
-        flush-interval-ms: 1000
-      sample-rate: 1.0
-      export-otlp: false
-
 storage.yaml: |
   server:
     port: 8650
   aicoding:
     storage:
-      bucket: aicoding
-      max-object-size-mb: 256
-      presigned-url-expire-seconds: 3600
-      backend: service
-      allowed-mime-types:
-        - "text/*"
-        - "application/json"
-        - "application/pdf"
-        - "application/zip"
-        - "image/*"
-
+      s3-endpoint: ${AICODING_S3_ENDPOINT:http://seaweedfs:8333}
+      bucket: ${AICODING_S3_BUCKET:aicoding}
+      access-key: ${AICODING_S3_KEY:aicoding}
+      secret-key: ${AICODING_S3_SECRET:aicoding-s3-secret}
 audit.yaml: |
   server:
     port: 8660
   aicoding:
     audit:
       retention-days: 365
-      queue:
-        max-capacity: 5000
-        batch-size: 50
-        flush-interval-ms: 2000
-
 l1.yaml: |
   aicoding:
-    layer: L1
-    service: l1-gateway
     server:
       port: 8100
       db-schema: l1
     admin-token: ${AICODING_L1_ADMIN_TOKEN:local-l1-admin-token}
     jwt-secret: ${AICODING_JWT_SECRET:aicoding-local-jwt-secret-please-change-in-production-32chars}
-    model:
-      default-model: qwen3-0.6b
-      context-window: 12288
     routing:
       allowed-fails: 3
       fail-window-s: 60
@@ -180,16 +130,11 @@ l1.yaml: |
     limits:
       default-reserve-tokens: 512
       rpm-window-s: 60
-
 l2.yaml: |
   aicoding:
-    layer: L2
-    service: l2-agent
     server:
-      port: 8200
       db-schema: l2
     gateway-url: http://l1-gateway:8100/v1
-    gateway-key: ${AICODING_GATEWAY_KEY:}
     agent:
       model: qwen3-0.6b
       max-turns: 8
@@ -199,8 +144,6 @@ l2.yaml: |
       use-stream: true
       tool-timeout-s: 30.0
       connect-timeout-s: 15.0
-      # 系统人设正文统一在 PG prompt.template_versions（按 code 引用，禁止双真相源）
-      prompt-code: agent.default
     sandbox:
       image: python:3.12-slim
       memory: 256m
@@ -209,14 +152,8 @@ l2.yaml: |
       network: false
       read-only: true
       startup-timeout-s: 60.0
-
 l3.yaml: |
   aicoding:
-    layer: L3
-    service: l3-workflow
-    server:
-      port: 8300
-      db-schema: l3
     gateway-url: http://l1-gateway:8100/v1
     gateway-key: ${AICODING_GATEWAY_KEY:}
     agent-url: http://l2-agent:8200
@@ -226,16 +163,8 @@ l3.yaml: |
       request-timeout-seconds: 60.0
       http-timeout-seconds: 30.0
       default-retry-backoff-seconds: 0.5
-      approval-timeout-hours: 72
-      idempotency-ttl-seconds: 86400
-
 l4.yaml: |
   aicoding:
-    layer: L4
-    service: l4-app
-    server:
-      port: 8400
-      db-schema: l4
     gateway-url: http://l1-gateway:8100/v1
     gateway-key: ${AICODING_GATEWAY_KEY:}
     agent-url: http://l2-agent:8200
@@ -269,39 +198,15 @@ l4.yaml: |
       request-timeout-seconds: 120.0
       max-retries: 3
       web-fetch-timeout-seconds: 15.0
-    ingestion:
-      supported-extensions:
-        - ".py"
-        - ".ts"
-        - ".js"
-        - ".vue"
-        - ".md"
-        - ".json"
-        - ".yaml"
-        - ".yml"
-        - ".sql"
-        - ".txt"
-      max-doc-chars: 500000
-
 l5.yaml: |
   aicoding:
-    layer: L5
-    service: l5-eval
-    server:
-      port: 8500
     gateway-url: http://l1-gateway:8100/v1
     gateway-key: ${AICODING_GATEWAY_KEY:}
     agent-url: http://l2-agent:8200
     workflow-url: http://l3-workflow:8300
     eval:
-      # 评测套件/用例正文在 PG eval.suites / eval.cases；此处仅保留生效指针
-      active-suite: standard-l2-suite
-      baseline-pass-rate: 0.85
       max-concurrency: 4
       eval-timeout-seconds: 180.0
-      dataset-dir: ./eval_flywheel/datasets
-      report-dir: ./reports
-
 l0.yaml: |
   aicoding:
     layer: L0

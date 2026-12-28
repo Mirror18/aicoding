@@ -3,21 +3,19 @@ server:
 spring:
   application:
     name: audit-service
+  profiles:
+    default: standalone
   config:
     import:
       - optional:nacos:common.yaml?group=${AICODING_NACOS_GROUP:aicoding}&refreshEnabled=true
       - optional:nacos:audit.yaml?group=${AICODING_NACOS_GROUP:aicoding}&refreshEnabled=true
-  datasource:
-    url: jdbc:postgresql://${POSTGRES_HOST:postgres}:${POSTGRES_PORT:5432}/aicoding
-    username: ${POSTGRES_USER:aicoding}
-    password: ${POSTGRES_PASSWORD:aicoding}
   cloud:
     nacos:
       discovery:
         server-addr: ${NACOS_SERVER:nacos:8848}
         enabled: ${NACOS_ENABLED:false}
-        username: nacos
-        password: nacos
+        username: ${NACOS_USER:nacos}
+        password: ${NACOS_PASSWORD:nacos}
       config:
         server-addr: ${NACOS_SERVER:nacos:8848}
         enabled: ${NACOS_ENABLED:false}

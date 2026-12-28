@@ -6,6 +6,7 @@ import com.aicoding.platform.common.PageData;
 import com.aicoding.platform.common.RequestContext;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.bind.annotation.*;
 
@@ -17,6 +18,7 @@ import java.util.*;
 @RequestMapping("/api")
 public class TraceController {
     private final JdbcTemplate jdbc;
+    @Value("${aicoding.trace.retention-days:30}") private int defaultRetentionDays;
 
     public TraceController(JdbcTemplate jdbc) { this.jdbc = jdbc; }
 
@@ -102,10 +104,46 @@ public class TraceController {
 
     @PostMapping("/traces/retention")
     public ApiResponse<Map<String, Object>> cleanup(
-            @RequestParam(name = "days", defaultValue = "30") @Min(0) @Max(3650) int days) {
+            @RequestParam(name = "days", required = false) Integer days) {
         RequestContext.requireRole("admin");
-        int deleted = jdbc.update("DELETE FROM traces.spans WHERE ts < NOW() - (? * INTERVAL '1 day')", days);
-        return ApiResponse.ok(Map.of("deleted", deleted, "retention_days", days));
+        int effective = days == null ? defaultRetentionDays : days;
+        if (effective < 0 || effective > 3650) {
+            throw new ApiException(400, "invalid_request_error", "INVALID_ARGUMENT", "days 须在 0–3650 之间");
+        }
+        int deleted = jdbc.update("DELETE FROM traces.spans WHERE ts < NOW() - (? * INTERVAL '1 day')", effective);
+        return ApiResponse.ok(Map.of("deleted", deleted, "retention_days", effective));
+    }
+
+    /** 内部 span 直写入口：供 Java 平台服务（TraceSpanFilter）批量写入 traces.spans。 */
+    @PostMapping("/traces/spans")
+    public ApiResponse<Map<String, Object>> ingest(@RequestBody com.fasterxml.jackson.databind.JsonNode body) {
+        var items = body.isArray() ? body : com.fasterxml.jackson.databind.node.JsonNodeFactory.instance.arrayNode().add(body);
+        int inserted = 0;
+        String sql = "INSERT INTO traces.spans(trace_id, span_id, parent_id, layer, service, kind, name, status, ts, duration_ms) "
+                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?::timestamptz, NOW()), ?) "
+                + "ON CONFLICT (trace_id, span_id) DO NOTHING";
+        for (var node : items) {
+            String traceId = text(node, "trace_id", null);
+            String spanId = text(node, "span_id", null);
+            if (traceId == null || spanId == null) continue;
+            String layer = text(node, "layer", "PLATFORM");
+            String service = text(node, "service", "platform");
+            String kind = text(node, "kind", "http");
+            String name = text(node, "name", "http");
+            String status = text(node, "status", "ok");
+            String ts = text(node, "ts", null);
+            Double durationMs = node.hasNonNull("duration_ms") ? node.get("duration_ms").asDouble()
+                    : (node.hasNonNull("latency_ms") ? node.get("latency_ms").asDouble() : null);
+            inserted += jdbc.update(sql, traceId, spanId, text(node, "parent_id", null), layer, service, kind, name, status, ts, durationMs);
+        }
+        return ApiResponse.ok(Map.of("ingested", inserted));
+    }
+
+    private static String text(com.fasterxml.jackson.databind.JsonNode node, String field, String fallback) {
+        var v = node.get(field);
+        if (v == null || v.isNull()) return fallback;
+        String s = v.asText();
+        return s == null || s.isBlank() ? fallback : s;
     }
 
     /** 从 traces.span_attributes 键值子表聚合每个 span 的 attrs（原 spans.attrs JSONB 已移除）。 */

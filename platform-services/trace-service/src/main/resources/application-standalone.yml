@@ -1,0 +1,8 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://${POSTGRES_HOST:postgres}:${POSTGRES_PORT:5432}/aicoding
+    username: ${POSTGRES_USER:aicoding}
+    password: ${POSTGRES_PASSWORD:aicoding}
+aicoding:
+  trace:
+    retention-days: 30

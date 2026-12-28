@@ -100,8 +100,14 @@ services:
   seaweedfs:
     image: chrislusf/seaweedfs:latest
     container_name: aicoding-seaweedfs
-    # S3 凭据来自 deploy/seaweedfs/s3.json（与 .env 的 SEAWEEDFS_S3_KEY/SECRET 同源）
-    command: "server -s3 -s3.port=8333 -s3.config=/etc/seaweedfs/s3.json -filer -filer.port=8888 -master.port=9333 -volume.port=8080 -dir=/data"
+    environment:
+      SEAWEEDFS_S3_KEY: ${SEAWEEDFS_S3_KEY:-aicoding}
+      SEAWEEDFS_S3_SECRET: ${SEAWEEDFS_S3_SECRET:-aicoding-s3-secret}
+    # S3 凭据由 deploy/seaweedfs/s3.json 模板 + 运行时 env 渲染（与 .env 同源）
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        sed -e "s|__SEAWEEDFS_S3_KEY__|$${SEAWEEDFS_S3_KEY}|g" -e "s|__SEAWEEDFS_S3_SECRET__|$${SEAWEEDFS_S3_SECRET}|g" /etc/seaweedfs/s3.json > /tmp/s3.json && exec weed server -s3 -s3.port=8333 -s3.config=/tmp/s3.json -filer -filer.port=8888 -master.port=9333 -volume.port=8080 -dir=/data
     ports:
       - "127.0.0.1:8333:8333"   # S3 API
       - "127.0.0.1:9333:9333"   # master
@@ -156,6 +162,7 @@ services:
       - "host.docker.internal:host-gateway"
     volumes:
       - ./deploy/observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./deploy/observability/alert-rules.yml:/etc/prometheus/alerts.yml:ro
       - ./.run/prometheus/targets:/etc/prometheus/targets:ro
       - aicoding_prometheus:/prometheus
     restart: unless-stopped

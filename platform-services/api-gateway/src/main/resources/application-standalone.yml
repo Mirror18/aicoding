@@ -1,0 +1,45 @@
+spring:
+  cloud:
+    gateway:
+      discovery:
+        locator:
+          enabled: false
+      redis-rate-limiter:
+        replenishRate: ${AICODING_RATE_LIMIT_REPLENISH:600}
+        burstCapacity: ${AICODING_RATE_LIMIT_BURST:1200}
+        requestedTokens: 1
+        includeHeaders: true
+      httpclient:
+        connect-timeout: 10000
+        response-timeout: 600s
+      globalcors:
+        cors-configurations:
+          '[/**]':
+            allowedOriginPatterns: ${AICODING_CORS_ORIGINS:http://localhost:*,http://127.0.0.1:*}
+            allowedMethods: "*"
+            allowedHeaders: "*"
+            exposedHeaders: "Authorization,Content-Type,X-Trace-Id,X-Request-Id,traceparent,X-RateLimit-Limit,X-RateLimit-Remaining,X-RateLimit-Reset,Retry-After,ETag,Deprecation,Sunset,X-Idempotent-Replay"
+            maxAge: 3600
+  data:
+    redis:
+      host: ${REDIS_HOST:redis}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:aicoding-redis}
+      timeout: 3s
+management:
+  health:
+    jdbc:
+      enabled: false
+aicoding:
+  jwt-secret: ${AICODING_JWT_SECRET:aicoding-local-jwt-secret-please-change-in-production-32chars}
+  gateway:
+    auth-enabled: ${AUTH_ENABLED:true}
+    normalization:
+      enabled: ${AICODING_NORMALIZATION_ENABLED:true}
+    idempotency:
+      enabled: ${AICODING_IDEMPOTENCY_ENABLED:true}
+    rate-limit:
+      replenish-rate: ${AICODING_RATE_LIMIT_REPLENISH:600}
+      burst-capacity: ${AICODING_RATE_LIMIT_BURST:1200}
+  nacos:
+    group: aicoding

@@ -50,6 +50,7 @@ export AICODING_S3_BUCKET="${AICODING_S3_BUCKET:-aicoding}"
 export AICODING_S3_KEY="${AICODING_S3_KEY:-$SEAWEEDFS_S3_KEY}"
 export AICODING_S3_SECRET="${AICODING_S3_SECRET:-$SEAWEEDFS_S3_SECRET}"
 export AICODING_CORS_STANDALONE=true
+export SPRING_PROFILES_ACTIVE=cloud
 export AICODING_PG_PASSWORD="$POSTGRES_PASSWORD"
 # 宿主机在 docker 网络里的网关 IP：Nacos 容器健康检查与本地网关都可达
 DOCKER_GATEWAY_IP="$(docker network inspect aicoding_default -f '{{(index .IPAM.Config 0).Gateway}}' 2>/dev/null || true)"
