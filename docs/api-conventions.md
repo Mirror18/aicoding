@@ -17,7 +17,7 @@
 - **所有请求先经 `api-gateway`**：不存在绕过网关直连内部服务；不鉴权的接口由网关白名单放行后转发。
 - **鉴权与规范化归网关**：认证、角色/租户授权、身份头注入、入参/出参规范化、统一错误码、分页、限流头、Trace 头全部在 `api-gateway` 完成；各层按「可替换的 GitHub 同类项目所能约束的规范」实现自身原生协议，不为本平台包络改造层内实现。
 - **L1 数据面鉴权是层内能力**：`sk-aic-*` API Key 的签发、校验、限流、配额、用量与成本属于 L1 模型网关本身，替换 L1 时不可绕过；这不是平台鉴权。
-- **配置归 Nacos**：内部服务发现用 Nacos 服务名，配置由 Nacos `common.yaml` + `<service>.yaml` 统一下发；禁止硬编码地址/令牌/后端配置（详见 §6）。
+- **业务配置归 Nacos**：内部服务发现用 Nacos 服务名，业务运行配置由 Nacos `common.yaml` + `<service>.yaml` 统一下发；env 仅密钥/引导，TOML 仅 standalone 兜底（L2 MCP 静态清单为例外，详见 §6）。
 
 ### 0.1 两类外部契约
 
@@ -30,7 +30,7 @@
 
 ### 0.2 路径与版本
 
-- 外部入口由 `api-gateway` 统一路由，路径前缀与版本以网关配置为准（见 `docs/api-inventory.md`）；禁止在文档与配置中硬编码 IP:端口。
+- 外部入口由 `api-gateway` 统一路由，路径前缀与版本以编程式 RouteLocator（`GatewayNormalizationConfig`）为准（见 `docs/api-inventory.md`）；禁止在文档与配置中硬编码 IP:端口。
 - 版本只保留主版本 `v1`；破坏性变更升 `v2` 并保留 `v1` 至少一个弃用周期，响应带 `Deprecation` / `Sunset` 头（由网关统一注入）。
 
 ## 1. 统一响应包络（网关归一）
@@ -130,13 +130,16 @@
 - 防 SSRF：出站 URL 校验 scheme、DNS 解析后拒绝私网/环回/链路本地 IP、限制重定向与响应大小（各层作为自身安全约束保留）。
 - 审计写失败不得静默（记 `logger.error` + 计数指标）；认证令牌轮换与删除走事务 + 原子条件删除。
 
-## 6. 配置管理（Nacos 统一化，禁止硬链接与硬配置）
+## 6. 配置管理（分层单一来源，禁止硬链接与硬配置）
 
-- 内部服务发现一律使用 **Nacos 服务名**，配置从 Nacos 读取：`common.yaml`（公共基础设施、认证、Trace/存储后端开关）+ `<service>.yaml`（服务级配置）；Nacos 配置归属对应层/服务作用域，不散落在 `.env`、`*.toml`、compose 环境变量中。
-- 服务间地址、网关路由目标、后端 URL、API Key、限流阈值、Trace/Storage/Audit 后端开关全部来自 Nacos；禁止在代码、compose、脚本中写死 `127.0.0.1:8xxx`、`host.docker.internal...`、`SetRequestHeader` 静态令牌等硬链接/硬配置。
-- 唯一允许常量：Nacos 入口地址本身，以及脱离微服务体系的「独立运行模式」本地默认配置（仅用于单测/本地开发，不进入微服务运行时）。
-- 环境分组：compose 形态用 group `aicoding`（容器服务名端点），dev-local 形态用 group `aicoding-local`（宿主机 127.0.0.1 端点），二者由同一份 `deploy/nacos/configs.yml` 经 `deploy/nacos/import.sh [--local]` 导入；Python 客户端经 Nacos 3 v3 client API 读取（`platform_bridge/nacos_config.py`），Java 经 `spring-cloud-starter-alibaba-nacos-config` + `spring.config.import` 读取。
-- 详细配置项与 dataId 清单见 [`docs/api-inventory.md`](api-inventory.md) §4。
+- **三层职责（单一口径）**：
+  1. **Nacos（业务运行配置的唯一来源）**：服务地址与服务发现名、业务开关、模型/检索/超时参数、限流/CORS、Trace/Storage/Audit 后端与地址、Python/Java 共享数据库 URL、Redis/RabbitMQ URL、ops 代理地址、保留期等；`common.yaml` + `<service>.yaml`。凭据以 `${ENV_VAR:default}` 占位符引用环境变量，不在 Nacos 写明文。
+  2. **env / 根 `.env`（仅密钥与部署引导）**：数据库/Redis/RabbitMQ/SeaweedFS 密码与密钥、Nacos 自身地址/账号/token、部署不可知的对外可达地址（`AICODING_AUTH_ISSUER` 等）、Trace 目录等；由 `scripts/load-env.sh` 统一加载，shell/env 优先于 `.env`。
+  3. **层 TOML / `agent.toml`（仅独立运行兜底 + 静态声明）**：不参与微服务业务配置的运行期决策；**唯一例外**：L2 MCP Server 声明清单（命令、参数、挂载、沙箱开关等部署期静态文件）唯一来源为 `agent.toml`，Nacos 不承载该列表。L0 推理引擎不接入 Nacos，使用本地启动参数。
+- 禁止在代码、compose、脚本中写死 `127.0.0.1:8xxx`、`host.docker.internal...`、静态令牌等硬链接/硬配置；dev-local 的 Nacos local 组通过 `import.sh --local` 从同一份 `deploy/nacos/configs.yml` 替换容器名端点得到，`up.sh` 不在 dev-local 注入同名 env 覆盖 Nacos。
+- 唯一允许常量：Nacos 入口地址/凭据、独立运行模式（standalone/单测）本地默认配置。
+- 环境分组：compose 形态 group `aicoding`（容器服务名端点），dev-local 形态 group `aicoding-local`（宿主机端点）；Python 客户端经 Nacos 3 v3 client API（`platform_bridge/nacos_config.py`），Java 经 `spring-cloud-starter-alibaba-nacos-config` + `spring.config.import` 读取。
+- 详细配置项、dataId 与例外清单见 [`docs/api-inventory.md`](api-inventory.md) §2。
 
 ## 7. 前端消费口径
 

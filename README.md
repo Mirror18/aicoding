@@ -19,7 +19,7 @@
 **三条核心裁决**：
 1. **鉴权只归 `api-gateway` + `auth-service`**；前端全部请求经网关，不直连内部服务，不鉴权接口由网关白名单放行。L1 数据面 `sk-aic-*` 鉴权/计量是 L1 层内能力，替换 L1 不可绕过。
 2. **入参/出参规范化归 `api-gateway`**；各层保持可被 GitHub 同类成熟项目替换的原生契约，不为平台包络改造层内实现。
-3. **配置归 Nacos**（`common.yaml` + `<service>.yaml` + 服务名发现）；内部禁止硬链接与硬配置，仅独立运行模式保留本地默认开发配置。
+3. **业务配置归 Nacos**（`common.yaml` + `<service>.yaml` + 服务名发现）：共享 DB/Redis/RabbitMQ、模型/超时/限流/Trace/Storage/Audit/ops 均由 Nacos 下发；env/.env 仅放密钥与部署引导；TOML/`agent.toml` 仅作 standalone 兜底与 L2 MCP 静态清单（详见 `docs/api-conventions.md` §6）。
 
 ## 全景图（L0–L8）
 

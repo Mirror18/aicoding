@@ -1,7 +1,11 @@
 # Nacos 配置中心导出（启动读取 + 重启生效）
-# 命名空间：public；Group：aicoding
+# 命名空间：public；Group：aicoding / aicoding-local（同一份源经 import.sh --local 变换宿主机端点）
 # 导入：deploy/nacos/import.sh
-# 唯一配置真相源：微服务模式下所有服务地址、凭据、后端开关、限流熔断、模型参数均在此处，禁止硬编码。
+# 配置分层（单一真相源口径见 docs/api-inventory.md §2 / docs/integration.md）：
+#   - Nacos：业务运行配置（服务地址、后端开关、模型/检索/超时参数、保留期、限流/CORS 等）
+#   - env/.env：仅密钥与部署引导（数据库/Redis/RabbitMQ/S3 密码、Nacos 引导地址/凭据、外部可达 issuer）
+#   - 层 TOML/agent.toml：仅 standalone 兜底；L2 MCP Server 静态清单唯一来源为 agent.toml
+# 禁止在此硬编码内部地址与密钥明文；凭据一律用 ${ENV_VAR:default} 由运行时环境解析。
 
 common.yaml: |
   spring:
@@ -16,6 +20,10 @@ common.yaml: |
         password: ${REDIS_PASSWORD:aicoding-redis}
         timeout: 3s
   aicoding:
+    # Python 层共享数据库连接（单一配置源；dev-local 经 import.sh --local 把 @postgres:5432 替换为 127.0.0.1:55432）
+    database:
+      url: postgresql://${POSTGRES_USER:aicoding}:${POSTGRES_PASSWORD:aicoding}@postgres:5432/${POSTGRES_DB:aicoding}
+      async-url: postgresql+asyncpg://${POSTGRES_USER:aicoding}:${POSTGRES_PASSWORD:aicoding}@postgres:5432/${POSTGRES_DB:aicoding}
     redis:
       url: redis://:${REDIS_PASSWORD:aicoding-redis}@redis:6379/0
     rabbitmq:
@@ -23,7 +31,7 @@ common.yaml: |
       exchange: aicoding.events
     # 微服务治理后端开关（微服务模式统一开启，单机独立运行由各层本地配置兜底）
     trace-backend: db
-    trace-db-url: postgresql://${POSTGRES_USER:aicoding}:${POSTGRES_PASSWORD:aicoding}@postgres:5432/aicoding
+    trace-db-url: postgresql://${POSTGRES_USER:aicoding}:${POSTGRES_PASSWORD:aicoding}@postgres:5432/${POSTGRES_DB:aicoding}
     trace-ingest-url: http://trace-service:8600/api/traces/spans
     trace-query-url: http://trace-service:8600/api/traces
     storage-backend: service
@@ -70,6 +78,8 @@ gateway.yaml: |
       idempotency:
         enabled: true
         ttl-seconds: 3600
+      # ops 代理地址（dev-local 经 import.sh --local 替换为 127.0.0.1:8090）
+      ops-uri: http://ops:8090
 auth.yaml: |
   server:
     port: 8180
@@ -91,12 +101,13 @@ storage.yaml: |
     port: 8650
   aicoding:
     storage:
-      s3-endpoint: ${AICODING_S3_ENDPOINT:http://seaweedfs:8333}
+      # 内部 SDK endpoint（dev-local 经 import.sh --local 替换为 127.0.0.1:8333）
+      s3-endpoint: http://seaweedfs:8333
       # 浏览器/客户端可达的对外端点（用于 presign URL 与 s3_url；与内部 SDK endpoint 解耦）
-      public-endpoint: ${AICODING_S3_PUBLIC_ENDPOINT:http://127.0.0.1:8333}
-      bucket: ${AICODING_S3_BUCKET:aicoding}
-      access-key: ${AICODING_S3_KEY:aicoding}
-      secret-key: ${AICODING_S3_SECRET:aicoding-s3-secret}
+      public-endpoint: http://127.0.0.1:8333
+      bucket: aicoding
+      access-key: ${SEAWEEDFS_S3_KEY:aicoding}
+      secret-key: ${SEAWEEDFS_S3_SECRET:aicoding-s3-secret}
 audit.yaml: |
   server:
     port: 8660
@@ -141,6 +152,8 @@ l2.yaml: |
       read-only: true
       startup-timeout-s: 60.0
 l3.yaml: |
+  server:
+    db-schema: l3
   aicoding:
     gateway-url: http://l1-gateway:8100/v1
     gateway-key: ${AICODING_GATEWAY_KEY:}
@@ -152,6 +165,8 @@ l3.yaml: |
       http-timeout-seconds: 30.0
       default-retry-backoff-seconds: 0.5
 l4.yaml: |
+  server:
+    db-schema: l4
   aicoding:
     gateway-url: http://l1-gateway:8100/v1
     gateway-key: ${AICODING_GATEWAY_KEY:}

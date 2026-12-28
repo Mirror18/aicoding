@@ -29,7 +29,7 @@ public class GatewayNormalizationConfig {
 
     public GatewayNormalizationConfig(ModifyResponseBodyGatewayFilterFactory modifyResponseBody,
                                       @Value("${aicoding.gateway.normalization.enabled:true}") boolean enabled,
-                                      @Value("${AICODING_OPS_URI:http://ops:8090}") String opsUri) {
+                                      @Value("${aicoding.gateway.ops-uri:${AICODING_OPS_URI:http://ops:8090}}") String opsUri) {
         this.modifyResponseBody = modifyResponseBody;
         this.enabled = enabled;
         this.opsUri = opsUri;

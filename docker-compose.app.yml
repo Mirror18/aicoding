@@ -93,11 +93,6 @@ services:
     container_name: aicoding-storage-service
     environment:
       <<: *java-env
-      AICODING_S3_ENDPOINT: ${AICODING_S3_ENDPOINT:-http://seaweedfs:8333}
-      AICODING_S3_PUBLIC_ENDPOINT: ${AICODING_S3_PUBLIC_ENDPOINT:-http://127.0.0.1:8333}
-      AICODING_S3_BUCKET: ${AICODING_S3_BUCKET:-aicoding}
-      AICODING_S3_KEY: ${SEAWEEDFS_S3_KEY:-aicoding}
-      AICODING_S3_SECRET: ${SEAWEEDFS_S3_SECRET:-aicoding-s3-secret}
     ports: ["127.0.0.1:8650:8650"]
     depends_on:
       postgres:
@@ -140,7 +135,6 @@ services:
     container_name: aicoding-api-gateway
     environment:
       <<: *java-env
-      AICODING_OPS_URI: ${AICODING_OPS_URI:-http://ops:8090}
     ports: ["127.0.0.1:18088:8088"]
     depends_on:
       redis:
@@ -164,9 +158,6 @@ services:
     container_name: aicoding-l1-gateway
     environment:
       <<: *python-env
-      AICODING_L1_DATABASE_URL: postgresql://${POSTGRES_USER:-aicoding}:${POSTGRES_PASSWORD:-aicoding}@aicoding-postgres:5432/${POSTGRES_DB:-aicoding}
-      AICODING_L1_DB_SCHEMA: l1
-      AICODING_REDIS_URL: redis://:${REDIS_PASSWORD:-aicoding-redis}@aicoding-redis:6379/0
       AICODING_GATEWAY_CONFIG: /workspace/L1-model-gateway/gateway.toml
       AICODING_CORS_STANDALONE: "false"
     volumes:
@@ -190,8 +181,6 @@ services:
     container_name: aicoding-l2-agent
     environment:
       <<: *python-env
-      AICODING_L2_DATABASE_URL: postgresql://${POSTGRES_USER:-aicoding}:${POSTGRES_PASSWORD:-aicoding}@aicoding-postgres:5432/${POSTGRES_DB:-aicoding}
-      AICODING_L2_DB_SCHEMA: l2
       AICODING_CORS_STANDALONE: "false"
     volumes:
       - ./L2-agent-runtime/agent.toml:/workspace/L2-agent-runtime/agent.toml:ro
@@ -214,8 +203,6 @@ services:
     container_name: aicoding-l3-workflow
     environment:
       <<: *python-env
-      AICODING_L3_DATABASE_URL: postgresql://${POSTGRES_USER:-aicoding}:${POSTGRES_PASSWORD:-aicoding}@aicoding-postgres:5432/${POSTGRES_DB:-aicoding}
-      AICODING_L3_DB_SCHEMA: l3
       AICODING_CORS_STANDALONE: "false"
     ports: ["127.0.0.1:8300:8300"]
     depends_on:
@@ -237,8 +224,6 @@ services:
     container_name: aicoding-l4-app
     environment:
       <<: *python-env
-      AICODING_L4_DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-aicoding}:${POSTGRES_PASSWORD:-aicoding}@aicoding-postgres:5432/${POSTGRES_DB:-aicoding}
-      AICODING_L4_DB_SCHEMA: l4
       AICODING_CORS_STANDALONE: "false"
     ports: ["127.0.0.1:8400:8400"]
     depends_on:

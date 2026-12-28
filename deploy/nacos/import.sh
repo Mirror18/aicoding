@@ -48,6 +48,7 @@ LOCAL_REPLACEMENTS = [
     ("http://audit-service:8660", "http://127.0.0.1:8660"),
     ("http://trace-service:8600", "http://127.0.0.1:8600"),
     ("http://auth-service:8180", "http://127.0.0.1:8180"),
+    ("http://ops:8090", "http://127.0.0.1:8090"),
     ("http://l1-gateway:8100", "http://127.0.0.1:8100"),
     ("http://l2-agent:8200", "http://127.0.0.1:8200"),
     ("http://l3-workflow:8300", "http://127.0.0.1:8300"),

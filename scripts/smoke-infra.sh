@@ -111,12 +111,12 @@ from platform_bridge import nacos_config as n
 try:
     n.clear_cache()
     flat = n.load(sys.argv[2])
-    print("keys=", len(flat), "gateway=", bool(flat.get("aicoding.gateway-url")))
+    print("keys=", len(flat), "gateway=", bool(flat.get("aicoding.gateway-url")), "db=", bool(flat.get("aicoding.database.url")), "redis=", str(flat.get("aicoding.redis.url") or "").startswith("redis://"))
 except Exception as exc:
     print("ERROR", exc)
 PY
 )"
-  echo "$OUT" | grep -q "keys= [1-9]" && ok "$layer_dir Nacos YAML 解析生效（$OUT）" || fail "$layer_dir Nacos 配置为空/失败: $OUT"
+  echo "$OUT" | grep -q "keys= [1-9].*db= True.*redis= True" && ok "$layer_dir Nacos YAML 解析生效（$OUT）" || fail "$layer_dir Nacos 配置为空/失败: $OUT"
 done
 # Python Trace 真写 PG（经 platform_bridge.trace_client -> traces.spans + span_attributes）
 TRACE_PROBE_ID="tr_py_probe_$(date +%s)"
