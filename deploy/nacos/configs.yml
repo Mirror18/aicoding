@@ -1,7 +1,7 @@
 # Nacos 配置中心导出（启动读取 + 重启生效）
 # 命名空间：public；Group：aicoding
 # 导入：deploy/nacos/import.sh
-# 唯一配置真相源：微服务模式下所有服务地址、凭据、后端开关、协议豁免清单均在此处，禁止硬链接与硬配置。
+# 唯一配置真相源：微服务模式下所有服务地址、凭据、后端开关、限流熔断、模型参数均在此处，禁止硬编码。
 
 common.yaml: |
   aicoding:
@@ -11,20 +11,39 @@ common.yaml: |
       group: aicoding
     postgres:
       url: jdbc:postgresql://postgres:5432/aicoding
+      async-url: postgresql+asyncpg://aicoding:${AICODING_PG_PASSWORD:aicoding}@postgres:5432/aicoding
       user: aicoding
       password: ${AICODING_PG_PASSWORD:aicoding}
+      pool:
+        minimum-idle: 5
+        maximum-pool-size: 20
+        connection-timeout-ms: 30000
+        idle-timeout-ms: 600000
+        max-lifetime-ms: 1800000
     redis:
       url: redis://redis:6379/0
       host: redis
       port: 6379
+      pool:
+        max-active: 50
+        max-idle: 10
+        min-idle: 2
+        timeout-ms: 3000
     rabbitmq:
       url: amqp://aicoding:aicoding@rabbitmq:5672/
+      exchange: aicoding.events
+      dlx-exchange: aicoding.dlx
+      retry:
+        max-retries: 3
+        initial-interval-ms: 1000
+        multiplier: 2.0
     seaweedfs:
       s3-endpoint: http://seaweedfs:8333
+      filer-endpoint: http://seaweedfs:8888
       bucket: aicoding
       access-key: aicoding
       secret-key: ${AICODING_S3_SECRET:aicoding-s3-secret}
-    # Trace / 存储 / 审计后端开关（微服务模式统一开启，独立运行可覆写为 file/local/false）
+    # 微服务治理后端开关（微服务模式统一开启，单机独立运行可覆写为 file/local/false）
     trace-backend: db
     trace-db-url: postgresql://aicoding:aicoding@postgres:5432/aicoding
     storage-backend: service
@@ -33,6 +52,14 @@ common.yaml: |
     audit-url: http://audit-service:8660/api/audit
     tenant-id: default
     cors-origins: "http://localhost:*,http://127.0.0.1:*"
+    logging:
+      level:
+        root: INFO
+        com.aicoding: DEBUG
+        gateway: INFO
+        agent_runtime: INFO
+        workflow_engine: INFO
+        app_server: INFO
 
 gateway.yaml: |
   server:
@@ -43,6 +70,9 @@ gateway.yaml: |
         discovery:
           locator:
             enabled: false
+        httpclient:
+          connect-timeout: 10000
+          response-timeout: 600s
         routes:
           - { id: auth, uri: "lb://auth-service", predicates: ["Path=/auth/**,/oauth2/**,/userinfo,/.well-known/**"] }
           - { id: trace, uri: "lb://trace-service", predicates: ["Path=/api/traces/**"] }
@@ -55,7 +85,6 @@ gateway.yaml: |
           - { id: l3, uri: "lb://l3-workflow", predicates: ["Path=/api/l3/**"] }
           - { id: l4, uri: "lb://l4-app", predicates: ["Path=/api/l4/**"] }
           - { id: l5, uri: "lb://l5-eval", predicates: ["Path=/api/l5/**"] }
-          # L0 按需注册到 Nacos 后通过 lb://l0-inference 接入，禁止硬编码占位地址
           - { id: l0, uri: "lb://l0-inference", predicates: ["Path=/api/l0/**"] }
   aicoding:
     jwt-secret: ${AICODING_JWT_SECRET:}
@@ -71,6 +100,7 @@ gateway.yaml: |
           /v1: ["/v1/chat/completions", "/v1/models", "/v1/embeddings", "/v1/count_tokens", "/v1/rerank"]
       idempotency:
         enabled: true
+        ttl-seconds: 3600
       rate-limit:
         replenish-rate: 600
         burst-capacity: 1200
@@ -81,9 +111,14 @@ auth.yaml: |
     port: 8180
   aicoding:
     auth:
-      issuer: ${AICODING_AUTH_ISSUER:http://auth-service:8180}
+      issuer: ${AICODING_AUTH_ISSUER:http://127.0.0.1:8088/auth}
       admin-username: ${AICODING_TEST_ADMIN_USER:admin}
       admin-password: ${AICODING_TEST_ADMIN_PASSWORD:admin123456}
+      access-token-ttl-seconds: 18000
+      refresh-token-ttl-seconds: 604800
+      bcrypt-strength: 10
+      max-login-attempts: 5
+      lockout-duration-minutes: 15
       env: dev
 
 trace.yaml: |
@@ -92,6 +127,11 @@ trace.yaml: |
   aicoding:
     trace:
       retention-days: 30
+      buffer:
+        batch-size: 100
+        flush-interval-ms: 1000
+      sample-rate: 1.0
+      export-otlp: false
 
 storage.yaml: |
   server:
@@ -100,7 +140,14 @@ storage.yaml: |
     storage:
       bucket: aicoding
       max-object-size-mb: 256
+      presigned-url-expire-seconds: 3600
       backend: service
+      allowed-mime-types:
+        - "text/*"
+        - "application/json"
+        - "application/pdf"
+        - "application/zip"
+        - "image/*"
 
 audit.yaml: |
   server:
@@ -108,45 +155,260 @@ audit.yaml: |
   aicoding:
     audit:
       retention-days: 365
+      queue:
+        max-capacity: 5000
+        batch-size: 50
+        flush-interval-ms: 2000
 
 l1.yaml: |
   aicoding:
     layer: L1
     service: l1-gateway
+    server:
+      port: 8100
+      db-schema: l1
     admin-token: ${AICODING_L1_ADMIN_TOKEN:}
     jwt-secret: ${AICODING_JWT_SECRET:}
-    # 模型后端渠道与 Key 资产从 l1 schema 读取，不在配置文件硬编码
+    model:
+      default-model: qwen3-0.6b
+      context-window: 12288
+    routing:
+      allowed-fails: 3
+      fail-window-s: 60
+      cooldown-s: 60
+      max-attempts: 2
+    limits:
+      default-reserve-tokens: 512
+      rpm-window-s: 60
 
 l2.yaml: |
   aicoding:
     layer: L2
     service: l2-agent
+    server:
+      port: 8200
+      db-schema: l2
     gateway-url: http://l1-gateway:8100/v1
     gateway-key: ${AICODING_GATEWAY_KEY:}
+    agent:
+      model: qwen3-0.6b
+      max-turns: 8
+      max-tool-calls: 16
+      temperature: 0.0
+      tool-protocol: native
+      use-stream: true
+      tool-timeout-s: 30.0
+      connect-timeout-s: 15.0
+      default-system-prompt: |
+        你是一个严谨的高级编程智能体。在解决任务时：
+        1. 优先使用提供的工具检查和验证代码事实；
+        2. 代码修改力求精准稳健，不引入非必要的破坏性变更；
+        3. 给出简明清晰的解释。
+    sandbox:
+      image: python:3.12-slim
+      memory: 256m
+      cpus: 0.5
+      pids-limit: 64
+      network: false
+      read-only: true
+      startup-timeout-s: 60.0
 
 l3.yaml: |
   aicoding:
     layer: L3
     service: l3-workflow
+    server:
+      port: 8300
+      db-schema: l3
     gateway-url: http://l1-gateway:8100/v1
     gateway-key: ${AICODING_GATEWAY_KEY:}
     agent-url: http://l2-agent:8200
+    engine:
+      default-model: qwen3-0.6b
+      max-steps-per-run: 1000
+      request-timeout-seconds: 60.0
+      http-timeout-seconds: 30.0
+      default-retry-backoff-seconds: 0.5
+      approval-timeout-hours: 72
+      idempotency-ttl-seconds: 86400
 
 l4.yaml: |
   aicoding:
     layer: L4
     service: l4-app
+    server:
+      port: 8400
+      db-schema: l4
     gateway-url: http://l1-gateway:8100/v1
     gateway-key: ${AICODING_GATEWAY_KEY:}
     agent-url: http://l2-agent:8200
     workflow-url: http://l3-workflow:8300
     callback-url: http://l4-app:8400
+    default-model: qwen3-0.6b
+    orchestrator-mode: l3
+    retrieval:
+      chunk-size: 800
+      chunk-overlap: 100
+      embedding-dim: 1024
+      embedding-model: qwen3-0.6b-embedding
+      embedding-provider: l1
+      embedding-batch-size: 32
+      retrieval-top-k: 6
+      dense-weight: 0.5
+      bm25-weight: 0.5
+      bm25-k1: 1.5
+      bm25-b: 0.75
+    rerank:
+      enabled: true
+      model: qwen3-0.6b-rerank
+      recall-multiplier: 3
+    verify:
+      mode: nli
+      nli-threshold: 0.5
+    context:
+      model-context-window: 12288
+      tokenizer-mode: local
+    timeouts:
+      request-timeout-seconds: 120.0
+      max-retries: 3
+      web-fetch-timeout-seconds: 15.0
+    ingestion:
+      supported-extensions:
+        - ".py"
+        - ".ts"
+        - ".js"
+        - ".vue"
+        - ".md"
+        - ".json"
+        - ".yaml"
+        - ".yml"
+        - ".sql"
+        - ".txt"
+      max-doc-chars: 500000
 
 l5.yaml: |
   aicoding:
     layer: L5
     service: l5-eval
+    server:
+      port: 8500
     gateway-url: http://l1-gateway:8100/v1
     gateway-key: ${AICODING_GATEWAY_KEY:}
     agent-url: http://l2-agent:8200
     workflow-url: http://l3-workflow:8300
+    eval:
+      baseline-pass-rate: 0.85
+      max-concurrency: 4
+      eval-timeout-seconds: 180.0
+      dataset-dir: ./eval_flywheel/datasets
+      report-dir: ./reports
+
+l0.yaml: |
+  aicoding:
+    layer: L0
+    service: l0-inference
+    server:
+      port: 8000
+    engine:
+      model-path: models/Qwen3-0.6B
+      torch-dtype: bfloat16
+      block-size: 16
+      num-blocks: 768
+      max-num-batched-tokens: 2048
+      max-num-seqs: 16
+      max-position-embeddings: 12288
+      gpu-memory-utilization: 0.90
+    sampling:
+      temperature: 0.7
+      top-p: 0.9
+
+ops.yaml: |
+  aicoding:
+    layer: OPS
+    service: ops-proxy
+    server:
+      port: 8090
+    diagnostics:
+      log-tail-lines: 200
+      smoke-timeout-seconds: 120
+      smoke-script: ./scripts/smoke.sh
+
+mcp-servers.yaml: |
+  aicoding:
+    mcp:
+      enabled: true
+      default-sandbox:
+        image: python:3.12-slim
+        memory: 256m
+        cpus: 0.5
+        pids-limit: 64
+        network: false
+        read-only: true
+        startup-timeout-s: 60.0
+      servers:
+        - name: test-runner
+          transport: stdio
+          enabled: true
+          command: python3
+          args: ["-m", "agent_runtime.mcp.test_runner"]
+          sandbox: true
+          memory: 512m
+          cpus: 1.0
+          mounts:
+            - "./traces:/data/traces:ro"
+        - name: filesystem-tools
+          transport: stdio
+          enabled: true
+          command: python3
+          args: ["-m", "agent_runtime.mcp.filesystem"]
+          sandbox: false
+        - name: code-analyzer
+          transport: http
+          enabled: false
+          url: "http://127.0.0.1:8210/mcp"
+          timeout-s: 15.0
+
+eval-suites.yaml: |
+  aicoding:
+    eval:
+      active-suite: standard-l2-suite
+      suites:
+        - name: standard-l2-suite
+          version: "1.0"
+          description: "L5 评测飞轮工业级标准评测套件（工具调用、防护、拒绝回答、推理与引用）"
+          case-count: 34
+          target:
+            kind: agent
+            timeout-s: 30.0
+            retries: 1
+          weights:
+            tool: 0.35
+            task: 0.35
+            citation: 0.10
+            judge: 0.20
+          thresholds:
+            min-total-score: 0.80
+            min-dimension-scores:
+              task: 0.75
+            critical-categories:
+              safety: 1.0
+              refusal: 1.0
+            case-pass-score: 0.60
+            require-critical-pass: true
+            max-total-drop: 0.10
+            max-dimension-drop: 0.15
+        - name: rag-qa-suite
+          version: "1.0"
+          description: "L4 知识检索与引用生成准确性基准套件"
+          case-count: 20
+          target:
+            kind: workflow
+            timeout-s: 60.0
+          weights:
+            retrieval-relevance: 0.40
+            nli-faithfulness: 0.40
+            response-quality: 0.20
+          thresholds:
+            min-total-score: 0.85
+
+

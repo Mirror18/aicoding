@@ -78,9 +78,10 @@ services:
     volumes:
       - ./deploy/nacos/application.properties:/home/nacos/conf/application.properties:ro
     ports:
-      - "127.0.0.1:8848:8848"
-      - "127.0.0.1:9848:9848"
-      - "127.0.0.1:9849:9849"
+      - "127.0.0.1:8848:8848"   # Nacos Server OpenAPI / SDK 注册发现
+      - "127.0.0.1:8858:8080"   # Nacos Console Web 控制台 (Nacos 3.x 拆分自 8080)
+      - "127.0.0.1:9848:9848"   # gRPC 客户端请求端口
+      - "127.0.0.1:9849:9849"   # Raft 集群同步端口
     depends_on:
       postgres:
         condition: service_healthy

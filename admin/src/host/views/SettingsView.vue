@@ -86,7 +86,7 @@ function resetCredentials() {
       <div class="grid gap-3 md:grid-cols-2">
         <a
           v-for="mw in [
-            { name: 'Nacos 控制台', url: 'http://127.0.0.1:8848/nacos', desc: '服务注册发现与配置中心' },
+            { name: 'Nacos 控制台', url: 'http://127.0.0.1:8858', desc: '服务注册发现与配置中心 (nacos/nacos)' },
             { name: 'RabbitMQ 管理', url: 'http://127.0.0.1:15672', desc: '事件总线 / Outbox 投递队列' },
             { name: 'Grafana', url: 'http://127.0.0.1:3000', desc: '指标面板（Prometheus 数据源）' },
             { name: 'SeaweedFS Filer', url: 'http://127.0.0.1:8888', desc: '对象存储文件浏览器' },
