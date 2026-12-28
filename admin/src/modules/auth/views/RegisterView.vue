@@ -2,7 +2,6 @@
 /** 注册页（表现层）：Headless UI + Tailwind，仅调用 authApi。 */
 import { computed, ref } from "vue";
 import { useRouter } from "vue-router";
-import { Dialog, DialogPanel, TransitionChild, TransitionRoot } from "@headlessui/vue";
 import {
   ComputerDesktopIcon,
   LockClosedIcon,
@@ -82,17 +81,16 @@ async function submit() {
       <div class="absolute inset-0 bg-[radial-gradient(circle_at_center,transparent_0,rgba(2,6,23,0.9)_100%)]" />
     </div>
 
-    <TransitionRoot appear :show="true" as="template">
-      <Dialog as="div" class="relative z-10 w-full max-w-md" @close="() => {}">
-        <TransitionChild
-          enter="duration-300 ease-out"
-          enter-from="opacity-0 scale-95 translate-y-4"
-          enter-to="opacity-100 scale-100 translate-y-0"
-          leave="duration-200 ease-in"
-          leave-from="opacity-100 scale-100"
-          leave-to="opacity-0 scale-95"
-        >
-          <DialogPanel class="rounded-2xl border border-slate-800 bg-slate-900/80 p-8 shadow-2xl backdrop-blur-xl">
+    <Transition
+      appear
+      enter-active-class="transition duration-300 ease-out"
+      enter-from-class="opacity-0 scale-95 translate-y-4"
+      enter-to-class="opacity-100 scale-100 translate-y-0"
+      leave-active-class="transition duration-200 ease-in"
+      leave-from-class="opacity-100 scale-100"
+      leave-to-class="opacity-0 scale-95"
+    >
+      <div class="relative z-10 w-full max-w-md rounded-2xl border border-slate-800 bg-slate-900/80 p-8 shadow-2xl backdrop-blur-xl">
             <div class="mb-7 text-center">
               <div class="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500 to-emerald-700 shadow-lg shadow-emerald-500/30">
                 <ComputerDesktopIcon class="h-7 w-7 text-white" aria-hidden="true" />
@@ -124,7 +122,7 @@ async function submit() {
               <div>
                 <label for="reg-username" class="mb-1.5 block text-sm font-medium text-slate-300">用户名 *</label>
                 <div class="relative">
-                  <UserIcon class="pointer-events-none absolute left-3 top-1/2 h-4.5 w-4.5 -translate-y-1/2 text-slate-500" aria-hidden="true" />
+                  <UserIcon class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" aria-hidden="true" />
                   <input
                     id="reg-username"
                     v-model="username"
@@ -143,7 +141,7 @@ async function submit() {
               <div>
                 <label for="reg-display" class="mb-1.5 block text-sm font-medium text-slate-300">显示名（可选）</label>
                 <div class="relative">
-                  <IdentificationIcon class="pointer-events-none absolute left-3 top-1/2 h-4.5 w-4.5 -translate-y-1/2 text-slate-500" aria-hidden="true" />
+                  <IdentificationIcon class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" aria-hidden="true" />
                   <input
                     id="reg-display"
                     v-model="displayName"
@@ -159,7 +157,7 @@ async function submit() {
               <div>
                 <label for="reg-password" class="mb-1.5 block text-sm font-medium text-slate-300">密码 *</label>
                 <div class="relative">
-                  <LockClosedIcon class="pointer-events-none absolute left-3 top-1/2 h-4.5 w-4.5 -translate-y-1/2 text-slate-500" aria-hidden="true" />
+                  <LockClosedIcon class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" aria-hidden="true" />
                   <input
                     id="reg-password"
                     v-model="password"
@@ -184,7 +182,7 @@ async function submit() {
               <div>
                 <label for="reg-confirm" class="mb-1.5 block text-sm font-medium text-slate-300">确认密码 *</label>
                 <div class="relative">
-                  <LockClosedIcon class="pointer-events-none absolute left-3 top-1/2 h-4.5 w-4.5 -translate-y-1/2 text-slate-500" aria-hidden="true" />
+                  <LockClosedIcon class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" aria-hidden="true" />
                   <input
                     id="reg-confirm"
                     v-model="confirmPassword"
@@ -216,10 +214,8 @@ async function submit() {
               已有账号？
               <RouterLink to="/login" class="font-semibold text-emerald-400 transition hover:text-emerald-300">返回登录 →</RouterLink>
             </p>
-          </DialogPanel>
-        </TransitionChild>
-      </Dialog>
-    </TransitionRoot>
+      </div>
+    </Transition>
 
     <p class="absolute bottom-6 text-xs text-slate-600">aicoding · L0-L5 全栈 AI 工程</p>
   </div>

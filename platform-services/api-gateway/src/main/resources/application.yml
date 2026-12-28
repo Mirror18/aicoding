@@ -88,6 +88,15 @@ spring:
       httpclient:
         response-timeout: 30m
         connect-timeout: 5000
+      globalcors:
+        cors-configurations:
+          '[/**]':
+            # admin SPA（8080）等浏览器源跨域访问网关；允许所有本地源，生产用 AICODING_CORS_ORIGINS 收紧
+            allowedOriginPatterns: ${AICODING_CORS_ORIGINS:http://localhost:*,http://127.0.0.1:*}
+            allowedMethods: "*"
+            allowedHeaders: "*"
+            exposedHeaders: "Authorization,Content-Type"
+            maxAge: 3600
   data:
     redis:
       host: 127.0.0.1

@@ -2,7 +2,6 @@
 /** 登录页（表现层）：Headless UI + Tailwind，仅调用 authApi，不直接发起网络请求。 */
 import { computed, ref } from "vue";
 import { useRouter, useRoute } from "vue-router";
-import { Dialog, DialogPanel, TransitionChild, TransitionRoot } from "@headlessui/vue";
 import { ComputerDesktopIcon, LockClosedIcon, UserIcon, ExclamationTriangleIcon } from "@heroicons/vue/24/outline";
 import { authApi } from "../api/auth.api";
 import {
@@ -54,17 +53,16 @@ async function submit() {
       <div class="absolute inset-0 bg-[radial-gradient(circle_at_center,transparent_0,rgba(2,6,23,0.9)_100%)]" />
     </div>
 
-    <TransitionRoot appear :show="true" as="template">
-      <Dialog as="div" class="relative z-10 w-full max-w-md" @close="() => {}">
-        <TransitionChild
-          enter="duration-300 ease-out"
-          enter-from="opacity-0 scale-95 translate-y-4"
-          enter-to="opacity-100 scale-100 translate-y-0"
-          leave="duration-200 ease-in"
-          leave-from="opacity-100 scale-100"
-          leave-to="opacity-0 scale-95"
-        >
-          <DialogPanel class="rounded-2xl border border-slate-800 bg-slate-900/80 p-8 shadow-2xl backdrop-blur-xl">
+    <Transition
+      appear
+      enter-active-class="transition duration-300 ease-out"
+      enter-from-class="opacity-0 scale-95 translate-y-4"
+      enter-to-class="opacity-100 scale-100 translate-y-0"
+      leave-active-class="transition duration-200 ease-in"
+      leave-from-class="opacity-100 scale-100"
+      leave-to-class="opacity-0 scale-95"
+    >
+      <div class="relative z-10 w-full max-w-md rounded-2xl border border-slate-800 bg-slate-900/80 p-8 shadow-2xl backdrop-blur-xl">
             <!-- 品牌 -->
             <div class="mb-8 text-center">
               <div class="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-xl bg-gradient-to-br from-blue-500 to-blue-700 shadow-lg shadow-blue-500/30">
@@ -89,7 +87,7 @@ async function submit() {
               <div>
                 <label for="username" class="mb-1.5 block text-sm font-medium text-slate-300">用户名</label>
                 <div class="relative">
-                  <UserIcon class="pointer-events-none absolute left-3 top-1/2 h-4.5 w-4.5 -translate-y-1/2 text-slate-500" aria-hidden="true" />
+                  <UserIcon class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" aria-hidden="true" />
                   <input
                     id="username"
                     v-model="username"
@@ -113,7 +111,7 @@ async function submit() {
               <div>
                 <label for="password" class="mb-1.5 block text-sm font-medium text-slate-300">密码</label>
                 <div class="relative">
-                  <LockClosedIcon class="pointer-events-none absolute left-3 top-1/2 h-4.5 w-4.5 -translate-y-1/2 text-slate-500" aria-hidden="true" />
+                  <LockClosedIcon class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" aria-hidden="true" />
                   <input
                     id="password"
                     v-model="password"
@@ -156,10 +154,8 @@ async function submit() {
               还没有账号？
               <RouterLink to="/register" class="font-semibold text-blue-400 transition hover:text-blue-300">立即注册 →</RouterLink>
             </p>
-          </DialogPanel>
-        </TransitionChild>
-      </Dialog>
-    </TransitionRoot>
+      </div>
+    </Transition>
 
     <p class="absolute bottom-6 text-xs text-slate-600">aicoding · L0-L5 全栈 AI 工程</p>
   </div>

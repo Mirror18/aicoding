@@ -59,7 +59,12 @@ onMounted(() => ui.applyTheme());
 </script>
 
 <template>
+  <!-- 登录/注册页：全屏独立布局，不套 host 侧栏壳 -->
+  <div v-if="route.path === '/login' || route.path === '/register'" class="h-screen w-screen">
+    <router-view />
+  </div>
   <div
+    v-else
     class="flex h-screen max-h-screen w-screen max-w-full overflow-hidden font-sans select-none"
     :style="{ background: 'var(--bg)', color: 'var(--text)' }"
   >
