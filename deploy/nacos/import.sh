@@ -23,7 +23,7 @@ PASSWORD="${NACOS_PASSWORD:-${NACOS_PASS:-nacos}}"
 CONFIGS="$ROOT/deploy/nacos/configs.yml"
 
 python3 - "$CONFIGS" "$NACOS_URL" "$GROUP" "$USERNAME" "$PASSWORD" "$LOCAL" <<'PY'
-import sys, urllib.parse, urllib.request, re, json, textwrap
+import sys, time, urllib.parse, urllib.request, urllib.error, re, json, textwrap
 path, base, group, user, password, local = sys.argv[1:7]
 local = local == "1"
 
@@ -33,7 +33,17 @@ def post(url, data, headers=None):
     with urllib.request.urlopen(req, timeout=10) as r:
         return json.loads(r.read().decode())
 
-login = post(f"{base}/nacos/v3/auth/user/login", {"username": user, "password": password, "tenant": "public"})
+# Nacos 用户缓存刚启动/刚刷新时可能短暂未命中，登录做有限重试
+login = None
+for attempt in range(10):
+    try:
+        login = post(f"{base}/nacos/v3/auth/user/login", {"username": user, "password": password, "tenant": "public"})
+        break
+    except urllib.error.HTTPError as exc:
+        if exc.code != 403 or attempt == 9:
+            raise
+        time.sleep(2)
+assert login is not None
 headers = {"Authorization": f"Bearer {login['accessToken']}", "Content-Type": "application/x-www-form-urlencoded"}
 text = open(path, encoding="utf-8").read()
 blocks = re.split(r'(?m)^(?=[A-Za-z0-9_.-]+\.yaml: \|)', text)

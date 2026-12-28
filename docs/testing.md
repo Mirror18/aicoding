@@ -59,6 +59,8 @@ AICODING_SMOKE_INFRA=local ./scripts/test-all.sh   # 追加基础设施功能级
 cd L5-eval-flywheel && .venv/bin/python -m pytest -q
 mvn -f platform-services/pom.xml test
 (cd admin && npm run test && npm run build)
+(cd admin && node tests/e2e/run.mjs --auth --strict)   # 全页面遍历（需全栈已启动 + 前端 :8080）
+(cd admin && node tests/e2e/run-calls.mjs)             # 前端接口全量调用审计（输出 reports/frontend-call-matrix.*）
 python3 scripts/check-api-contracts.py
 ```
 

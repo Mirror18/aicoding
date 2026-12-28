@@ -51,8 +51,11 @@ public class GatewayNormalizationConfig {
     public RouteLocator normalizedRouteLocator(RouteLocatorBuilder builder) {
         var filter = normalizationFilter();
         return builder.routes()
-                .route("auth", r -> r.path("/auth/**", "/oauth2/**", "/userinfo", "/.well-known/**")
+                .route("auth", r -> r.path("/auth/**")
                         .filters(f -> f.stripPrefix(1).removeRequestHeader("Cookie").dedupeResponseHeader(DEDUPE_HEADERS, "RETAIN_FIRST").filter(filter))
+                        .uri("lb://auth-service"))
+                .route("auth-oidc", r -> r.path("/oauth2/**", "/userinfo", "/.well-known/**")
+                        .filters(f -> f.removeRequestHeader("Cookie").dedupeResponseHeader(DEDUPE_HEADERS, "RETAIN_FIRST").filter(filter))
                         .uri("lb://auth-service"))
                 .route("trace", r -> r.path("/api/traces/**").filters(f -> f.dedupeResponseHeader(DEDUPE_HEADERS, "RETAIN_FIRST").filter(filter)).uri("lb://trace-service"))
                 .route("storage", r -> r.path("/api/storage/**").filters(f -> f.dedupeResponseHeader(DEDUPE_HEADERS, "RETAIN_FIRST").filter(filter)).uri("lb://storage-service"))

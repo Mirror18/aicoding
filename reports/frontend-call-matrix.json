@@ -1,0 +1,1568 @@
+{
+  "generated_at": "2026-12-28T19:43:10.527Z",
+  "gateway": "http://127.0.0.1:18088",
+  "total_calls": 91,
+  "passed": 91,
+  "failed": 0,
+  "inventory_total": 72,
+  "inventory_covered": 72,
+  "inventory_uncovered": [],
+  "results": [
+    {
+      "name": "auth.register",
+      "method": "POST",
+      "path": "/auth/api/register",
+      "status": 201,
+      "ok": true,
+      "ms": 107,
+      "bizCode": 0,
+      "bizMsg": "ok"
+    },
+    {
+      "name": "auth.login",
+      "method": "POST",
+      "path": "/auth/api/login",
+      "status": 200,
+      "ok": true,
+      "ms": 70,
+      "bizCode": 0,
+      "bizMsg": "ok"
+    },
+    {
+      "name": "auth.me",
+      "method": "GET",
+      "path": "/userinfo",
+      "status": 200,
+      "ok": true,
+      "ms": 9,
+      "bizCode": 0,
+      "bizMsg": "ok"
+    },
+    {
+      "name": "platform.stats",
+      "method": "GET",
+      "path": "/api/platform/stats",
+      "status": 200,
+      "ok": true,
+      "ms": 14,
+      "bizCode": 0,
+      "bizMsg": "ok"
+    },
+    {
+      "name": "users.list",
+      "method": "GET",
+      "path": "/auth/api/users",
+      "status": 200,
+      "ok": true,
+      "ms": 10,
+      "bizCode": 0,
+      "bizMsg": "ok"
+    },
+    {
+      "name": "users.create",
+      "method": "POST",
+      "path": "/auth/api/users",
+      "status": 200,
+      "ok": true,
+      "ms": 65,
+      "bizCode": 0,
+      "bizMsg": "ok"
+    },
+    {
+      "name": "users.patch",
+      "method": "PATCH",
+      "path": "/auth/api/users/e2e_user_my7oh83s",
+      "status": 200,
+      "ok": true,
+      "ms": 16,
+      "bizCode": 0,
+      "bizMsg": "ok"
+    },
+    {
+      "name": "users.delete",
+      "method": "DELETE",
+      "path": "/auth/api/users/e2e_user_my7oh83s",
+      "status": 200,
+      "ok": true,
+      "ms": 14,
+      "bizCode": 0,
+      "bizMsg": "ok"
+    },
+    {
+      "name": "audit.logs",
+      "method": "GET",
+      "path": "/api/audit/logs",
+      "status": 200,
+      "ok": true,
+      "ms": 13,
+      "bizCode": 0,
+      "bizMsg": "ok"
+    },
+    {
+      "name": "audit.export",
+      "method": "GET",
+      "path": "/api/audit/export",
+      "status": 200,
+      "ok": true,
+      "ms": 13,
+      "bizCode": 0,
+      "bizMsg": "ok"
+    },
+    {
+      "name": "traces.list",
+      "method": "GET",
+      "path": "/api/traces",
+      "status": 200,
+      "ok": true,
+      "ms": 13,
+      "bizCode": 0,
+      "bizMsg": "ok"
+    },
+    {
+      "name": "traces.tree",
+      "method": "GET",
+      "path": "/api/traces/tr_0addb4439b294484/tree",
+      "status": 200,
+      "ok": true,
+      "ms": 10,
+      "bizCode": 0,
+      "bizMsg": "ok"
+    },
+    {
+      "name": "traces.detail",
+      "method": "GET",
+      "path": "/api/traces/tr_0addb4439b294484",
+      "status": 200,
+      "ok": true,
+      "ms": 8,
+      "bizCode": 0,
+      "bizMsg": "ok"
+    },
+    {
+      "name": "traces.export",
+      "method": "GET",
+      "path": "/api/traces/export",
+      "status": 200,
+      "ok": true,
+      "ms": 8,
+      "bizCode": 0,
+      "bizMsg": "ok"
+    },
+    {
+      "name": "storage.upload",
+      "method": "POST",
+      "path": "/api/storage/objects",
+      "status": 200,
+      "ok": true,
+      "ms": 19,
+      "bizCode": 0,
+      "bizMsg": "ok"
+    },
+    {
+      "name": "storage.list",
+      "method": "GET",
+      "path": "/api/storage/objects",
+      "status": 200,
+      "ok": true,
+      "ms": 10,
+      "bizCode": 0,
+      "bizMsg": "ok"
+    },
+    {
+      "name": "storage.download",
+      "method": "GET",
+      "path": "/api/storage/objects/8b6b8334af3a4fdf87e07f9c88024e64-call-audit.txt",
+      "status": 200,
+      "ok": true,
+      "ms": 14
+    },
+    {
+      "name": "storage.presign",
+      "method": "GET",
+      "path": "/api/storage/presign",
+      "status": 200,
+      "ok": true,
+      "ms": 22,
+      "bizCode": 0,
+      "bizMsg": "ok"
+    },
+    {
+      "name": "storage.delete",
+      "method": "DELETE",
+      "path": "/api/storage/objects/8b6b8334af3a4fdf87e07f9c88024e64-call-audit.txt",
+      "status": 200,
+      "ok": true,
+      "ms": 12,
+      "bizCode": 0,
+      "bizMsg": "ok"
+    },
+    {
+      "name": "ops.status",
+      "method": "GET",
+      "path": "/api/ops/status",
+      "status": 200,
+      "ok": true,
+      "ms": 121,
+      "bizCode": 0,
+      "bizMsg": "ok"
+    },
+    {
+      "name": "ops.logs",
+      "method": "GET",
+      "path": "/api/ops/logs/l4-app",
+      "status": 200,
+      "ok": true,
+      "ms": 16,
+      "bizCode": 0,
+      "bizMsg": "ok"
+    },
+    {
+      "name": "ops.smoke",
+      "method": "POST",
+      "path": "/api/ops/smoke",
+      "status": 200,
+      "ok": true,
+      "ms": 154045
+    },
+    {
+      "name": "l0.models",
+      "method": "GET",
+      "path": "/api/l0/v1/models",
+      "status": 200,
+      "ok": true,
+      "ms": 9
+    },
+    {
+      "name": "l0.metrics",
+      "method": "GET",
+      "path": "/api/l0/admin/metrics",
+      "status": 200,
+      "ok": true,
+      "ms": 6,
+      "bizCode": 0,
+      "bizMsg": "ok"
+    },
+    {
+      "name": "l0.chat",
+      "method": "POST",
+      "path": "/api/l0/v1/chat/completions",
+      "status": 200,
+      "ok": true,
+      "ms": 310
+    },
+    {
+      "name": "l1.keys.list",
+      "method": "GET",
+      "path": "/api/l1/admin/keys",
+      "status": 200,
+      "ok": true,
+      "ms": 9,
+      "bizCode": 0,
+      "bizMsg": "ok"
+    },
+    {
+      "name": "l1.keys.issue",
+      "method": "POST",
+      "path": "/api/l1/admin/keys",
+      "status": 201,
+      "ok": true,
+      "ms": 10
+    },
+    {
+      "name": "l1.keys.patch",
+      "method": "PATCH",
+      "path": "/api/l1/admin/keys/key_50797a35f98e",
+      "status": 200,
+      "ok": true,
+      "ms": 13
+    },
+    {
+      "name": "l1.keys.delete",
+      "method": "DELETE",
+      "path": "/api/l1/admin/keys/key_50797a35f98e",
+      "status": 200,
+      "ok": true,
+      "ms": 13
+    },
+    {
+      "name": "l1.backends",
+      "method": "GET",
+      "path": "/api/l1/admin/backends",
+      "status": 200,
+      "ok": true,
+      "ms": 8,
+      "bizCode": 0,
+      "bizMsg": "ok"
+    },
+    {
+      "name": "l1.presets",
+      "method": "GET",
+      "path": "/api/l1/admin/backend-presets",
+      "status": 200,
+      "ok": true,
+      "ms": 9,
+      "bizCode": 0,
+      "bizMsg": "ok"
+    },
+    {
+      "name": "l1.routing.get",
+      "method": "GET",
+      "path": "/api/l1/admin/routing",
+      "status": 200,
+      "ok": true,
+      "ms": 10,
+      "bizCode": 0,
+      "bizMsg": "ok"
+    },
+    {
+      "name": "l1.routing.patch",
+      "method": "PATCH",
+      "path": "/api/l1/admin/routing",
+      "status": 200,
+      "ok": true,
+      "ms": 8
+    },
+    {
+      "name": "l1.usage",
+      "method": "GET",
+      "path": "/api/l1/admin/usage",
+      "status": 200,
+      "ok": true,
+      "ms": 11,
+      "bizCode": 0,
+      "bizMsg": "ok"
+    },
+    {
+      "name": "l1.costs",
+      "method": "GET",
+      "path": "/api/l1/admin/costs",
+      "status": 200,
+      "ok": true,
+      "ms": 11,
+      "bizCode": 0,
+      "bizMsg": "ok"
+    },
+    {
+      "name": "l1.chat",
+      "method": "POST",
+      "path": "/api/l1/v1/chat/completions",
+      "status": 200,
+      "ok": true,
+      "ms": 337
+    },
+    {
+      "name": "l2.mcp.list",
+      "method": "GET",
+      "path": "/api/l2/admin/mcp/tools",
+      "status": 200,
+      "ok": true,
+      "ms": 18,
+      "bizCode": 0,
+      "bizMsg": "ok"
+    },
+    {
+      "name": "l2.runs.list",
+      "method": "GET",
+      "path": "/api/l2/v1/runs",
+      "status": 200,
+      "ok": true,
+      "ms": 19,
+      "bizCode": 0,
+      "bizMsg": "ok"
+    },
+    {
+      "name": "l2.runs.start",
+      "method": "POST",
+      "path": "/api/l2/v1/runs",
+      "status": 200,
+      "ok": true,
+      "ms": 497
+    },
+    {
+      "name": "l2.runs.get",
+      "method": "GET",
+      "path": "/api/l2/v1/runs/run_d0458c3282ce4a94",
+      "status": 200,
+      "ok": true,
+      "ms": 12,
+      "bizCode": 0,
+      "bizMsg": "ok"
+    },
+    {
+      "name": "l2.runs.cancel",
+      "method": "POST",
+      "path": "/api/l2/v1/runs/run_d0458c3282ce4a94/cancel",
+      "status": 200,
+      "ok": true,
+      "ms": 12
+    },
+    {
+      "name": "l3.workflows.list",
+      "method": "GET",
+      "path": "/api/l3/v1/workflows",
+      "status": 200,
+      "ok": true,
+      "ms": 17,
+      "bizCode": 0,
+      "bizMsg": "ok"
+    },
+    {
+      "name": "l3.workflows.create",
+      "method": "POST",
+      "path": "/api/l3/v1/workflows",
+      "status": 200,
+      "ok": true,
+      "ms": 15
+    },
+    {
+      "name": "l3.workflows.get",
+      "method": "GET",
+      "path": "/api/l3/v1/workflows/wf_e2e_call_my7okkai",
+      "status": 200,
+      "ok": true,
+      "ms": 10,
+      "bizCode": 0,
+      "bizMsg": "ok"
+    },
+    {
+      "name": "l3.workflows.start",
+      "method": "POST",
+      "path": "/api/l3/v1/workflows/wf_e2e_call_my7okkai/runs",
+      "status": 200,
+      "ok": true,
+      "ms": 139
+    },
+    {
+      "name": "l3.runs.get",
+      "method": "GET",
+      "path": "/api/l3/v1/runs/run_1a4f218ae3473389",
+      "status": 200,
+      "ok": true,
+      "ms": 16,
+      "bizCode": 0,
+      "bizMsg": "ok"
+    },
+    {
+      "name": "l3.runs.timeline",
+      "method": "GET",
+      "path": "/api/l3/v1/runs/run_1a4f218ae3473389/timeline",
+      "status": 200,
+      "ok": true,
+      "ms": 12,
+      "bizCode": 0,
+      "bizMsg": "ok"
+    },
+    {
+      "name": "l3.runs.resume",
+      "method": "POST",
+      "path": "/api/l3/v1/runs/run_1a4f218ae3473389/resume",
+      "status": 200,
+      "ok": true,
+      "ms": 10
+    },
+    {
+      "name": "l3.workflows.create.approval",
+      "method": "POST",
+      "path": "/api/l3/v1/workflows",
+      "status": 200,
+      "ok": true,
+      "ms": 14
+    },
+    {
+      "name": "l3.approvalRun.start",
+      "method": "POST",
+      "path": "/api/l3/v1/workflows/wf_e2e_ap_my7okkg4/runs",
+      "status": 200,
+      "ok": true,
+      "ms": 83
+    },
+    {
+      "name": "l3.approvals",
+      "method": "POST",
+      "path": "/api/l3/v1/runs/run_5efb52007ac38a9c/approvals/gate",
+      "status": 200,
+      "ok": true,
+      "ms": 94
+    },
+    {
+      "name": "l3.approvalRun2.start",
+      "method": "POST",
+      "path": "/api/l3/v1/workflows/wf_e2e_ap_my7okkg4/runs",
+      "status": 200,
+      "ok": true,
+      "ms": 73
+    },
+    {
+      "name": "l3.runs.cancel",
+      "method": "POST",
+      "path": "/api/l3/v1/runs/run_8098dc998807a9c3/cancel",
+      "status": 200,
+      "ok": true,
+      "ms": 15
+    },
+    {
+      "name": "l3.runs.list",
+      "method": "GET",
+      "path": "/api/l3/v1/runs",
+      "status": 200,
+      "ok": true,
+      "ms": 126,
+      "bizCode": 0,
+      "bizMsg": "ok"
+    },
+    {
+      "name": "l3.schedules.create",
+      "method": "POST",
+      "path": "/api/l3/v1/schedules",
+      "status": 200,
+      "ok": true,
+      "ms": 14
+    },
+    {
+      "name": "l3.schedules.activate",
+      "method": "POST",
+      "path": "/api/l3/v1/schedules/sch_2897a58a52541041/activate",
+      "status": 200,
+      "ok": true,
+      "ms": 11
+    },
+    {
+      "name": "l3.schedules.pause",
+      "method": "POST",
+      "path": "/api/l3/v1/schedules/sch_2897a58a52541041/pause",
+      "status": 200,
+      "ok": true,
+      "ms": 10
+    },
+    {
+      "name": "l3.schedules.fire",
+      "method": "POST",
+      "path": "/api/l3/v1/schedules/sch_2897a58a52541041/fire",
+      "status": 200,
+      "ok": true,
+      "ms": 14
+    },
+    {
+      "name": "l3.schedules.list",
+      "method": "GET",
+      "path": "/api/l3/v1/schedules",
+      "status": 200,
+      "ok": true,
+      "ms": 8,
+      "bizCode": 0,
+      "bizMsg": "ok"
+    },
+    {
+      "name": "l4.system.info",
+      "method": "GET",
+      "path": "/api/l4/v1/system/info",
+      "status": 200,
+      "ok": true,
+      "ms": 8,
+      "bizCode": 0,
+      "bizMsg": "ok"
+    },
+    {
+      "name": "l4.spaces.list",
+      "method": "GET",
+      "path": "/api/l4/v1/spaces",
+      "status": 200,
+      "ok": true,
+      "ms": 141,
+      "bizCode": 0,
+      "bizMsg": "ok"
+    },
+    {
+      "name": "l4.spaces.create",
+      "method": "POST",
+      "path": "/api/l4/v1/spaces",
+      "status": 200,
+      "ok": true,
+      "ms": 13
+    },
+    {
+      "name": "l4.documents.upload",
+      "method": "POST",
+      "path": "/api/l4/v1/spaces/sp_63517c8e25b7/documents",
+      "status": 200,
+      "ok": true,
+      "ms": 156
+    },
+    {
+      "name": "l4.spaces.mount",
+      "method": "POST",
+      "path": "/api/l4/v1/spaces/sp_63517c8e25b7/mount-directory",
+      "status": 200,
+      "ok": true,
+      "ms": 11640
+    },
+    {
+      "name": "l4.spaces.reindex",
+      "method": "POST",
+      "path": "/api/l4/v1/spaces/sp_63517c8e25b7/reindex",
+      "status": 200,
+      "ok": true,
+      "ms": 11404
+    },
+    {
+      "name": "l4.spaces.search",
+      "method": "POST",
+      "path": "/api/l4/v1/spaces/search",
+      "status": 200,
+      "ok": true,
+      "ms": 4231
+    },
+    {
+      "name": "l4.rag.query",
+      "method": "POST",
+      "path": "/api/l4/v1/apps/rag/query",
+      "status": 200,
+      "ok": true,
+      "ms": 5246
+    },
+    {
+      "name": "l4.rag.threads.create",
+      "method": "POST",
+      "path": "/api/l4/v1/apps/rag/threads",
+      "status": 200,
+      "ok": true,
+      "ms": 19
+    },
+    {
+      "name": "l4.rag.threads.list",
+      "method": "GET",
+      "path": "/api/l4/v1/apps/rag/threads",
+      "status": 200,
+      "ok": true,
+      "ms": 15,
+      "bizCode": 0,
+      "bizMsg": "ok"
+    },
+    {
+      "name": "l4.rag.threads.messages",
+      "method": "GET",
+      "path": "/api/l4/v1/apps/rag/threads/th_96a3b31f853d/messages",
+      "status": 200,
+      "ok": true,
+      "ms": 14,
+      "bizCode": 0,
+      "bizMsg": "ok"
+    },
+    {
+      "name": "l4.tasks.list",
+      "method": "GET",
+      "path": "/api/l4/v1/tasks",
+      "status": 200,
+      "ok": true,
+      "ms": 21,
+      "bizCode": 0,
+      "bizMsg": "ok"
+    },
+    {
+      "name": "l4.tasks.get",
+      "method": "GET",
+      "path": "/api/l4/v1/tasks/task_dde8c9f38a8e",
+      "status": 200,
+      "ok": true,
+      "ms": 14,
+      "bizCode": 0,
+      "bizMsg": "ok"
+    },
+    {
+      "name": "l4.tasks.steps",
+      "method": "GET",
+      "path": "/api/l4/v1/tasks/task_dde8c9f38a8e/steps",
+      "status": 200,
+      "ok": true,
+      "ms": 20,
+      "bizCode": 0,
+      "bizMsg": "ok"
+    },
+    {
+      "name": "l4.tasks.events",
+      "method": "GET",
+      "path": "/api/l4/v1/tasks/task_dde8c9f38a8e/events/history",
+      "status": 200,
+      "ok": true,
+      "ms": 8,
+      "bizCode": 0,
+      "bizMsg": "ok"
+    },
+    {
+      "name": "l4.tasks.cancel",
+      "method": "POST",
+      "path": "/api/l4/v1/tasks/task_dde8c9f38a8e/cancel",
+      "status": 400,
+      "ok": true,
+      "ms": 15
+    },
+    {
+      "name": "l4.research.task",
+      "method": "POST",
+      "path": "/api/l4/v1/apps/research/tasks",
+      "status": 200,
+      "ok": true,
+      "ms": 19390
+    },
+    {
+      "name": "l4.coding.task",
+      "method": "POST",
+      "path": "/api/l4/v1/apps/coding/tasks",
+      "status": 200,
+      "ok": true,
+      "ms": 185418
+    },
+    {
+      "name": "l4.coding.patches",
+      "method": "GET",
+      "path": "/api/l4/v1/apps/coding/tasks/task_2099e9bbf3eb/patches",
+      "status": 200,
+      "ok": true,
+      "ms": 33,
+      "bizCode": 0,
+      "bizMsg": "ok"
+    },
+    {
+      "name": "l4.coding.file",
+      "method": "GET",
+      "path": "/api/l4/v1/apps/coding/tasks/task_2099e9bbf3eb/files/main.py",
+      "status": 404,
+      "ok": true,
+      "ms": 11
+    },
+    {
+      "name": "l4.coding.review",
+      "method": "POST",
+      "path": "/api/l4/v1/apps/coding/task_2099e9bbf3eb/review",
+      "status": 409,
+      "ok": true,
+      "ms": 20
+    },
+    {
+      "name": "l4.tasks.create",
+      "method": "POST",
+      "path": "/api/l4/v1/tasks",
+      "status": 200,
+      "ok": true,
+      "ms": 8956
+    },
+    {
+      "name": "l4.spaces.delete",
+      "method": "DELETE",
+      "path": "/api/l4/v1/spaces/sp_63517c8e25b7",
+      "status": 200,
+      "ok": true,
+      "ms": 18
+    },
+    {
+      "name": "l5.reports",
+      "method": "GET",
+      "path": "/api/l5/reports",
+      "status": 200,
+      "ok": true,
+      "ms": 8,
+      "bizCode": 0,
+      "bizMsg": "ok"
+    },
+    {
+      "name": "l5.reports.latest",
+      "method": "GET",
+      "path": "/api/l5/reports/latest",
+      "status": 200,
+      "ok": true,
+      "ms": 9,
+      "bizCode": 0,
+      "bizMsg": "ok"
+    },
+    {
+      "name": "l5.baseline",
+      "method": "GET",
+      "path": "/api/l5/baseline",
+      "status": 200,
+      "ok": true,
+      "ms": 9,
+      "bizCode": 0,
+      "bizMsg": "ok"
+    },
+    {
+      "name": "l5.baseline.diff",
+      "method": "GET",
+      "path": "/api/l5/baseline/diff",
+      "status": 200,
+      "ok": true,
+      "ms": 9,
+      "bizCode": 0,
+      "bizMsg": "ok"
+    },
+    {
+      "name": "l5.baseline.promote",
+      "method": "POST",
+      "path": "/api/l5/baseline/promote",
+      "status": 200,
+      "ok": true,
+      "ms": 7,
+      "bizCode": 0,
+      "bizMsg": "ok"
+    },
+    {
+      "name": "gateway.models",
+      "method": "GET",
+      "path": "/v1/models",
+      "status": 200,
+      "ok": true,
+      "ms": 8
+    },
+    {
+      "name": "oidc.discovery",
+      "method": "GET",
+      "path": "/.well-known/openid-configuration",
+      "status": 200,
+      "ok": true,
+      "ms": 9,
+      "bizCode": 0,
+      "bizMsg": "ok"
+    },
+    {
+      "name": "oidc.userinfo",
+      "method": "GET",
+      "path": "/userinfo",
+      "status": 200,
+      "ok": true,
+      "ms": 8,
+      "bizCode": 0,
+      "bizMsg": "ok"
+    },
+    {
+      "name": "auth.logout",
+      "method": "POST",
+      "path": "/auth/api/logout",
+      "status": 200,
+      "ok": true,
+      "ms": 9,
+      "bizCode": 0,
+      "bizMsg": "ok"
+    }
+  ],
+  "inventory": [
+    {
+      "file": "src/modules/auth/api/auth.api.ts",
+      "method": "POST",
+      "path": "/auth/api/login",
+      "layer": "auth",
+      "style": "apiRequest",
+      "expectedPath": "/auth/api/login",
+      "covered": true,
+      "worstStatus": "ok"
+    },
+    {
+      "file": "src/modules/auth/api/auth.api.ts",
+      "method": "POST",
+      "path": "/auth/api/logout",
+      "layer": "auth",
+      "style": "apiRequest",
+      "expectedPath": "/auth/api/logout",
+      "covered": true,
+      "worstStatus": "ok"
+    },
+    {
+      "file": "src/modules/auth/api/auth.api.ts",
+      "method": "POST",
+      "path": "/auth/api/register",
+      "layer": "auth",
+      "style": "apiRequest",
+      "expectedPath": "/auth/api/register",
+      "covered": true,
+      "worstStatus": "ok"
+    },
+    {
+      "file": "src/modules/l0-inference/api/l0.api.ts",
+      "method": "GET",
+      "path": "/admin/metrics",
+      "layer": "l0",
+      "style": "moduleApi",
+      "expectedPath": "/api/l0/admin/metrics",
+      "covered": true,
+      "worstStatus": "ok"
+    },
+    {
+      "file": "src/modules/l0-inference/api/l0.api.ts",
+      "method": "GET",
+      "path": "/v1/models",
+      "layer": "l0",
+      "style": "moduleApi",
+      "expectedPath": "/api/l0/v1/models",
+      "covered": true,
+      "worstStatus": "ok"
+    },
+    {
+      "file": "src/modules/l1-gateway/api/l1.api.ts",
+      "method": "GET",
+      "path": "/admin/backend-presets",
+      "layer": "l1",
+      "style": "moduleApi",
+      "expectedPath": "/api/l1/admin/backend-presets",
+      "covered": true,
+      "worstStatus": "ok"
+    },
+    {
+      "file": "src/modules/l1-gateway/api/l1.api.ts",
+      "method": "GET",
+      "path": "/admin/backends",
+      "layer": "l1",
+      "style": "moduleApi",
+      "expectedPath": "/api/l1/admin/backends",
+      "covered": true,
+      "worstStatus": "ok"
+    },
+    {
+      "file": "src/modules/l1-gateway/api/l1.api.ts",
+      "method": "GET",
+      "path": "/admin/keys",
+      "layer": "l1",
+      "style": "moduleApi",
+      "expectedPath": "/api/l1/admin/keys",
+      "covered": true,
+      "worstStatus": "ok"
+    },
+    {
+      "file": "src/modules/l1-gateway/api/l1.api.ts",
+      "method": "POST",
+      "path": "/admin/keys",
+      "layer": "l1",
+      "style": "moduleApi",
+      "expectedPath": "/api/l1/admin/keys",
+      "covered": true,
+      "worstStatus": "ok"
+    },
+    {
+      "file": "src/modules/l1-gateway/api/l1.api.ts",
+      "method": "PATCH",
+      "path": "/admin/keys/{}",
+      "layer": "l1",
+      "style": "moduleApi",
+      "expectedPath": "/api/l1/admin/keys/{param}",
+      "covered": true,
+      "worstStatus": "ok"
+    },
+    {
+      "file": "src/modules/l1-gateway/api/l1.api.ts",
+      "method": "DELETE",
+      "path": "/admin/keys/{}",
+      "layer": "l1",
+      "style": "moduleApi",
+      "expectedPath": "/api/l1/admin/keys/{param}",
+      "covered": true,
+      "worstStatus": "ok"
+    },
+    {
+      "file": "src/modules/l1-gateway/api/l1.api.ts",
+      "method": "GET",
+      "path": "/admin/routing",
+      "layer": "l1",
+      "style": "moduleApi",
+      "expectedPath": "/api/l1/admin/routing",
+      "covered": true,
+      "worstStatus": "ok"
+    },
+    {
+      "file": "src/modules/l1-gateway/api/l1.api.ts",
+      "method": "PATCH",
+      "path": "/admin/routing",
+      "layer": "l1",
+      "style": "moduleApi",
+      "expectedPath": "/api/l1/admin/routing",
+      "covered": true,
+      "worstStatus": "ok"
+    },
+    {
+      "file": "src/modules/l1-gateway/api/l1.api.ts",
+      "method": "GET",
+      "path": "/admin/usage",
+      "layer": "l1",
+      "style": "moduleApi",
+      "expectedPath": "/api/l1/admin/usage",
+      "covered": true,
+      "worstStatus": "ok"
+    },
+    {
+      "file": "src/modules/l2-agent/api/l2.api.ts",
+      "method": "GET",
+      "path": "/admin/mcp/tools",
+      "layer": "l2",
+      "style": "moduleApi",
+      "expectedPath": "/api/l2/admin/mcp/tools",
+      "covered": true,
+      "worstStatus": "ok"
+    },
+    {
+      "file": "src/modules/l2-agent/api/l2.api.ts",
+      "method": "GET",
+      "path": "/v1/runs",
+      "layer": "l2",
+      "style": "moduleApi",
+      "expectedPath": "/api/l2/v1/runs",
+      "covered": true,
+      "worstStatus": "ok"
+    },
+    {
+      "file": "src/modules/l2-agent/api/l2.api.ts",
+      "method": "POST",
+      "path": "/v1/runs",
+      "layer": "l2",
+      "style": "moduleApi",
+      "expectedPath": "/api/l2/v1/runs",
+      "covered": true,
+      "worstStatus": "ok"
+    },
+    {
+      "file": "src/modules/l2-agent/api/l2.api.ts",
+      "method": "GET",
+      "path": "/v1/runs/{}",
+      "layer": "l2",
+      "style": "moduleApi",
+      "expectedPath": "/api/l2/v1/runs/{param}",
+      "covered": true,
+      "worstStatus": "ok"
+    },
+    {
+      "file": "src/modules/l2-agent/api/l2.api.ts",
+      "method": "POST",
+      "path": "/v1/runs/{}/cancel",
+      "layer": "l2",
+      "style": "moduleApi",
+      "expectedPath": "/api/l2/v1/runs/{param}/cancel",
+      "covered": true,
+      "worstStatus": "ok"
+    },
+    {
+      "file": "src/modules/l3-workflow/api/l3.api.ts",
+      "method": "GET",
+      "path": "/v1/runs",
+      "layer": "l3",
+      "style": "moduleApi",
+      "expectedPath": "/api/l3/v1/runs",
+      "covered": true,
+      "worstStatus": "ok"
+    },
+    {
+      "file": "src/modules/l3-workflow/api/l3.api.ts",
+      "method": "GET",
+      "path": "/v1/runs/{}",
+      "layer": "l3",
+      "style": "moduleApi",
+      "expectedPath": "/api/l3/v1/runs/{param}",
+      "covered": true,
+      "worstStatus": "ok"
+    },
+    {
+      "file": "src/modules/l3-workflow/api/l3.api.ts",
+      "method": "POST",
+      "path": "/v1/runs/{}/approvals/{}",
+      "layer": "l3",
+      "style": "moduleApi",
+      "expectedPath": "/api/l3/v1/runs/{param}/approvals/{param}",
+      "covered": true,
+      "worstStatus": "ok"
+    },
+    {
+      "file": "src/modules/l3-workflow/api/l3.api.ts",
+      "method": "POST",
+      "path": "/v1/runs/{}/cancel",
+      "layer": "l3",
+      "style": "moduleApi",
+      "expectedPath": "/api/l3/v1/runs/{param}/cancel",
+      "covered": true,
+      "worstStatus": "ok"
+    },
+    {
+      "file": "src/modules/l3-workflow/api/l3.api.ts",
+      "method": "POST",
+      "path": "/v1/runs/{}/resume",
+      "layer": "l3",
+      "style": "moduleApi",
+      "expectedPath": "/api/l3/v1/runs/{param}/resume",
+      "covered": true,
+      "worstStatus": "ok"
+    },
+    {
+      "file": "src/modules/l3-workflow/api/l3.api.ts",
+      "method": "GET",
+      "path": "/v1/runs/{}/timeline",
+      "layer": "l3",
+      "style": "moduleApi",
+      "expectedPath": "/api/l3/v1/runs/{param}/timeline",
+      "covered": true,
+      "worstStatus": "ok"
+    },
+    {
+      "file": "src/modules/l3-workflow/api/l3.api.ts",
+      "method": "GET",
+      "path": "/v1/schedules",
+      "layer": "l3",
+      "style": "moduleApi",
+      "expectedPath": "/api/l3/v1/schedules",
+      "covered": true,
+      "worstStatus": "ok"
+    },
+    {
+      "file": "src/modules/l3-workflow/api/l3.api.ts",
+      "method": "POST",
+      "path": "/v1/schedules",
+      "layer": "l3",
+      "style": "moduleApi",
+      "expectedPath": "/api/l3/v1/schedules",
+      "covered": true,
+      "worstStatus": "ok"
+    },
+    {
+      "file": "src/modules/l3-workflow/api/l3.api.ts",
+      "method": "POST",
+      "path": "/v1/schedules/{}/{}",
+      "layer": "l3",
+      "style": "moduleApi",
+      "expectedPath": "/api/l3/v1/schedules/{param}/{param}",
+      "covered": true,
+      "worstStatus": "ok"
+    },
+    {
+      "file": "src/modules/l3-workflow/api/l3.api.ts",
+      "method": "GET",
+      "path": "/v1/workflows",
+      "layer": "l3",
+      "style": "moduleApi",
+      "expectedPath": "/api/l3/v1/workflows",
+      "covered": true,
+      "worstStatus": "ok"
+    },
+    {
+      "file": "src/modules/l3-workflow/api/l3.api.ts",
+      "method": "POST",
+      "path": "/v1/workflows",
+      "layer": "l3",
+      "style": "moduleApi",
+      "expectedPath": "/api/l3/v1/workflows",
+      "covered": true,
+      "worstStatus": "ok"
+    },
+    {
+      "file": "src/modules/l3-workflow/api/l3.api.ts",
+      "method": "GET",
+      "path": "/v1/workflows/{}",
+      "layer": "l3",
+      "style": "moduleApi",
+      "expectedPath": "/api/l3/v1/workflows/{param}",
+      "covered": true,
+      "worstStatus": "ok"
+    },
+    {
+      "file": "src/modules/l3-workflow/api/l3.api.ts",
+      "method": "POST",
+      "path": "/v1/workflows/{}/runs",
+      "layer": "l3",
+      "style": "moduleApi",
+      "expectedPath": "/api/l3/v1/workflows/{param}/runs",
+      "covered": true,
+      "worstStatus": "ok"
+    },
+    {
+      "file": "src/modules/l4-knowledge/api/l4.api.ts",
+      "method": "POST",
+      "path": "/v1/apps/rag/query",
+      "layer": "l4",
+      "style": "moduleApi",
+      "expectedPath": "/api/l4/v1/apps/rag/query",
+      "covered": true,
+      "worstStatus": "ok"
+    },
+    {
+      "file": "src/modules/l4-knowledge/api/l4.api.ts",
+      "method": "GET",
+      "path": "/v1/spaces",
+      "layer": "l4",
+      "style": "moduleApi",
+      "expectedPath": "/api/l4/v1/spaces",
+      "covered": true,
+      "worstStatus": "ok"
+    },
+    {
+      "file": "src/modules/l4-knowledge/api/l4.api.ts",
+      "method": "POST",
+      "path": "/v1/spaces",
+      "layer": "l4",
+      "style": "moduleApi",
+      "expectedPath": "/api/l4/v1/spaces",
+      "covered": true,
+      "worstStatus": "ok"
+    },
+    {
+      "file": "src/modules/l4-knowledge/api/l4.api.ts",
+      "method": "DELETE",
+      "path": "/v1/spaces/{}",
+      "layer": "l4",
+      "style": "moduleApi",
+      "expectedPath": "/api/l4/v1/spaces/{param}",
+      "covered": true,
+      "worstStatus": "ok"
+    },
+    {
+      "file": "src/modules/l4-knowledge/api/l4.api.ts",
+      "method": "POST",
+      "path": "/v1/spaces/{}/documents",
+      "layer": "l4",
+      "style": "moduleApi",
+      "expectedPath": "/api/l4/v1/spaces/{param}/documents",
+      "covered": true,
+      "worstStatus": "ok"
+    },
+    {
+      "file": "src/modules/l4-knowledge/api/l4.api.ts",
+      "method": "POST",
+      "path": "/v1/spaces/{}/mount-directory",
+      "layer": "l4",
+      "style": "moduleApi",
+      "expectedPath": "/api/l4/v1/spaces/{param}/mount-directory",
+      "covered": true,
+      "worstStatus": "ok"
+    },
+    {
+      "file": "src/modules/l4-knowledge/api/l4.api.ts",
+      "method": "POST",
+      "path": "/v1/spaces/{}/reindex",
+      "layer": "l4",
+      "style": "moduleApi",
+      "expectedPath": "/api/l4/v1/spaces/{param}/reindex",
+      "covered": true,
+      "worstStatus": "ok"
+    },
+    {
+      "file": "src/modules/l4-knowledge/api/l4.api.ts",
+      "method": "POST",
+      "path": "/v1/spaces/search",
+      "layer": "l4",
+      "style": "moduleApi",
+      "expectedPath": "/api/l4/v1/spaces/search",
+      "covered": true,
+      "worstStatus": "ok"
+    },
+    {
+      "file": "src/modules/l4-knowledge/api/l4.api.ts",
+      "method": "GET",
+      "path": "/v1/tasks",
+      "layer": "l4",
+      "style": "moduleApi",
+      "expectedPath": "/api/l4/v1/tasks",
+      "covered": true,
+      "worstStatus": "ok"
+    },
+    {
+      "file": "src/modules/l4-knowledge/api/l4.api.ts",
+      "method": "GET",
+      "path": "/v1/tasks/{}",
+      "layer": "l4",
+      "style": "moduleApi",
+      "expectedPath": "/api/l4/v1/tasks/{param}",
+      "covered": true,
+      "worstStatus": "ok"
+    },
+    {
+      "file": "src/modules/l4-knowledge/api/l4.api.ts",
+      "method": "POST",
+      "path": "/v1/tasks/{}/cancel",
+      "layer": "l4",
+      "style": "moduleApi",
+      "expectedPath": "/api/l4/v1/tasks/{param}/cancel",
+      "covered": true,
+      "worstStatus": "ok"
+    },
+    {
+      "file": "src/modules/l4-knowledge/api/l4.api.ts",
+      "method": "GET",
+      "path": "/v1/tasks/{}/events/history",
+      "layer": "l4",
+      "style": "moduleApi",
+      "expectedPath": "/api/l4/v1/tasks/{param}/events/history",
+      "covered": true,
+      "worstStatus": "ok"
+    },
+    {
+      "file": "src/modules/l4-knowledge/api/l4.api.ts",
+      "method": "GET",
+      "path": "/v1/tasks/{}/steps",
+      "layer": "l4",
+      "style": "moduleApi",
+      "expectedPath": "/api/l4/v1/tasks/{param}/steps",
+      "covered": true,
+      "worstStatus": "ok"
+    },
+    {
+      "file": "src/modules/l5-eval/api/l5.api.ts",
+      "method": "GET",
+      "path": "/baseline",
+      "layer": "l5",
+      "style": "moduleApi",
+      "expectedPath": "/api/l5/baseline",
+      "covered": true,
+      "worstStatus": "ok"
+    },
+    {
+      "file": "src/modules/l5-eval/api/l5.api.ts",
+      "method": "GET",
+      "path": "/baseline/diff",
+      "layer": "l5",
+      "style": "moduleApi",
+      "expectedPath": "/api/l5/baseline/diff",
+      "covered": true,
+      "worstStatus": "ok"
+    },
+    {
+      "file": "src/modules/l5-eval/api/l5.api.ts",
+      "method": "POST",
+      "path": "/baseline/promote",
+      "layer": "l5",
+      "style": "moduleApi",
+      "expectedPath": "/api/l5/baseline/promote",
+      "covered": true,
+      "worstStatus": "ok"
+    },
+    {
+      "file": "src/modules/l5-eval/api/l5.api.ts",
+      "method": "GET",
+      "path": "/reports",
+      "layer": "l5",
+      "style": "moduleApi",
+      "expectedPath": "/api/l5/reports",
+      "covered": true,
+      "worstStatus": "ok"
+    },
+    {
+      "file": "src/modules/workspace/api.ts",
+      "method": "POST",
+      "path": "/v1/apps/coding/{}/review",
+      "layer": "l4",
+      "style": "workspaceApi",
+      "expectedPath": "/api/l4/v1/apps/coding/{param}/review",
+      "covered": true,
+      "worstStatus": "ok"
+    },
+    {
+      "file": "src/modules/workspace/api.ts",
+      "method": "POST",
+      "path": "/v1/apps/coding/tasks",
+      "layer": "l4",
+      "style": "workspaceApi",
+      "expectedPath": "/api/l4/v1/apps/coding/tasks",
+      "covered": true,
+      "worstStatus": "ok"
+    },
+    {
+      "file": "src/modules/workspace/api.ts",
+      "method": "GET",
+      "path": "/v1/apps/coding/tasks/{}/files/{}",
+      "layer": "l4",
+      "style": "workspaceApi",
+      "expectedPath": "/api/l4/v1/apps/coding/tasks/{param}/files/{param}",
+      "covered": true,
+      "worstStatus": "ok"
+    },
+    {
+      "file": "src/modules/workspace/api.ts",
+      "method": "GET",
+      "path": "/v1/apps/coding/tasks/{}/patches",
+      "layer": "l4",
+      "style": "workspaceApi",
+      "expectedPath": "/api/l4/v1/apps/coding/tasks/{param}/patches",
+      "covered": true,
+      "worstStatus": "ok"
+    },
+    {
+      "file": "src/modules/workspace/api.ts",
+      "method": "POST",
+      "path": "/v1/apps/rag/query",
+      "layer": "l4",
+      "style": "workspaceApi",
+      "expectedPath": "/api/l4/v1/apps/rag/query",
+      "covered": true,
+      "worstStatus": "ok"
+    },
+    {
+      "file": "src/modules/workspace/api.ts",
+      "method": "POST",
+      "path": "/v1/apps/rag/threads",
+      "layer": "l4",
+      "style": "workspaceApi",
+      "expectedPath": "/api/l4/v1/apps/rag/threads",
+      "covered": true,
+      "worstStatus": "ok"
+    },
+    {
+      "file": "src/modules/workspace/api.ts",
+      "method": "GET",
+      "path": "/v1/apps/rag/threads",
+      "layer": "l4",
+      "style": "workspaceApi",
+      "expectedPath": "/api/l4/v1/apps/rag/threads",
+      "covered": true,
+      "worstStatus": "ok"
+    },
+    {
+      "file": "src/modules/workspace/api.ts",
+      "method": "GET",
+      "path": "/v1/apps/rag/threads/{}/messages",
+      "layer": "l4",
+      "style": "workspaceApi",
+      "expectedPath": "/api/l4/v1/apps/rag/threads/{param}/messages",
+      "covered": true,
+      "worstStatus": "ok"
+    },
+    {
+      "file": "src/modules/workspace/api.ts",
+      "method": "POST",
+      "path": "/v1/apps/research/tasks",
+      "layer": "l4",
+      "style": "workspaceApi",
+      "expectedPath": "/api/l4/v1/apps/research/tasks",
+      "covered": true,
+      "worstStatus": "ok"
+    },
+    {
+      "file": "src/modules/workspace/api.ts",
+      "method": "GET",
+      "path": "/v1/spaces",
+      "layer": "l4",
+      "style": "workspaceApi",
+      "expectedPath": "/api/l4/v1/spaces",
+      "covered": true,
+      "worstStatus": "ok"
+    },
+    {
+      "file": "src/modules/workspace/api.ts",
+      "method": "POST",
+      "path": "/v1/spaces",
+      "layer": "l4",
+      "style": "workspaceApi",
+      "expectedPath": "/api/l4/v1/spaces",
+      "covered": true,
+      "worstStatus": "ok"
+    },
+    {
+      "file": "src/modules/workspace/api.ts",
+      "method": "DELETE",
+      "path": "/v1/spaces/{}",
+      "layer": "l4",
+      "style": "workspaceApi",
+      "expectedPath": "/api/l4/v1/spaces/{param}",
+      "covered": true,
+      "worstStatus": "ok"
+    },
+    {
+      "file": "src/modules/workspace/api.ts",
+      "method": "POST",
+      "path": "/v1/spaces/{}/documents",
+      "layer": "l4",
+      "style": "workspaceApi",
+      "expectedPath": "/api/l4/v1/spaces/{param}/documents",
+      "covered": true,
+      "worstStatus": "ok"
+    },
+    {
+      "file": "src/modules/workspace/api.ts",
+      "method": "POST",
+      "path": "/v1/spaces/{}/mount-directory",
+      "layer": "l4",
+      "style": "workspaceApi",
+      "expectedPath": "/api/l4/v1/spaces/{param}/mount-directory",
+      "covered": true,
+      "worstStatus": "ok"
+    },
+    {
+      "file": "src/modules/workspace/api.ts",
+      "method": "POST",
+      "path": "/v1/spaces/search",
+      "layer": "l4",
+      "style": "workspaceApi",
+      "expectedPath": "/api/l4/v1/spaces/search",
+      "covered": true,
+      "worstStatus": "ok"
+    },
+    {
+      "file": "src/modules/workspace/api.ts",
+      "method": "GET",
+      "path": "/v1/system/info",
+      "layer": "l4",
+      "style": "workspaceApi",
+      "expectedPath": "/api/l4/v1/system/info",
+      "covered": true,
+      "worstStatus": "ok"
+    },
+    {
+      "file": "src/modules/workspace/api.ts",
+      "method": "POST",
+      "path": "/v1/tasks",
+      "layer": "l4",
+      "style": "workspaceApi",
+      "expectedPath": "/api/l4/v1/tasks",
+      "covered": true,
+      "worstStatus": "ok"
+    },
+    {
+      "file": "src/modules/workspace/api.ts",
+      "method": "GET",
+      "path": "/v1/tasks",
+      "layer": "l4",
+      "style": "workspaceApi",
+      "expectedPath": "/api/l4/v1/tasks",
+      "covered": true,
+      "worstStatus": "ok"
+    },
+    {
+      "file": "src/modules/workspace/api.ts",
+      "method": "GET",
+      "path": "/v1/tasks/{}",
+      "layer": "l4",
+      "style": "workspaceApi",
+      "expectedPath": "/api/l4/v1/tasks/{param}",
+      "covered": true,
+      "worstStatus": "ok"
+    },
+    {
+      "file": "src/modules/workspace/api.ts",
+      "method": "POST",
+      "path": "/v1/tasks/{}/cancel",
+      "layer": "l4",
+      "style": "workspaceApi",
+      "expectedPath": "/api/l4/v1/tasks/{param}/cancel",
+      "covered": true,
+      "worstStatus": "ok"
+    },
+    {
+      "file": "src/modules/workspace/api.ts",
+      "method": "GET",
+      "path": "/v1/tasks/{}/events/history",
+      "layer": "l4",
+      "style": "workspaceApi",
+      "expectedPath": "/api/l4/v1/tasks/{param}/events/history",
+      "covered": true,
+      "worstStatus": "ok"
+    },
+    {
+      "file": "src/modules/workspace/api.ts",
+      "method": "GET",
+      "path": "/v1/tasks/{}/steps",
+      "layer": "l4",
+      "style": "workspaceApi",
+      "expectedPath": "/api/l4/v1/tasks/{param}/steps",
+      "covered": true,
+      "worstStatus": "ok"
+    },
+    {
+      "file": "src/modules/workspace/api/workspace.api.ts",
+      "method": "GET",
+      "path": "/v1/models",
+      "layer": "gateway",
+      "style": "moduleApi",
+      "expectedPath": "/v1/models",
+      "covered": true,
+      "worstStatus": "ok"
+    }
+  ]
+}

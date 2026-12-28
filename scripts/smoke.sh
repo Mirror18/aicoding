@@ -175,6 +175,22 @@ while IFS= read -r tid; do
 done < <(py -c "import json; r=json.load(open('$TMP_DIR/l5-report/report.json')); print('\n'.join(c['trace_id'] for c in r['case_results']))")
 
 step "7. 全链路 Trace：同一 trace_id 串成调用链"
+# Trace 后端以 Nacos 为准（dev-local 下 env 不带 AICODING_TRACE_BACKEND，不能误判为 file）
+if [ -z "${AICODING_TRACE_BACKEND:-}" ] && [ -n "${AICODING_NACOS_SERVER:-}" ]; then
+  NACOS_PY="$ROOT/L3-workflow-orchestration/.venv/bin/python"
+  [ -x "$NACOS_PY" ] || NACOS_PY="$(command -v python3)"
+  AICODING_TRACE_BACKEND="$("$NACOS_PY" - "$ROOT" <<'PY2' 2>/dev/null || true
+import sys
+sys.path.insert(0, sys.argv[1])
+try:
+    from platform_bridge import nacos_config
+    print(nacos_config.get("aicoding.trace-backend", "") or "")
+except Exception:
+    pass
+PY2
+)"
+fi
+export AICODING_TRACE_BACKEND="${AICODING_TRACE_BACKEND:-file}"
 py - "$AICODING_TRACE_DIR" "$TID_L1" "$TID_L2" "$TID_L3" "${L5_TIDS[@]}" <<'PY'
 import collections, json, os, pathlib, sys
 trace_dir = pathlib.Path(sys.argv[1])

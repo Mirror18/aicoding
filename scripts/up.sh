@@ -52,6 +52,8 @@ if [ "${AICODING_DEV_LOCAL:-0}" = "1" ]; then
   export AICODING_NACOS_GROUP="${AICODING_NACOS_GROUP:-aicoding-local}"
   # dev-local 需要让容器内 Prometheus/Nacos 健康检查可达（宿主机桥接 IP 或 0.0.0.0 监听）
   export AICODING_OPS_HOST="${AICODING_OPS_HOST:-0.0.0.0}"
+  # L0 不接 Nacos（只读 env）：dev-local 也统一写 PG Trace，与微服务形态同路径
+  export AICODING_TRACE_BACKEND="${AICODING_TRACE_BACKEND:-db}"
   export AICODING_HOST="${AICODING_HOST:-0.0.0.0}"
   export PROMTAIL_CONFIG="${PROMTAIL_CONFIG:-promtail-local.yml}"
   for _k in "${NACOS_MANAGED_KEYS[@]}"; do unset "$_k" || true; done
@@ -82,7 +84,7 @@ else
   export AICODING_VERIFY_MODE="${AICODING_VERIFY_MODE:-nli}"
   export AICODING_MODEL_CONTEXT_WINDOW="${AICODING_MODEL_CONTEXT_WINDOW:-12288}"
 fi
-export AICODING_ADMIN_TOKEN="${AICODING_ADMIN_TOKEN:-}"
+export AICODING_ADMIN_TOKEN="${AICODING_ADMIN_TOKEN:-${AICODING_L1_ADMIN_TOKEN:-local-l1-admin-token}}"
 export AICODING_L0_URL="${AICODING_L0_URL:-http://127.0.0.1:8000/v1}"
 
 healthy() { curl -fsS -m 2 "$1/healthz" >/dev/null 2>&1; }

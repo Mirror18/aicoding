@@ -171,6 +171,8 @@ l3.yaml: |
       request-timeout-seconds: 60.0
       http-timeout-seconds: 30.0
       default-retry-backoff-seconds: 0.5
+      # 内部可信回调（L4 编排回调；local 形态由 import.sh --local 替换为宿主机 L4 端点）
+      ssrf-allowed-hosts: http://l4-app:8400
 l4.yaml: |
   server:
     db-schema: l4

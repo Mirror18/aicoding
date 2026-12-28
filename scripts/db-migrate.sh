@@ -42,6 +42,52 @@ else
   echo "  nacos schema already present"
 fi
 
+echo "==> Nacos 首次运行管理员（账号/角色/口令无效时才写入，幂等不覆盖有效账号）"
+NACOS_USER="${NACOS_USER:-nacos}"
+NACOS_PASSWORD="${NACOS_PASSWORD:-${NACOS_PASS:-nacos}}"
+NACOS_USER_SQL="${NACOS_USER//\'/\'\'}"
+# 有效判定：NACOS_USER 存在且 enabled、具备 ROLE_ADMIN、且 bcrypt 哈希与 NACOS_PASSWORD 匹配。
+# Nacos 3 控制台首次启动可能自建 admin（随机密码）或库内残留旧口令，仅看 users 行数会误判为已初始化，
+# 导致 import.sh / 服务发现 / Python 配置读取全部 403。
+NACOS_ADMIN_OK="$(docker exec -i "$PG_CONTAINER" psql -U "$PG_USER" -d "${NACOS_DB}" -tAc "
+    SELECT CASE WHEN u.enabled THEN u.password ELSE '' END
+    FROM users u JOIN roles r ON r.username = u.username AND r.role = 'ROLE_ADMIN'
+    WHERE u.username = '${NACOS_USER_SQL}'" 2>/dev/null \
+  | NACOS_PASSWORD="$NACOS_PASSWORD" python3 -c '
+import os, sys, crypt, warnings
+warnings.filterwarnings("ignore")
+h = sys.stdin.read().strip()
+pw = os.environ["NACOS_PASSWORD"]
+print("1" if h and h.startswith(("$2a$", "$2b$", "$2y$")) and crypt.crypt(pw, h) == h else "0")
+' 2>/dev/null || echo 0)"
+if [ "${NACOS_ADMIN_OK:-0}" != "1" ]; then
+  # 与官方 mysql-schema 同口径预置 bcrypt 管理员（仅修复无效账号，不改动已有效的账号）
+  NACOS_PW_HASH="$(NACOS_PASSWORD="$NACOS_PASSWORD" python3 - <<'PY'
+import os, secrets, crypt, warnings
+warnings.filterwarnings('ignore')
+pw = os.environ['NACOS_PASSWORD']
+alphabet = './ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'
+salt = '$2a$10$' + ''.join(secrets.choice(alphabet) for _ in range(22))
+print(crypt.crypt(pw, salt))
+PY
+)"
+  if [ -z "$NACOS_PW_HASH" ] || [[ "$NACOS_PW_HASH" != '$2a$'* && "$NACOS_PW_HASH" != '$2b$'* ]]; then
+    echo "无法生成 Nacos 管理员 bcrypt 密码哈希（需要 Python crypt bcrypt 支持）" >&2
+    exit 1
+  fi
+  docker exec -i "$PG_CONTAINER" psql -v ON_ERROR_STOP=1 -U "$PG_USER" -d "${NACOS_DB}" >/dev/null <<SQL
+UPDATE users SET password = '${NACOS_PW_HASH}', enabled = true WHERE username = '${NACOS_USER_SQL}';
+INSERT INTO users (username, password, enabled)
+SELECT '${NACOS_USER_SQL}', '${NACOS_PW_HASH}', true
+WHERE NOT EXISTS (SELECT 1 FROM users WHERE username = '${NACOS_USER_SQL}');
+INSERT INTO roles (username, role) VALUES ('${NACOS_USER_SQL}', 'ROLE_ADMIN')
+ON CONFLICT (username, role) DO NOTHING;
+SQL
+  echo "  nacos admin seeded/repaired: ${NACOS_USER}"
+else
+  echo "  nacos admin ${NACOS_USER} 凭据与角色有效，跳过"
+fi
+
 # Flyway 容器必须与 PostgreSQL 容器在同一 Docker 网络
 NET="$(docker inspect -f '{{range $k,$v := .NetworkSettings.Networks}}{{$k}}{{"\n"}}{{end}}' "$PG_CONTAINER" \
   | grep -x "aicoding_default" | head -1 || true)"

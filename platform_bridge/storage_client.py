@@ -25,13 +25,18 @@ def base_url() -> str:
     return nacos_config.get("aicoding.storage-url", os.environ.get("AICODING_STORAGE_URL", "http://storage-service:8650/api/storage")).rstrip("/")
 
 
-def tenant() -> str:
+def default_tenant() -> str:
     return os.environ.get("AICODING_TENANT_ID", "default")
+
+
+def tenant() -> str:
+    """向后兼容的默认租户读取函数。"""
+    return default_tenant()
 
 
 def _headers(tenant: str | None = None, trace_id: str | None = None, user: str | None = None) -> dict[str, str]:
     headers = {
-        "X-Tenant-Id": tenant or tenant(),
+        "X-Tenant-Id": tenant or default_tenant(),
         "X-User-Id": user or "service",
         "X-Roles": "service",
     }
@@ -45,7 +50,7 @@ def store_bytes(key: str, data: bytes, content_type: str = "application/octet-st
     """以 multipart 上传字节到 storage-service，返回对象 key；失败返回 None。"""
     if not enabled():
         return None
-    eff_tenant = tenant or tenant()
+    eff_tenant = tenant or default_tenant()
     boundary = "----AICodingBoundary7MA4YWxkTrZu0gW"
     parts = [
         f"--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"{os.path.basename(key)}\"\r\n"
