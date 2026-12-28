@@ -1,6 +1,7 @@
 /** Workspace API 客户端：封装 L4 任务、空间、RAG、Research、Coding 及 SSE 事件流订阅。 */
 
 import { apiRequest, buildUrl } from "@/shared/api/client";
+import { gatewayBase, loadAuth } from "@/shared/auth";
 import { useCredentialsStore, useEndpointsStore } from "@/shared/stores/env";
 import type {
   AppType,
@@ -18,11 +19,18 @@ import type {
 } from "./types";
 
 function getBaseUrl() {
+  if (!import.meta.env.VITE_STANDALONE_LAYER) return gatewayBase();
   const endpoints = useEndpointsStore();
   return endpoints.endpoints.l4 || "http://127.0.0.1:8400";
 }
 
+function getPath(path: string) {
+  if (!import.meta.env.VITE_STANDALONE_LAYER) return `/api/l4${path}`;
+  return path;
+}
+
 function getToken() {
+  if (!import.meta.env.VITE_STANDALONE_LAYER) return loadAuth()?.access_token || undefined;
   const credentials = useCredentialsStore();
   return credentials.credentials.l4 || undefined;
 }
@@ -30,13 +38,13 @@ function getToken() {
 export const workspaceApi = {
   // ---- 系统状态
   systemInfo: () =>
-    apiRequest<SystemInfo>(getBaseUrl(), "/v1/system/info", { token: getToken() }),
+    apiRequest<SystemInfo>(getBaseUrl(), getPath("/v1/system/info"), { token: getToken() }),
   downstream: () =>
-    apiRequest<Record<string, any>>(getBaseUrl(), "/v1/system/downstream", { token: getToken() }),
+    apiRequest<Record<string, any>>(getBaseUrl(), getPath("/v1/system/downstream"), { token: getToken() }),
 
   // ---- 空间资产
   listSpaces: () =>
-    apiRequest<{ spaces: Space[] }>(getBaseUrl(), "/v1/spaces", { token: getToken() }),
+    apiRequest<{ spaces: Space[] }>(getBaseUrl(), getPath("/v1/spaces"), { token: getToken() }),
   createSpace: (payload: {
     name: string;
     space_type: Space["space_type"];
@@ -45,13 +53,13 @@ export const workspaceApi = {
     is_public?: boolean;
     config?: Record<string, unknown>;
   }) =>
-    apiRequest<Space>(getBaseUrl(), "/v1/spaces", {
+    apiRequest<Space>(getBaseUrl(), getPath("/v1/spaces"), {
       method: "POST",
       body: payload,
       token: getToken(),
     }),
   deleteSpace: (spaceId: string) =>
-    apiRequest<{ deleted: boolean }>(getBaseUrl(), `/v1/spaces/${encodeURIComponent(spaceId)}`, {
+    apiRequest<{ deleted: boolean }>(getBaseUrl(), getPath(`/v1/spaces/${encodeURIComponent(spaceId)}`), {
       method: "DELETE",
       token: getToken(),
     }),
@@ -61,17 +69,17 @@ export const workspaceApi = {
   ) =>
     apiRequest<{ artifact_id: string; chunk_count: number; skipped: boolean }>(
       getBaseUrl(),
-      `/v1/spaces/${encodeURIComponent(spaceId)}/documents`,
+      getPath(`/v1/spaces/${encodeURIComponent(spaceId)}/documents`),
       { method: "POST", body: payload, token: getToken() },
     ),
   mountDirectory: (spaceId: string, directory: string) =>
     apiRequest<{ count: number; files: { path: string }[] }>(
       getBaseUrl(),
-      `/v1/spaces/${encodeURIComponent(spaceId)}/mount-directory`,
+      getPath(`/v1/spaces/${encodeURIComponent(spaceId)}/mount-directory`),
       { method: "POST", body: { directory }, token: getToken() },
     ),
   searchSpaces: (query: string, spaceIds: string[], topK = 5) =>
-    apiRequest<{ hits: SearchHit[] }>(getBaseUrl(), "/v1/spaces/search", {
+    apiRequest<{ hits: SearchHit[] }>(getBaseUrl(), getPath("/v1/spaces/search"), {
       method: "POST",
       body: { query, space_ids: spaceIds, top_k: topK },
       token: getToken(),
@@ -84,37 +92,37 @@ export const workspaceApi = {
     input_params: Record<string, unknown>;
     async_mode?: boolean;
   }) =>
-    apiRequest<Task>(getBaseUrl(), "/v1/tasks", {
+    apiRequest<Task>(getBaseUrl(), getPath("/v1/tasks"), {
       method: "POST",
       body: payload,
       token: getToken(),
     }),
   getTask: (taskId: string) =>
-    apiRequest<Task>(getBaseUrl(), `/v1/tasks/${encodeURIComponent(taskId)}`, {
+    apiRequest<Task>(getBaseUrl(), getPath(`/v1/tasks/${encodeURIComponent(taskId)}`), {
       token: getToken(),
     }),
   getTaskSteps: (taskId: string) =>
     apiRequest<{ steps: TaskStep[] }>(
       getBaseUrl(),
-      `/v1/tasks/${encodeURIComponent(taskId)}/steps`,
+      getPath(`/v1/tasks/${encodeURIComponent(taskId)}/steps`),
       { token: getToken() },
     ),
   listTasks: (appType?: AppType) =>
     apiRequest<{ tasks: Task[] }>(
       getBaseUrl(),
-      `/v1/tasks${appType ? `?app_type=${encodeURIComponent(appType)}` : ""}`,
+      getPath(`/v1/tasks${appType ? `?app_type=${encodeURIComponent(appType)}` : ""}`),
       { token: getToken() },
     ),
   cancelTask: (taskId: string) =>
     apiRequest<{ status: string }>(
       getBaseUrl(),
-      `/v1/tasks/${encodeURIComponent(taskId)}/cancel`,
+      getPath(`/v1/tasks/${encodeURIComponent(taskId)}/cancel`),
       { method: "POST", token: getToken() },
     ),
   eventHistory: (taskId: string) =>
     apiRequest<{ events: StreamEvent[] }>(
       getBaseUrl(),
-      `/v1/tasks/${encodeURIComponent(taskId)}/events/history`,
+      getPath(`/v1/tasks/${encodeURIComponent(taskId)}/events/history`),
       { token: getToken() },
     ),
 
@@ -126,25 +134,25 @@ export const workspaceApi = {
     tenant_id?: string;
     async_mode?: boolean;
   }) =>
-    apiRequest<{ id?: string; task_id?: string }>(getBaseUrl(), "/v1/apps/rag/query", {
+    apiRequest<{ id?: string; task_id?: string }>(getBaseUrl(), getPath("/v1/apps/rag/query"), {
       method: "POST",
       body: payload,
       token: getToken(),
     }),
   createThread: (payload: { title: string; selected_space_ids?: string[] }) =>
-    apiRequest<RagThread>(getBaseUrl(), "/v1/apps/rag/threads", {
+    apiRequest<RagThread>(getBaseUrl(), getPath("/v1/apps/rag/threads"), {
       method: "POST",
       body: payload,
       token: getToken(),
     }),
   listThreads: () =>
-    apiRequest<{ threads: RagThread[] }>(getBaseUrl(), "/v1/apps/rag/threads", {
+    apiRequest<{ threads: RagThread[] }>(getBaseUrl(), getPath("/v1/apps/rag/threads"), {
       token: getToken(),
     }),
   listThreadMessages: (threadId: string) =>
     apiRequest<{ thread_id: string; messages: RagMessage[] }>(
       getBaseUrl(),
-      `/v1/apps/rag/threads/${encodeURIComponent(threadId)}/messages`,
+      getPath(`/v1/apps/rag/threads/${encodeURIComponent(threadId)}/messages`),
       { token: getToken() },
     ),
 
@@ -156,13 +164,13 @@ export const workspaceApi = {
     fetch_pages?: boolean;
     async_mode?: boolean;
   }) =>
-    apiRequest<{ id?: string; task_id?: string }>(getBaseUrl(), "/v1/apps/research/tasks", {
+    apiRequest<{ id?: string; task_id?: string }>(getBaseUrl(), getPath("/v1/apps/research/tasks"), {
       method: "POST",
       body: payload,
       token: getToken(),
     }),
   reportUrl: (taskId: string) =>
-    buildUrl(getBaseUrl(), `/v1/apps/research/tasks/${encodeURIComponent(taskId)}/report`),
+    buildUrl(getBaseUrl(), getPath(`/v1/apps/research/tasks/${encodeURIComponent(taskId)}/report`)),
 
   // ---- Coding Agent
   codingTask: (payload: {
@@ -174,7 +182,7 @@ export const workspaceApi = {
     require_approval?: boolean;
     async_mode?: boolean;
   }) =>
-    apiRequest<{ id?: string; task_id?: string }>(getBaseUrl(), "/v1/apps/coding/tasks", {
+    apiRequest<{ id?: string; task_id?: string }>(getBaseUrl(), getPath("/v1/apps/coding/tasks"), {
       method: "POST",
       body: payload,
       token: getToken(),
@@ -182,19 +190,19 @@ export const workspaceApi = {
   listPatches: (taskId: string) =>
     apiRequest<{ patches: DiffPatch[] }>(
       getBaseUrl(),
-      `/v1/apps/coding/tasks/${encodeURIComponent(taskId)}/patches`,
+      getPath(`/v1/apps/coding/tasks/${encodeURIComponent(taskId)}/patches`),
       { token: getToken() },
     ),
   reviewTask: (taskId: string, action: "approve" | "reject", comment?: string) =>
     apiRequest<{ status: string; review_status: string }>(
       getBaseUrl(),
-      `/v1/apps/coding/${encodeURIComponent(taskId)}/review`,
+      getPath(`/v1/apps/coding/${encodeURIComponent(taskId)}/review`),
       { method: "POST", body: { action, comment }, token: getToken() },
     ),
   getFileContent: (taskId: string, filePath: string) =>
     apiRequest<{ path: string; content: string }>(
       getBaseUrl(),
-      `/v1/apps/coding/tasks/${encodeURIComponent(taskId)}/files/${encodeURIComponent(filePath)}`,
+      getPath(`/v1/apps/coding/tasks/${encodeURIComponent(taskId)}/files/${encodeURIComponent(filePath)}`),
       { token: getToken() },
     ),
 };
@@ -273,7 +281,7 @@ export function subscribeTaskEvents(
     return cleanup;
   }
 
-  const sseUrl = buildUrl(getBaseUrl(), `/v1/tasks/${encodeURIComponent(taskId)}/events`);
+  const sseUrl = buildUrl(getBaseUrl(), getPath(`/v1/tasks/${encodeURIComponent(taskId)}/events`));
   source = new EventSource(sseUrl);
   handlers.onModeChange?.("sse");
 

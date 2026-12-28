@@ -7,6 +7,7 @@ import PButton from "@/shared/primer/PButton.vue";
 import PCard from "@/shared/primer/PCard.vue";
 import POcticon from "@/shared/primer/POcticon.vue";
 import { LAYER_LABELS, useCredentialsStore, useEndpointsStore } from "../stores/env";
+import { gatewayBase, loadAuth } from "@/shared/auth";
 
 const router = useRouter();
 const endpoints = useEndpointsStore();
@@ -36,12 +37,20 @@ const onlineCount = computed(
 );
 
 async function probeOne(key: string) {
-  const base = endpoints.endpoints[key];
+  // 微服务模式：经网关 /api/{key}/healthz（注入登录 token）；standalone 直连层
+  const standalone = !!import.meta.env.VITE_STANDALONE_LAYER;
+  const base = standalone ? endpoints.endpoints[key] : gatewayBase();
+  const url = standalone
+    ? `${base.replace(/\/+$/, "")}/healthz`
+    : `${gatewayBase().replace(/\/+$/, "")}/api/${key}/healthz`;
   const started = performance.now();
   const controller = new AbortController();
   const to = window.setTimeout(() => controller.abort(), 2500);
   try {
-    const resp = await fetch(`${base.replace(/\/+$/, "")}/healthz`, { signal: controller.signal });
+    const resp = await fetch(url, {
+      signal: controller.signal,
+      headers: standalone ? {} : { Authorization: `Bearer ${loadAuth()?.access_token || ""}` },
+    });
     const latency = Math.round((performance.now() - started) * 10) / 10;
     probes.value = {
       ...probes.value,

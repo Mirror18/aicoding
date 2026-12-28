@@ -55,12 +55,20 @@ spring:
             - Path=/api/l5/**
           filters:
             - RewritePath=/api/l5/(?<segment>.*), /$\{segment}
+        - id: l0
+          uri: http://host.docker.internal.invalid:8000
+          predicates:
+            - Path=/api/l0/**
+          filters:
+            - RewritePath=/api/l0/(?<segment>.*), /$\{segment}
         - id: l1-admin
           uri: http://l1-gateway:8100
           predicates:
             - Path=/api/l1/**
           filters:
             - RewritePath=/api/l1/(?<segment>.*), /$\{segment}
+            # L1 管理面令牌（AICODING_ADMIN_TOKEN 与 l1-gateway 容器同一值）
+            - SetRequestHeader=Authorization, Bearer ${AICODING_L1_ADMIN_TOKEN:local-l1-admin-token}
         - id: trace
           uri: lb://trace-service
           predicates:
@@ -74,12 +82,17 @@ spring:
           predicates:
             - Path=/api/audit/**,/api/platform/**
         - id: ops
-          uri: http://host.docker.internal:8090
+          uri: ${AICODING_OPS_URI:http://172.25.0.1:8090}
           predicates:
             - Path=/api/ops/**
           filters:
-            - RewritePath=/api/ops/(?<segment>.*), /$\{segment}
+            - RewritePath=/api/ops/(?<segment>.*), /ops/$\{segment}
       default-filters:
+        # 下游 FastAPI 层自带 CORSMiddleware（standalone 直连用），经网关时会重复加 CORS 头，去重
+        - name: DedupeResponseHeader
+          args:
+            strategy: RETAIN_FIRST
+            names: "Access-Control-Allow-Origin,Access-Control-Allow-Credentials,Access-Control-Allow-Methods,Access-Control-Allow-Headers,Access-Control-Expose-Headers"
         - name: RequestRateLimiter
           args:
             redis-rate-limiter.replenishRate: 600

@@ -146,6 +146,8 @@ services:
       AICODING_L1_DB_SCHEMA: l1
       AICODING_REDIS_URL: redis://aicoding-redis:6379/0
       AICODING_GATEWAY_CONFIG: /workspace/L1-model-gateway/gateway.toml
+      AICODING_CORS_STANDALONE: "false"
+      AICODING_ADMIN_TOKEN: ${AICODING_L1_ADMIN_TOKEN:-local-l1-admin-token}
     volumes:
       - ./L1-model-gateway/gateway.toml:/workspace/L1-model-gateway/gateway.toml:ro
     ports: ["127.0.0.1:8100:8100"]
@@ -170,6 +172,7 @@ services:
       AICODING_RABBITMQ_URL: amqp://aicoding:aicoding@aicoding-rabbitmq:5672/
       AICODING_GATEWAY_URL: http://l1-gateway:8100/v1
       AICODING_GATEWAY_KEY: ${AICODING_GATEWAY_KEY:-sk-aic-local-dev-key}
+      AICODING_CORS_STANDALONE: "false"
     volumes:
       - ./L2-agent-runtime/agent.toml:/workspace/L2-agent-runtime/agent.toml:ro
     ports: ["127.0.0.1:8200:8200"]
@@ -191,6 +194,7 @@ services:
     environment:
       AICODING_L3_DATABASE_URL: postgresql://aicoding:aicoding@aicoding-postgres:5432/aicoding
       AICODING_L3_DB_SCHEMA: l3
+      AICODING_CORS_STANDALONE: "false"
       AICODING_RABBITMQ_URL: amqp://aicoding:aicoding@aicoding-rabbitmq:5672/
       AICODING_GATEWAY_URL: http://l1-gateway:8100/v1
       AICODING_GATEWAY_KEY: ${AICODING_GATEWAY_KEY:-sk-aic-local-dev-key}
@@ -214,6 +218,7 @@ services:
     environment:
       AICODING_L4_DATABASE_URL: postgresql+asyncpg://aicoding:aicoding@aicoding-postgres:5432/aicoding
       AICODING_L4_DB_SCHEMA: l4
+      AICODING_CORS_STANDALONE: "false"
       AICODING_RABBITMQ_URL: amqp://aicoding:aicoding@aicoding-rabbitmq:5672/
       AICODING_GATEWAY_URL: http://l1-gateway:8100/v1
       AICODING_GATEWAY_KEY: ${AICODING_GATEWAY_KEY:-sk-aic-local-dev-key}
@@ -241,6 +246,7 @@ services:
       AICODING_GATEWAY_KEY: ${AICODING_GATEWAY_KEY:-sk-aic-local-dev-key}
       AICODING_AGENT_URL: http://l2-agent:8200
       AICODING_WORKFLOW_URL: http://l3-workflow:8300
+      AICODING_CORS_STANDALONE: "false"
     ports: ["127.0.0.1:8500:8500"]
     depends_on:
       l2-agent: { condition: service_healthy }

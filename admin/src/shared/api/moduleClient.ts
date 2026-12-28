@@ -12,8 +12,21 @@ import {
   type SSEHandlers,
 } from "./client";
 import { useCredentialsStore, useEndpointsStore } from "../stores/env";
+import { gatewayBase, getAccessToken, loadAuth } from "../auth";
 
 export type ModuleKey = "l0" | "l1" | "l2" | "l3" | "l4" | "l5" | "ops";
+
+/** 微服务模式（非 standalone）：统一走网关 + /api/{key} 前缀 + 登录 token；standalone 仍直连各层。 */
+const GATEWAY_PATH_PREFIX: Record<ModuleKey, string> = {
+  l0: "/api/l0",
+  l1: "/api/l1",
+  l2: "/api/l2",
+  l3: "/api/l3",
+  l4: "/api/l4",
+  l5: "/api/l5",
+  ops: "/api/ops",
+};
+const gatewayMode = () => !import.meta.env.VITE_STANDALONE_LAYER;
 
 export interface ModuleClient {
   request: <T = any>(path: string, opts?: RequestOptions) => Promise<T>;
@@ -31,24 +44,39 @@ export function useModuleClient(moduleKey: ModuleKey): ModuleClient {
   const endpoints = useEndpointsStore();
   const credentials = useCredentialsStore();
 
-  const base = () => endpoints.endpoints[moduleKey] || "";
-  const token = () => credentials.credentials[moduleKey] || undefined;
+  const base = () => (gatewayMode() ? gatewayBase() : endpoints.endpoints[moduleKey] || "");
+  const prefix = () => (gatewayMode() ? GATEWAY_PATH_PREFIX[moduleKey] : "");
+  const tokenSync = () =>
+    gatewayMode() ? loadAuth()?.access_token || undefined : credentials.credentials[moduleKey] || undefined;
 
   return {
-    request<T = any>(path: string, opts: RequestOptions = {}): Promise<T> {
-      return apiRequest<T>(base(), path, { token: token(), ...opts });
+    async request<T = any>(path: string, opts: RequestOptions = {}): Promise<T> {
+      return apiRequest<T>(base(), `${prefix()}${path}`, { token: tokenSync(), ...opts });
     },
-    sse(path: string, body: unknown, handlers: SSEHandlers, opts: { signal?: AbortSignal } = {}): Promise<void> {
-      return streamSSE(base(), path, body, handlers, { token: token(), signal: opts.signal });
+    async sse(path: string, body: unknown, handlers: SSEHandlers, opts: { signal?: AbortSignal } = {}): Promise<void> {
+      return streamSSE(base(), `${prefix()}${path}`, body, handlers, {
+        token: tokenSync(),
+        signal: opts.signal,
+      });
     },
-    text(
+    async text(
       url: string,
       onChunk: (text: string) => void,
       opts: { method?: string; body?: unknown; signal?: AbortSignal } = {},
     ): Promise<void> {
+      if (gatewayMode()) {
+        // 网关模式：调用方用 base() 拼的直连 URL 改写为网关路径并注入登录 token
+        const gw = gatewayBase();
+        const direct = endpoints.endpoints[moduleKey];
+        const rewritten = direct && url.startsWith(direct) ? `${gw}${prefix()}${url.slice(direct.length)}` : url;
+        return streamText(rewritten, onChunk, {
+          ...opts,
+          headers: { Authorization: `Bearer ${tokenSync() || ""}` },
+        });
+      }
       return streamText(url, onChunk, opts);
     },
     base,
-    token,
+    token: tokenSync,
   };
 }

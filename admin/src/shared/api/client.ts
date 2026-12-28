@@ -175,11 +175,14 @@ export async function streamSSE(
 export async function streamText(
   url: string,
   onChunk: (text: string) => void,
-  options: { method?: string; body?: unknown; signal?: AbortSignal } = {},
+  options: { method?: string; body?: unknown; signal?: AbortSignal; headers?: Record<string, string> } = {},
 ): Promise<void> {
   const resp = await fetch(url, {
     method: options.method || "POST",
-    headers: options.body !== undefined ? { "Content-Type": "application/json" } : undefined,
+    headers: {
+      ...(options.body !== undefined ? { "Content-Type": "application/json" } : {}),
+      ...(options.headers || {}),
+    },
     body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
     signal: options.signal,
   });

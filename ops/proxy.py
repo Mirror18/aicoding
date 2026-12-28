@@ -212,6 +212,9 @@ def make_handler(root: Path = ROOT):
         protocol_version = "HTTP/1.1"
 
         def _cors_headers(self) -> None:
+            # 微服务模式（AICODING_CORS_STANDALONE=false）下 CORS 收口到 api-gateway，避免双头
+            if os.environ.get("AICODING_CORS_STANDALONE", "true").lower() == "false":
+                return
             self.send_header("Access-Control-Allow-Origin", "*")
             self.send_header("Access-Control-Allow-Headers", "*")
             self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
