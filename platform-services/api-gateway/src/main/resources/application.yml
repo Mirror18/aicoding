@@ -72,7 +72,7 @@ spring:
         - id: audit
           uri: lb://audit-service
           predicates:
-            - Path=/api/audit/**
+            - Path=/api/audit/**,/api/platform/**
         - id: ops
           uri: http://host.docker.internal:8090
           predicates:
