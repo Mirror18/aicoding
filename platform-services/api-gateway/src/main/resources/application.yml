@@ -28,6 +28,12 @@ spring:
         locator:
           enabled: false
           lower-case-service-id: true
+      # 官方 RedisRateLimiter（GatewayRateLimitFilter 调用；Redis Lua 令牌桶）
+      redis-rate-limiter:
+        replenishRate: ${AICODING_RATE_LIMIT_REPLENISH:600}
+        burstCapacity: ${AICODING_RATE_LIMIT_BURST:1200}
+        requestedTokens: 1
+        includeHeaders: true
       routes:
         - id: auth
           uri: lb://auth-service
@@ -109,11 +115,6 @@ spring:
           args:
             strategy: RETAIN_FIRST
             names: "Access-Control-Allow-Origin,Access-Control-Allow-Credentials,Access-Control-Allow-Methods,Access-Control-Allow-Headers,Access-Control-Expose-Headers"
-        - name: RequestRateLimiter
-          args:
-            redis-rate-limiter.replenishRate: ${AICODING_RATE_LIMIT_REPLENISH:600}
-            redis-rate-limiter.burstCapacity: ${AICODING_RATE_LIMIT_BURST:1200}
-            key-resolver: "#{@ipKeyResolver}"
       httpclient:
         response-timeout: 30m
         connect-timeout: 5000

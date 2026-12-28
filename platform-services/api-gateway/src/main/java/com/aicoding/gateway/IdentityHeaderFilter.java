@@ -8,7 +8,6 @@ import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.cloud.gateway.filter.GlobalFilter;
 import org.springframework.core.Ordered;
 import org.springframework.core.io.buffer.DataBufferUtils;
-import org.springframework.data.redis.core.ReactiveRedisTemplate;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -27,28 +26,19 @@ import java.nio.charset.StandardCharsets;
 @Component
 public class IdentityHeaderFilter implements GlobalFilter, Ordered {
     private final SecretKey key;
-    private final ReactiveRedisTemplate<String, String> redis;
     private final GatewayIdempotencyService idempotency;
     private final boolean authEnabled;
     private final boolean normalizationEnabled;
-    private final int replenishRate;
-    private final int burstCapacity;
 
     public IdentityHeaderFilter(
             @Value("${aicoding.jwt-secret}") String secret,
-            ReactiveRedisTemplate<String, String> redis,
             GatewayIdempotencyService idempotency,
             @Value("${aicoding.gateway.auth-enabled:true}") boolean authEnabled,
-            @Value("${aicoding.gateway.normalization.enabled:true}") boolean normalizationEnabled,
-            @Value("${aicoding.gateway.rate-limit.replenish-rate:600}") int replenishRate,
-            @Value("${aicoding.gateway.rate-limit.burst-capacity:1200}") int burstCapacity) {
+            @Value("${aicoding.gateway.normalization.enabled:true}") boolean normalizationEnabled) {
         this.key = Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
-        this.redis = redis;
         this.idempotency = idempotency;
         this.authEnabled = authEnabled;
         this.normalizationEnabled = normalizationEnabled;
-        this.replenishRate = replenishRate;
-        this.burstCapacity = burstCapacity;
     }
 
     @Override
@@ -64,22 +54,8 @@ public class IdentityHeaderFilter implements GlobalFilter, Ordered {
         resp.getHeaders().set("X-Trace-Id", traceId);
         resp.getHeaders().set("X-Request-Id", requestId);
         if (traceparent != null) resp.getHeaders().set("traceparent", traceparent);
-        resp.getHeaders().set("X-RateLimit-Limit", String.valueOf(burstCapacity));
-        resp.getHeaders().set("X-RateLimit-Reset", String.valueOf(java.time.Instant.now().plusSeconds(60).getEpochSecond()));
-
-        // 真实令牌桶剩余量（与 RequestRateLimiter 共用的用户/IP key）
-        String client = req.getHeaders().getFirst("X-User-Id");
-        if (client == null || client.isBlank()) client = req.getRemoteAddress() != null
-                ? req.getRemoteAddress().getAddress().getHostAddress() : "unknown";
-        String bucketKey = "aicoding:rl:" + client;
-        return redis.opsForValue().get(bucketKey).defaultIfEmpty(String.valueOf(burstCapacity))
-                .flatMap(remaining -> {
-                    int left;
-                    try { left = Math.max(0, Integer.parseInt(remaining) - 1); }
-                    catch (NumberFormatException e) { left = burstCapacity - 1; }
-                    resp.getHeaders().set("X-RateLimit-Remaining", String.valueOf(left));
-                    return proceed(exchange, chain, path, traceId, traceparent);
-                });
+        // 限流由 GatewayRateLimitFilter 调用官方 RedisRateLimiter 执行并写入真实 X-RateLimit-* 头
+        return proceed(exchange, chain, path, traceId, traceparent);
     }
 
     private Mono<Void> proceed(ServerWebExchange exchange, GatewayFilterChain chain, String path,

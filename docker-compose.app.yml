@@ -236,6 +236,7 @@ services:
       AICODING_GATEWAY_URL: http://l1-gateway:8100/v1
       AICODING_GATEWAY_KEY: ${AICODING_GATEWAY_KEY:-sk-aic-local-dev-key}
       AICODING_AGENT_URL: http://l2-agent:8200
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-aicoding-redis}
     ports: ["127.0.0.1:8300:8300"]
     depends_on:
       postgres: { condition: service_healthy }

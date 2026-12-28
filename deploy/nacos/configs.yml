@@ -65,6 +65,11 @@ gateway.yaml: |
         discovery:
           locator:
             enabled: false
+        redis-rate-limiter:
+          replenishRate: ${AICODING_RATE_LIMIT_REPLENISH:600}
+          burstCapacity: ${AICODING_RATE_LIMIT_BURST:1200}
+          requestedTokens: 1
+          includeHeaders: true
         httpclient:
           connect-timeout: 10000
           response-timeout: 600s

@@ -18,6 +18,7 @@ NACOS_URL="${NACOS_URL:-http://127.0.0.1:8848}"
 LOKI_URL="${LOKI_URL:-http://127.0.0.1:3100}"
 PROM_URL="${PROM_URL:-http://127.0.0.1:9090}"
 GRAFANA_URL="${GRAFANA_URL:-http://127.0.0.1:3000}"
+GW_URL="${AICODING_PLATFORM_GATEWAY:-http://127.0.0.1:18088}"
 REDIS_PASSWORD="${REDIS_PASSWORD:-aicoding-redis}"
 PASS=0; FAIL=0
 ok()   { PASS=$((PASS+1)); echo "  ✅ $1"; }
@@ -69,6 +70,12 @@ for k in $(docker exec aicoding-redis redis-cli --no-auth-warning -a "$REDIS_PAS
   [ "$t" = "-1" ] && BAD_TTL=$((BAD_TTL+1))
 done
 [ "$BAD_TTL" = "0" ] && ok "所有 aicoding:* key 均带 TTL" || fail "$BAD_TTL 个 aicoding:* key 无 TTL"
+# 网关限流：必须走 Spring Cloud Gateway RedisRateLimiter（Redis 出现 request_rate_limiter.* 键 + 真实响应头）
+curl -s -o /dev/null -D /tmp/_gw_rl -m 5 "$GW_URL/auth/api/login" -X POST -H 'Content-Type: application/json' \
+  -d '{"username":"admin","password":"wrong"}' || true
+grep -qi "X-RateLimit-Remaining" /tmp/_gw_rl && ok "网关返回原生 X-RateLimit-Remaining 头" || fail "网关缺少 X-RateLimit-Remaining 头"
+RL_KEYS="$(docker exec aicoding-redis redis-cli --no-auth-warning -a "$REDIS_PASSWORD" --scan --pattern 'request_rate_limiter.*' 2>/dev/null | head -3 || true)"
+[ -n "$RL_KEYS" ] && ok "Redis 存在官方限流桶键 request_rate_limiter.*" || fail "Redis 无 request_rate_limiter.* 键（网关原生限流未生效）"
 
 step "3. Nacos：v3 配置读取（Python 客户端真读）+ 实例健康"
 NACOS_OUT="$(cd "$ROOT/L3-workflow-orchestration" && AICODING_NACOS_SERVER="$NACOS_URL" AICODING_NACOS_GROUP="$NACOS_GROUP" \
@@ -185,6 +192,12 @@ done
 Q="$(curl -s -m 5 --get "$LOKI_URL/loki/api/v1/query_range" \
   --data-urlencode 'query={job="aicoding"}' --data-urlencode 'limit=5' --data-urlencode "start=$(($(date +%s)-3600))000000000" 2>/dev/null)"
 echo "$Q" | grep -q '"values"' && ok "Loki 能查到 {job=\"aicoding\"} 日志" || fail "Loki 查询不到日志"
+if curl -fsS -m 2 http://127.0.0.1:8090/healthz >/dev/null 2>&1; then
+  OPS_LOGS="$(curl -s -m 5 "http://127.0.0.1:8090/ops/logs/l3?lines=5" || true)"
+  echo "$OPS_LOGS" | grep -q '"source": "loki"' && ok "ops 日志端点走 Loki API" || fail "ops /ops/logs/l3 未走 Loki: ${OPS_LOGS:0:120}"
+else
+  echo "  （ops 代理未运行，跳过 ops-log→Loki 断言）"
+fi
 
 step "7. Prometheus + Grafana：全 target up + 指标 + dashboard"
 TARGETS="$(curl -s -m 5 "$PROM_URL/api/v1/targets" 2>/dev/null)"

@@ -4,7 +4,7 @@
 为管理后台「全局运维控制台 / 拓扑大盘」提供：
   GET  /healthz
   GET  /ops/status          L0–L5 健康探活、PID、日志尾部与 Docker 基础设施状态
-  GET  /ops/logs/{layer}    读取 .run/logs/{layer}.log 尾部
+  GET  /ops/logs/{layer}    优先查 Loki API（service 标签），Loki 不可用时回退 .run/logs/{layer}.log 尾部
   POST /ops/smoke           执行 ./scripts/smoke.sh 并以流式文本返回实时输出与退出码
 """
 from __future__ import annotations
@@ -20,12 +20,29 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, urlencode, urlparse
 
 ROOT = Path(__file__).resolve().parents[1]
 RUN_DIR = ROOT / ".run"
 LOG_DIR = RUN_DIR / "logs"
 PID_DIR = RUN_DIR / "pids"
+LOKI_URL = os.environ.get("AICODING_OPS_LOKI_URL", "http://127.0.0.1:3100").rstrip("/")
+LOKI_JOB = os.environ.get("AICODING_OPS_LOKI_JOB", "aicoding")
+
+# layer key → Loki service 标签（与 platform_bridge.log_config / logback-spring.xml 的 service 字段一致）
+LAYER_SERVICE = {
+    "l0": "l0-inference",
+    "l1": "l1-gateway",
+    "l2": "l2-agent",
+    "l3": "l3-workflow",
+    "l4": "l4-app",
+    "l5": "l5-eval",
+    "api-gateway": "api-gateway",
+    "auth-service": "auth-service",
+    "trace-service": "trace-service",
+    "storage-service": "storage-service",
+    "audit-service": "audit-service",
+}
 
 SERVICES: list[dict[str, Any]] = [
     {"key": "l0", "name": "L0 推理引擎", "port": 8000, "url": "http://127.0.0.1:8000"},
@@ -74,13 +91,15 @@ def collect_status(include_logs: int = 8) -> dict[str, Any]:
         probe = _probe(svc["url"])
         pid = _read_pid(str(svc["key"]))
         log_path = LOG_DIR / f"{svc['key']}.log"
+        log_res = _logs_for_layer(str(svc["key"]), include_logs)
         services.append(
             {
                 **svc,
                 **probe,
                 "pid": pid,
                 "log_path": str(log_path),
-                "log_tail": _tail_file(log_path, include_logs),
+                "log_source": log_res["source"],
+                "log_tail": log_res["lines"],
             }
         )
     return {
@@ -144,6 +163,49 @@ def _tail_file(path: Path, lines: int = 20) -> list[str]:
     except OSError:
         return []
     return content[-max(1, min(lines, 500)):]
+
+
+def _loki_lines(layer: str, lines: int = 40, *, timeout: float = 1.5) -> list[str]:
+    """走 Loki 官方 HTTP API 查询指定层/服务日志（LogQL: {job="aicoding",service="<svc>"}）。"""
+    service = LAYER_SERVICE.get(layer, layer)
+    if not re.fullmatch(r"[A-Za-z0-9_.-]+", service):
+        return []
+    limit = max(1, min(lines, 500))
+    now_ns = time.time_ns()
+    query = f'{{job="{LOKI_JOB}",service="{service}"}}'
+    params = urlencode({
+        "query": query,
+        "limit": limit,
+        "direction": "backward",
+        "start": now_ns - 3600 * 10**9,
+        "end": now_ns,
+    })
+    req = urllib.request.Request(f"{LOKI_URL}/loki/api/v1/query_range?{params}", method="GET")
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        payload = json.loads(resp.read().decode("utf-8"))
+    if payload.get("status") != "success":
+        return []
+    rows: list[tuple[int, str]] = []
+    for stream in payload.get("data", {}).get("result", []):
+        for ts, line in stream.get("values", []):
+            try:
+                rows.append((int(ts), str(line)))
+            except (TypeError, ValueError):
+                rows.append((0, str(line)))
+    rows.sort(key=lambda item: item[0])
+    return [line for _, line in rows[-limit:]]
+
+
+def _logs_for_layer(layer: str, lines: int = 40) -> dict[str, Any]:
+    """优先取 Loki 日志；Loki 不可用/无命中时回退本地文件（standalone 形态）。"""
+    try:
+        loki_lines = _loki_lines(layer, lines)
+        if loki_lines:
+            return {"source": "loki", "lines": loki_lines}
+    except Exception as exc:  # noqa: BLE001 - 显式降级到文件
+        print(f"[WARN] Loki 查询失败 layer={layer} error={exc}，回退文件 tail", file=sys.stderr)
+    path = LOG_DIR / f"{layer}.log"
+    return {"source": "file", "lines": _tail_file(path, lines)}
 
 
 def _docker_ps() -> list[dict[str, Any]]:
@@ -259,11 +321,18 @@ def make_handler(root: Path = ROOT):
                 if not re.fullmatch(r"[a-zA-Z0-9_-]+", layer):
                     return self._send_json(400, {"error": {"message": "非法 layer", "code": "bad_request"}})
                 lines = int((query.get("lines") or ["200"])[0] or 200)
+                log_res = _logs_for_layer(layer, lines)
                 log_path = LOG_DIR / f"{layer}.log"
-                payload = _tail_file(log_path, lines)
                 return self._send_json(
                     200,
-                    {"layer": layer, "path": str(log_path), "exists": log_path.is_file(), "lines": payload},
+                    {
+                        "layer": layer,
+                        "service": LAYER_SERVICE.get(layer, layer),
+                        "source": log_res["source"],
+                        "path": str(log_path),
+                        "exists": log_path.is_file(),
+                        "lines": log_res["lines"],
+                    },
                 )
             return self._send_json(404, {"error": {"message": f"未知路径: {path}", "code": "not_found"}})
 
