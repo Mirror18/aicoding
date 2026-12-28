@@ -38,19 +38,60 @@ public class AuditController {
     @GetMapping("/logs")
     public Map<String, Object> logs(@RequestParam(name="limit", defaultValue="100") int limit,
                                     @RequestParam(name = "actor", required = false) String actor,
-                                    @RequestParam(name = "action", required = false) String action) {
+                                    @RequestParam(name = "action", required = false) String action,
+                                    @RequestParam(name = "result", required = false) String result,
+                                    @RequestParam(name = "tenant", required = false) String tenant,
+                                    @RequestParam(name = "from", required = false) String from,
+                                    @RequestParam(name = "to", required = false) String to,
+                                    @RequestParam(name = "cursor", required = false) Long cursor) {
+        // 游标分页：cursor 为上一页最后一条 id，避免深翻页 OFFSET 扫描；total 仅首页计算。
+        StringBuilder sql = new StringBuilder("SELECT * FROM audit.logs WHERE 1=1");
+        StringBuilder countSql = new StringBuilder("SELECT COUNT(*) FROM audit.logs WHERE 1=1");
+        List<Object> args = new ArrayList<>();
+        StringBuilder cond = new StringBuilder();
+        if (actor != null) { cond.append(" AND actor_id = ?"); args.add(actor); }
+        if (action != null) { cond.append(" AND action = ?"); args.add(action); }
+        if (result != null) { cond.append(" AND result = ?"); args.add(result); }
+        if (tenant != null) { cond.append(" AND tenant_id = ?"); args.add(tenant); }
+        if (from != null) { cond.append(" AND ts >= ?::timestamptz"); args.add(from); }
+        if (to != null) { cond.append(" AND ts < ?::timestamptz"); args.add(to); }
+        List<Object> pageArgs = new ArrayList<>(args);
+        if (cursor != null) { cond.append(" AND id < ?"); pageArgs.add(cursor); }
+        sql.append(cond).append(" ORDER BY id DESC LIMIT ?"); pageArgs.add(Math.min(limit, 1000));
+        countSql.append(cond);
+        var rows = jdbc.queryForList(sql.toString(), pageArgs.toArray());
+        boolean hasMore = rows.size() >= Math.min(limit, 1000);
+        Long nextCursor = hasMore && !rows.isEmpty()
+                ? ((Number) rows.get(rows.size() - 1).get("id")).longValue() : null;
+        long total;
+        if (cursor == null) {
+            Long c = jdbc.queryForObject(countSql.toString(), Long.class, args.toArray());
+            total = c == null ? 0 : c;
+        } else {
+            total = -1; // 游标翻页时不再重复 COUNT
+        }
+        Map<String, Object> resp = new LinkedHashMap<>();
+        resp.put("total", total);
+        resp.put("has_more", hasMore);
+        resp.put("next_cursor", nextCursor);
+        resp.put("items", rows);
+        return resp;
+    }
+
+    @GetMapping("/export")
+    public String export(@RequestParam(name="limit", defaultValue="1000") int limit,
+                         @RequestParam(name = "actor", required = false) String actor,
+                         @RequestParam(name = "action", required = false) String action,
+                         @RequestParam(name = "from", required = false) String from,
+                         @RequestParam(name = "to", required = false) String to) {
         StringBuilder sql = new StringBuilder("SELECT * FROM audit.logs WHERE 1=1");
         List<Object> args = new ArrayList<>();
         if (actor != null) { sql.append(" AND actor_id = ?"); args.add(actor); }
         if (action != null) { sql.append(" AND action = ?"); args.add(action); }
-        sql.append(" ORDER BY ts DESC LIMIT ?"); args.add(limit);
+        if (from != null) { sql.append(" AND ts >= ?::timestamptz"); args.add(from); }
+        if (to != null) { sql.append(" AND ts < ?::timestamptz"); args.add(to); }
+        sql.append(" ORDER BY id DESC LIMIT ?"); args.add(Math.min(limit, 50000));
         var rows = jdbc.queryForList(sql.toString(), args.toArray());
-        return Map.of("total", rows.size(), "items", rows);
-    }
-
-    @GetMapping("/export")
-    public String export(@RequestParam(name="limit", defaultValue="1000") int limit) {
-        var rows = jdbc.queryForList("SELECT * FROM audit.logs ORDER BY ts DESC LIMIT ?", limit);
         StringBuilder sb = new StringBuilder();
         try {
             for (var row : rows) sb.append(mapper.writeValueAsString(row)).append('\n');

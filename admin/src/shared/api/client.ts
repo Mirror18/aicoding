@@ -79,7 +79,20 @@ export async function apiRequest<T = any>(
       body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
       signal: controller.signal,
     });
-    if (!resp.ok) throw await parseError(resp);
+    if (!resp.ok) {
+      // 统一 401 处理：先尝试 refresh 轮换一次，仍 401 才清登录态回登录页。
+      if (resp.status === 401 && !path.includes("/auth/api/login") && !path.includes("/auth/api/refresh")
+          && !window.location.pathname.startsWith("/login")
+          && !import.meta.env.VITE_STANDALONE_LAYER) {
+        const { refreshAuth } = await import("@/shared/auth");
+        const refreshed = await refreshAuth();
+        if (refreshed) {
+          return apiRequest<T>(base, path, { ...options, token: refreshed.access_token });
+        }
+        window.location.href = `/login?redirect=${encodeURIComponent(window.location.pathname)}`;
+      }
+      throw await parseError(resp);
+    }
     if (resp.status === 204) return undefined as T;
     const contentType = resp.headers.get("content-type") || "";
     if (contentType.includes("application/json")) return (await resp.json()) as T;

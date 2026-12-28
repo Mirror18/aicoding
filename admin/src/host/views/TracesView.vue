@@ -13,11 +13,18 @@ import TraceWaterfall, { type SpanNode } from "@/shared/components/TraceWaterfal
 import { useCredentialsStore, useEndpointsStore } from "../stores/env";
 import { useUiStore } from "../stores/ui";
 import { RouteNames } from "../router/routes.config";
+import { gatewayBase, getAccessToken } from "@/shared/auth";
 
 const router = useRouter();
 const endpoints = useEndpointsStore();
 const credentials = useCredentialsStore();
 const ui = useUiStore();
+
+// 微服务化后默认走网关 → trace-service（/api/traces/**）；standalone 直连模式仍用 L1 旧端点。
+const standalone = !!import.meta.env.VITE_STANDALONE_LAYER;
+const traceBase = standalone ? endpoints.endpoints.l1 : gatewayBase();
+const tracePath = (suffix: string) => (standalone ? `/admin/traces${suffix}` : `/api/traces${suffix}`);
+const traceToken = async () => (standalone ? credentials.credentials.l1 : await getAccessToken());
 
 const filters = ref({ trace_id: "", layer: "", status: "", kind: "", limit: 50 });
 const loading = ref(false);
@@ -51,10 +58,10 @@ async function loadEvents(resetOffset = true) {
   error.value = "";
   try {
     const data = await apiRequest<{ items: any[]; has_more: boolean; returned: number }>(
-      endpoints.endpoints.l1,
-      "/admin/traces",
+      traceBase,
+      tracePath(""),
       {
-        token: credentials.credentials.l1,
+        token: await traceToken(),
         query: {
           limit: filters.value.limit,
           offset: offset.value,
@@ -86,9 +93,9 @@ async function loadTree(traceId: string) {
   treeError.value = "";
   try {
     const data = await apiRequest<{ tree: SpanNode[]; summary: any }>(
-      endpoints.endpoints.l1,
-      `/admin/traces/${encodeURIComponent(traceId)}/tree`,
-      { token: credentials.credentials.l1 },
+      traceBase,
+      tracePath(`/${encodeURIComponent(traceId)}/tree`),
+      { token: await traceToken() },
     );
     tree.value = data.tree || [];
     summary.value = data.summary || null;

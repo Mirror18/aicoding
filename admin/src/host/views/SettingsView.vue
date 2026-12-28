@@ -82,6 +82,30 @@ function resetCredentials() {
       </div>
     </PCard>
 
+    <PCard title="平台中间件控制台（外链）" subtitle="微服务基础设施原生控制台：Nacos 配置/注册、RabbitMQ 队列、Grafana 指标面板、SeaweedFS Filer">
+      <div class="grid gap-3 md:grid-cols-2">
+        <a
+          v-for="mw in [
+            { name: 'Nacos 控制台', url: 'http://127.0.0.1:8848/nacos', desc: '服务注册发现与配置中心' },
+            { name: 'RabbitMQ 管理', url: 'http://127.0.0.1:15672', desc: '事件总线 / Outbox 投递队列' },
+            { name: 'Grafana', url: 'http://127.0.0.1:3000', desc: '指标面板（Prometheus 数据源）' },
+            { name: 'SeaweedFS Filer', url: 'http://127.0.0.1:8888', desc: '对象存储文件浏览器' },
+          ]"
+          :key="mw.name"
+          :href="mw.url"
+          target="_blank"
+          class="flex items-center justify-between rounded-md border px-3 py-2.5 text-xs transition hover:brightness-110"
+          style="border-color: var(--border); background: var(--panel2)"
+        >
+          <div>
+            <div class="font-semibold">{{ mw.name }}</div>
+            <div class="text-[10px]" style="color: var(--muted)">{{ mw.desc }}</div>
+          </div>
+          <span class="gh-mono text-[10px]" style="color: var(--accent)">{{ mw.url }}</span>
+        </a>
+      </div>
+    </PCard>
+
     <PCard title="界面状态（UI State Store）" subtitle="主题、侧栏折叠、表格密度与 Playground 调试草稿均自动持久化">
       <div class="grid gap-4 md:grid-cols-3">
         <div>

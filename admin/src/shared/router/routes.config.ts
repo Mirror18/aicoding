@@ -6,6 +6,12 @@ export const RouteNames = {
   OPERATIONS: "operations",
   SETTINGS: "settings",
 
+  USERS: "users",
+  STORAGE: "storage",
+
+  LOGIN: "login",
+  REGISTER: "register",
+
   WORKSPACE_ROOT: "workspace-root",
   WORKSPACE_RAG: "workspace-rag",
   WORKSPACE_RESEARCH: "workspace-research",

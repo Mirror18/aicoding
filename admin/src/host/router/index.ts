@@ -1,6 +1,6 @@
 import { createRouter, createWebHistory } from "vue-router";
 import { RouteNames } from "./routes.config";
-import { loadAuth } from "@/shared/auth";
+import { loadAuth, hasAnyRole } from "@/shared/auth";
 import workspaceRoutes from "@/modules/workspace/routes";
 import l0Routes from "@/modules/l0-inference/routes";
 import l1Routes from "@/modules/l1-gateway/routes";
@@ -16,8 +16,14 @@ export const hostRouter = createRouter({
     {
       path: "/login",
       name: "LOGIN",
-      component: () => import("../views/LoginView.vue"),
+      component: () => import("@/modules/auth/views/LoginView.vue"),
       meta: { title: "登录" },
+    },
+    {
+      path: "/register",
+      name: RouteNames.REGISTER,
+      component: () => import("@/modules/auth/views/RegisterView.vue"),
+      meta: { title: "注册" },
     },
     {
       path: "/",
@@ -42,16 +48,28 @@ export const hostRouter = createRouter({
       meta: { title: "AI 业务工作台" },
     },
     {
+      path: "/users",
+      name: RouteNames.USERS,
+      component: () => import("../views/UsersView.vue"),
+      meta: { title: "用户与角色管理", roles: ["admin"] },
+    },
+    {
+      path: "/storage",
+      name: RouteNames.STORAGE,
+      component: () => import("../views/StorageView.vue"),
+      meta: { title: "对象存储浏览器", roles: ["admin", "operator"] },
+    },
+    {
       path: "/audit",
       name: "AUDIT",
       component: () => import("../views/AuditView.vue"),
-      meta: { title: "审计日志" },
+      meta: { title: "审计日志", roles: ["admin", "operator"] },
     },
     {
       path: "/traces",
       name: RouteNames.TRACES,
       component: () => import("../views/TracesView.vue"),
-      meta: { title: "全链路 Trace" },
+      meta: { title: "全链路 Trace", roles: ["admin", "operator"] },
     },
     {
       path: "/ops",
@@ -107,6 +125,7 @@ export const hostRouter = createRouter({
       children: l5Routes,
       meta: { layer: "l5" },
     },
+    { path: "/forbidden", name: "FORBIDDEN", component: () => import("../views/ForbiddenView.vue"), meta: { title: "无权访问" } },
     { path: "/:pathMatch(.*)*", redirect: "/" },
   ],
 });
@@ -117,6 +136,9 @@ if (import.meta.env.VITE_AUTH_ENABLED === "true") {
   hostRouter.beforeEach((to) => {
     if (to.path === "/login") return true;
     if (!loadAuth()) return { path: "/login", query: { redirect: to.fullPath } };
+    // RBAC：路由 meta.roles 声明所需角色；不匹配则去 403 页。
+    const required = (to.meta?.roles as string[] | undefined) || undefined;
+    if (!hasAnyRole(required)) return { path: "/forbidden", query: { from: to.fullPath } };
     return true;
   });
 }

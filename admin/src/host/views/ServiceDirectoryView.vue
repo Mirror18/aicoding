@@ -5,6 +5,7 @@ import POcticon from "@/shared/primer/POcticon.vue";
 import PBadge from "@/shared/primer/PBadge.vue";
 import { useEndpointsStore, LAYER_LABELS } from "../stores/env";
 import { MODULE_MANIFESTS, type ModuleCategory } from "../router/manifest";
+import { hasAnyRole } from "@/shared/auth";
 
 const router = useRouter();
 const endpoints = useEndpointsStore();
@@ -13,6 +14,7 @@ const activeFilter = ref<"all" | ModuleCategory>("all");
 
 const filteredList = computed(() => {
   return MODULE_MANIFESTS.filter((item) => {
+    if (!hasAnyRole(item.roles)) return false;
     if (activeFilter.value !== "all" && item.category !== activeFilter.value) {
       return false;
     }

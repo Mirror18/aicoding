@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref } from "vue";
 import { apiRequest, errorMessage, streamText } from "@/shared/api/client";
+import { gatewayBase, getAccessToken } from "@/shared/auth";
 import PBadge from "@/shared/primer/PBadge.vue";
 import PButton from "@/shared/primer/PButton.vue";
 import PCard from "@/shared/primer/PCard.vue";
@@ -8,6 +9,11 @@ import PTable, { type TableColumn } from "@/shared/primer/PTable.vue";
 import { LAYER_LABELS, useEndpointsStore } from "../stores/env";
 
 const endpoints = useEndpointsStore();
+// 微服务化后 ops 优先走网关 /api/ops/**（经网关注入 Bearer）；standalone 模式仍直连 ops 代理。
+const standalone = !!import.meta.env.VITE_STANDALONE_LAYER;
+const opsBase = standalone ? endpoints.endpoints.ops : gatewayBase();
+const opsPath = (suffix: string) => (standalone ? `/ops${suffix}` : `/api/ops${suffix}`);
+const opsToken = async () => (standalone ? "" : await getAccessToken());
 const status = ref<any>(null);
 const loading = ref(false);
 const error = ref("");
@@ -32,12 +38,35 @@ async function loadStatus() {
   loading.value = true;
   error.value = "";
   try {
-    status.value = await apiRequest(endpoints.endpoints.ops, "/ops/status", { query: { logs: 12 } });
+    status.value = await apiRequest(opsBase, opsPath("/status"), { query: { logs: 12 }, token: await opsToken() });
+    void loadPlatformStats();
   } catch (err) {
     error.value = errorMessage(err);
   } finally {
     loading.value = false;
   }
+}
+
+// 平台统计（audit-service /api/platform/stats）：Outbox 积压、死信、审计/Trace 体量。
+const platformStats = ref<any>(null);
+const platformStatsError = ref("");
+async function loadPlatformStats() {
+  platformStatsError.value = "";
+  try {
+    platformStats.value = await apiRequest(gatewayBase(), "/api/platform/stats", { token: await opsToken() });
+  } catch (err) {
+    platformStatsError.value = errorMessage(err);
+  }
+}
+
+function outboxHealth(stats: any): { tone: "success" | "warning" | "danger"; label: string } {
+  if (!stats?.outbox) return { tone: "warning", label: "未知" };
+  const failed = Number(stats.outbox.failed || 0);
+  const pending = Number(stats.outbox.pending || 0);
+  if (failed > 0) return { tone: "danger", label: `异常（${failed} 条失败）` };
+  if (pending > 100) return { tone: "danger", label: `积压 ${pending} 条` };
+  if (pending > 0) return { tone: "warning", label: `处理中 ${pending} 条` };
+  return { tone: "success", label: "健康" };
 }
 
 function scrollTerm() {
@@ -54,7 +83,7 @@ async function runSmoke() {
   scrollTerm();
   try {
     await streamText(
-      `${endpoints.endpoints.ops.replace(/\/+$/, "")}/ops/smoke`,
+      `${opsBase.replace(/\/+$/, "")}${opsPath("/smoke")}`,
       (chunk) => {
         smokeOutput.value += chunk;
         scrollTerm();
@@ -86,7 +115,7 @@ onBeforeUnmount(() => window.clearInterval(timer));
       <div>
         <h2 class="gh-title">全局统一运维控制台</h2>
         <p class="gh-subtitle mt-0.5">
-          通过根目录 ops 代理（{{ endpoints.endpoints.ops }}）查看服务进程/基础设施实时状态，并一键触发
+          {{ standalone ? `通过 ops 代理（${endpoints.endpoints.ops}）` : "通过网关 /api/ops/**（统一鉴权与限流）" }}查看服务进程/基础设施实时状态，并一键触发
           <code class="gh-mono">./scripts/smoke.sh</code> 7 项冒烟验证
         </p>
       </div>
@@ -156,6 +185,56 @@ onBeforeUnmount(() => window.clearInterval(timer));
         <span>上次运行开始：{{ status.smoke.started_at || "—" }}</span>
         <span>结束：{{ status.smoke.finished_at || "—" }}</span>
         <span>退出码：{{ status.smoke.exit_code ?? "—" }}</span>
+      </div>
+    </PCard>
+
+    <PCard
+      title="平台事件链路监控"
+      subtitle="Outbox 投递积压 / 死信队列 / 审计与 Trace 体量（audit-service 只读统计）"
+    >
+      <template #actions>
+        <PButton size="sm" variant="ghost" @click="loadPlatformStats()">刷新</PButton>
+      </template>
+      <p v-if="platformStatsError" class="gh-error-box">{{ platformStatsError }}（需 platform-services 与 PG 就绪）</p>
+      <div v-if="platformStats" class="grid gap-3 md:grid-cols-4">
+        <div class="rounded-md border p-3" style="border-color: var(--border); background: var(--panel2)">
+          <div class="flex items-center justify-between">
+            <span class="gh-label">Outbox 状态</span>
+            <PBadge :tone="outboxHealth(platformStats).tone">{{ outboxHealth(platformStats).label }}</PBadge>
+          </div>
+          <div class="mt-2 space-y-0.5 text-[11px] gh-muted">
+            <div>PENDING：{{ platformStats.outbox?.pending ?? "-" }}</div>
+            <div>PUBLISHED：{{ platformStats.outbox?.published ?? "-" }}</div>
+            <div>失败：{{ platformStats.outbox?.failed ?? "-" }}</div>
+          </div>
+        </div>
+        <div class="rounded-md border p-3" style="border-color: var(--border); background: var(--panel2)">
+          <div class="flex items-center justify-between">
+            <span class="gh-label">死信队列</span>
+            <PBadge :tone="Number(platformStats.dead_letter?.total) > 0 ? 'danger' : 'success'">
+              {{ platformStats.dead_letter?.total ?? "-" }} 条
+            </PBadge>
+          </div>
+          <div class="mt-2 space-y-0.5 text-[11px] gh-muted">
+            <div v-for="d in (platformStats.dead_letter?.recent || []).slice(0, 3)" :key="d.id" class="truncate" :title="d.error">
+              #{{ d.id }} {{ d.event_type }}
+            </div>
+            <div v-if="!platformStats.dead_letter?.recent?.length">无死信</div>
+          </div>
+        </div>
+        <div class="rounded-md border p-3" style="border-color: var(--border); background: var(--panel2)">
+          <div class="gh-label">审计日志</div>
+          <div class="mt-2 space-y-0.5 text-[11px] gh-muted">
+            <div>总数：{{ platformStats.audit_count ?? "-" }}</div>
+            <div>异常结果：{{ platformStats.audit_failures ?? "-" }}</div>
+            <div>启用用户：{{ platformStats.users ?? "-" }}</div>
+          </div>
+        </div>
+        <div class="rounded-md border p-3" style="border-color: var(--border); background: var(--panel2)">
+          <div class="gh-label">Trace Span</div>
+          <div class="mt-2 text-2xl font-bold gh-mono">{{ platformStats.trace_spans ?? "-" }}</div>
+          <div class="text-[10px] gh-muted">traces.spans 总量</div>
+        </div>
       </div>
     </PCard>
   </div>

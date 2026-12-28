@@ -13,6 +13,7 @@ import {
   getManifestByRoute,
   getCategoryNav,
 } from "./router/manifest";
+import { hasAnyRole } from "@/shared/auth";
 
 const route = useRoute();
 const router = useRouter();
@@ -26,11 +27,11 @@ const currentArea = computed<"workspace" | "console" | "directory">(() => {
   return "console";
 });
 
-// 纯解耦导航集：功能区仅包含工作台，后台区仅包含管控与运维
-const workspaceNav = computed(() => getCategoryNav("workspace"));
-const consoleLayersNav = computed(() => getCategoryNav("console"));
+// 纯解耦导航集：功能区仅包含工作台，后台区仅包含管控与运维（按 RBAC 角色过滤）
+const workspaceNav = computed(() => getCategoryNav("workspace").filter((i) => hasAnyRole(i.roles)));
+const consoleLayersNav = computed(() => getCategoryNav("console").filter((i) => hasAnyRole(i.roles)));
 const observabilityNav = computed(() =>
-  getCategoryNav("observability").filter((i) => i.path !== "/directory"),
+  getCategoryNav("observability").filter((i) => i.path !== "/directory" && hasAnyRole(i.roles)),
 );
 
 function isActive(path: string) {

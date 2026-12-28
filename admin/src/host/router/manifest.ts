@@ -13,6 +13,8 @@ export interface ModuleManifest {
   icon: string;
   badge?: string;
   endpointKey?: string;
+  /** 需要任一角色才可见；缺省=所有登录用户可见。 */
+  roles?: string[];
 }
 
 export const CATEGORY_META: Record<ModuleCategory, { label: string; icon: string; prefix: string }> = {
@@ -149,10 +151,42 @@ export const MODULE_MANIFESTS: ModuleManifest[] = [
     id: "traces",
     category: "observability",
     title: "全链路分布式 Trace",
-    subtitle: "跨层 JSONL 轨迹实时倒序流、Span 调用拓扑树与甘特瀑布流",
+    subtitle: "PG traces 直写、跨层 Span 调用树、瀑布图与 JSON 导出",
     routeName: RouteNames.TRACES,
     path: "/traces",
     icon: "activity",
+    roles: ["admin", "operator"],
+  },
+  {
+    id: "users",
+    category: "observability",
+    title: "用户与角色管理",
+    subtitle: "账号创建、角色分配、租户归属与启停控制（admin 专属）",
+    routeName: RouteNames.USERS,
+    path: "/users",
+    icon: "people",
+    roles: ["admin"],
+    badge: "RBAC",
+  },
+  {
+    id: "storage",
+    category: "observability",
+    title: "对象存储浏览器",
+    subtitle: "SeaweedFS 文件上传下载、PG 元数据浏览与预签名链接",
+    routeName: RouteNames.STORAGE,
+    path: "/storage",
+    icon: "file-directory",
+    roles: ["admin", "operator"],
+  },
+  {
+    id: "audit",
+    category: "observability",
+    title: "审计日志",
+    subtitle: "登录与用户管理审计流、多维过滤、分页与 JSONL 导出",
+    routeName: "AUDIT",
+    path: "/audit",
+    icon: "shield",
+    roles: ["admin", "operator"],
   },
   {
     id: "ops",

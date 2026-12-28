@@ -2,42 +2,33 @@
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
 import POcticon from "@/shared/primer/POcticon.vue";
+import { loadAuth, type AuthState } from "@/shared/auth";
+import { authApi } from "@/modules/auth/api/auth.api";
 import { RouteNames } from "../router/routes.config";
 
 const router = useRouter();
 const isOpen = ref(false);
 
-// 模拟多用户账号池，直观呈现后续登录系统的账户切换与跳转能力
-const userProfiles = [
-  {
-    id: "u_admin",
-    name: "系统超级管理员",
-    email: "admin@aicoding.local",
-    role: "Cluster Admin",
-    tenant: "default-cluster",
-    avatarBg: "bg-blue-600",
-  },
-  {
-    id: "u_dev",
-    name: "架构开发工程师",
-    email: "developer@aicoding.local",
-    role: "AI Engineer",
-    tenant: "team-rnd",
-    avatarBg: "bg-purple-600",
-  },
-  {
-    id: "u_analyst",
-    name: "业务运营专家",
-    email: "operator@aicoding.local",
-    role: "Operator",
-    tenant: "team-growth",
-    avatarBg: "bg-emerald-600",
-  },
-];
-
-const selectedUserId = ref("u_admin");
+// 登录态：来自 auth-service 的真实账号信息；未登录时回退到访客展示。
+const auth = ref<AuthState | null>(loadAuth());
 const currentUser = computed(() => {
-  return userProfiles.find((u) => u.id === selectedUserId.value) || userProfiles[0];
+  if (!auth.value) {
+    return {
+      name: "未登录",
+      email: "-",
+      roles: [] as string[],
+      tenant: "-",
+      avatarBg: "bg-gray-600",
+    };
+  }
+  const roles = auth.value.roles || [];
+  return {
+    name: auth.value.username,
+    email: `${auth.value.username}@auth-service`,
+    roles,
+    tenant: auth.value.tenant_id || "default",
+    avatarBg: roles.includes("admin") ? "bg-blue-600" : "bg-emerald-600",
+  };
 });
 
 function toggleDropdown() {
@@ -53,8 +44,12 @@ function navigateTo(routeName: string) {
   router.push({ name: routeName });
 }
 
-function switchAccount(userId: string) {
-  selectedUserId.value = userId;
+function handleLogout() {
+  closeDropdown();
+  const refreshToken = loadAuth()?.refresh_token;
+  void authApi.logout(refreshToken); // 吊销 refresh token（静默失败不阻塞）
+  localStorage.removeItem("aicoding.admin.auth.v1");
+  window.location.href = `/login?redirect=${encodeURIComponent(window.location.pathname)}`;
 }
 
 function handleKeydown(e: KeyboardEvent) {
@@ -90,7 +85,7 @@ onBeforeUnmount(() => {
       </div>
       <div class="flex flex-col items-start leading-none hidden sm:flex">
         <span class="max-w-[110px] truncate text-[12px] font-semibold">{{ currentUser.name }}</span>
-        <span class="text-[9px] text-[var(--muted)]">{{ currentUser.role }}</span>
+        <span class="text-[9px] text-[var(--muted)]">{{ currentUser.roles[0] || "未登录" }}</span>
       </div>
       <POcticon name="chevron-down" :size="11" class="opacity-60 shrink-0" />
     </button>
@@ -131,9 +126,10 @@ onBeforeUnmount(() => {
             </div>
           </div>
           <div class="mt-2 flex items-center justify-between pt-1.5 border-t border-[var(--border-soft)]">
-            <span class="rounded px-1.5 py-0.5 text-[10px] font-semibold bg-blue-500/15 text-blue-400 border border-blue-500/20">
-              {{ currentUser.role }}
+            <span v-if="currentUser.roles.length" class="rounded px-1.5 py-0.5 text-[10px] font-semibold bg-blue-500/15 text-blue-400 border border-blue-500/20">
+              {{ currentUser.roles.join(" / ") }}
             </span>
+            <span v-else class="text-[10px] text-[var(--muted)]">访客</span>
             <span class="text-[10px] text-[var(--muted)] font-mono">{{ currentUser.tenant }}</span>
           </div>
         </div>
@@ -199,30 +195,16 @@ onBeforeUnmount(() => {
           </button>
         </div>
 
-        <!-- 3. 后续登录用户切换演示（预留登录中心切换插槽） -->
-        <div class="border-t pt-1.5 mt-1" :style="{ borderColor: 'var(--border-soft)' }">
-          <div class="px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-[var(--muted)] flex items-center justify-between">
-            <span>切换模拟身份 (登录预留)</span>
-            <span class="text-[9px] text-emerald-400">SSO Ready</span>
-          </div>
-
-          <div class="space-y-0.5">
-            <button
-              v-for="u in userProfiles"
-              :key="u.id"
-              type="button"
-              class="flex w-full items-center justify-between rounded px-2 py-1.5 text-left transition cursor-pointer hover:bg-[var(--panel2)]"
-              :style="{ background: u.id === selectedUserId ? 'var(--panel2)' : 'transparent' }"
-              @click="switchAccount(u.id)"
-            >
-              <div class="flex items-center gap-2 min-w-0">
-                <span class="h-2 w-2 rounded-full" :class="u.avatarBg" />
-                <span class="truncate text-[11px]" :class="{ 'font-bold text-[var(--accent)]': u.id === selectedUserId }">
-                  {{ u.name }} ({{ u.role }})
-                </span>
-              </div>
-              <POcticon v-if="u.id === selectedUserId" name="check" :size="12" class="text-blue-400 shrink-0" />
-            </button>
+        <!-- 3. 当前账号角色与租户（来自 auth-service JWT） -->
+        <div class="border-t pt-1.5 mt-1 px-2" :style="{ borderColor: 'var(--border-soft)' }">
+          <div class="px-0.5 pb-1 text-[10px] font-bold uppercase tracking-wider text-[var(--muted)]">账号角色</div>
+          <div class="flex flex-wrap gap-1 px-0.5">
+            <span
+              v-for="r in currentUser.roles"
+              :key="r"
+              class="rounded px-1.5 py-0.5 text-[10px] font-semibold bg-blue-500/15 text-blue-400 border border-blue-500/20"
+            >{{ r }}</span>
+            <span v-if="!currentUser.roles.length" class="text-[10px] text-[var(--muted)]">无角色信息</span>
           </div>
         </div>
 
@@ -240,7 +222,7 @@ onBeforeUnmount(() => {
           <button
             type="button"
             class="flex w-full items-center gap-2 rounded px-2.5 py-1.5 transition text-left cursor-pointer text-red-400 hover:bg-red-500/10"
-            @click="closeDropdown"
+            @click="handleLogout"
           >
             <POcticon name="sign-out" :size="13" />
             <span>注销退出登录</span>
