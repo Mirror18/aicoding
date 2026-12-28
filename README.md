@@ -4,7 +4,7 @@
 
 ## 文档导航（唯一口径入口）
 
-完整导航见 [`docs/README.md`](docs/README.md)。现行真相源（同一事实只在一处写全）：
+完整导航见 [`docs/README.md`](docs/README.md)。按图理解前后端代码结构见 [`docs/explanation/前后端架构图.md`](docs/explanation/前后端架构图.md)。现行真相源（同一事实只在一处写全）：
 
 | 主题 | 真相源 |
 |---|---|
