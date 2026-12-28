@@ -1,0 +1,940 @@
+{
+  "generated_at": "2026-12-28T09:40:48.369Z",
+  "pages": [
+    {
+      "path": "/",
+      "name": "全景微服务拓扑",
+      "file": "src/host/views/TopologyView.vue",
+      "category": "observability",
+      "roles": "all",
+      "lines": 316,
+      "calls": "../stores/env",
+      "apis": "/api/platform /api/{key}/healthz /api/ops/logs/ /admin/traces /api/l1/admin/traces",
+      "hasError": true,
+      "hasEmpty": true,
+      "hasLoading": true
+    },
+    {
+      "path": "/directory",
+      "name": "服务与功能导航目录",
+      "file": "src/host/views/ServiceDirectoryView.vue",
+      "category": "observability",
+      "roles": "all",
+      "lines": 234,
+      "calls": "../stores/env",
+      "apis": "-",
+      "hasError": false,
+      "hasEmpty": false,
+      "hasLoading": false
+    },
+    {
+      "path": "/traces",
+      "name": "全链路分布式 Trace",
+      "file": "src/host/views/TracesView.vue",
+      "category": "observability",
+      "roles": "admin,operator",
+      "lines": 318,
+      "calls": "@/shared/hooks/usePagination, ../stores/env, ../stores/ui",
+      "apis": "/api/platform /api/traces/ /admin/traces /api/traces",
+      "hasError": true,
+      "hasEmpty": true,
+      "hasLoading": true
+    },
+    {
+      "path": "/users",
+      "name": "用户与角色管理",
+      "file": "src/host/views/UsersView.vue",
+      "category": "observability",
+      "roles": "admin",
+      "lines": 251,
+      "calls": "静态/纯展示",
+      "apis": "/api/platform /api/users /api/users/",
+      "hasError": true,
+      "hasEmpty": true,
+      "hasLoading": true
+    },
+    {
+      "path": "/storage",
+      "name": "对象存储浏览器",
+      "file": "src/host/views/StorageView.vue",
+      "category": "observability",
+      "roles": "admin,operator",
+      "lines": 195,
+      "calls": "静态/纯展示",
+      "apis": "/api/platform /api/storage/objects /api/storage/objects/ /api/storage/presign",
+      "hasError": true,
+      "hasEmpty": true,
+      "hasLoading": true
+    },
+    {
+      "path": "/audit",
+      "name": "审计日志",
+      "file": "src/host/views/AuditView.vue",
+      "category": "observability",
+      "roles": "admin,operator",
+      "lines": 184,
+      "calls": "静态/纯展示",
+      "apis": "/api/platform /api/audit/logs /api/audit/export",
+      "hasError": true,
+      "hasEmpty": true,
+      "hasLoading": true
+    },
+    {
+      "path": "/ops",
+      "name": "全局运维与健康巡检",
+      "file": "src/host/views/OperationsView.vue",
+      "category": "observability",
+      "roles": "all",
+      "lines": 241,
+      "calls": "../stores/env",
+      "apis": "/api/platform /api/ops/ /api/ops /api/platform/stats",
+      "hasError": true,
+      "hasEmpty": true,
+      "hasLoading": true
+    },
+    {
+      "path": "/settings",
+      "name": "微服务端点与凭据配置",
+      "file": "src/host/views/SettingsView.vue",
+      "category": "observability",
+      "roles": "all",
+      "lines": 146,
+      "calls": "../stores/env, ../stores/ui",
+      "apis": "-",
+      "hasError": false,
+      "hasEmpty": true,
+      "hasLoading": false
+    },
+    {
+      "path": "/forbidden",
+      "name": "403 无权访问",
+      "file": "src/host/views/ForbiddenView.vue",
+      "category": "observability",
+      "roles": "all",
+      "lines": 31,
+      "calls": "静态/纯展示",
+      "apis": "-",
+      "hasError": false,
+      "hasEmpty": false,
+      "hasLoading": false
+    },
+    {
+      "path": "/login",
+      "name": "登录",
+      "file": "src/modules/auth/views/LoginView.vue",
+      "category": "auth",
+      "roles": "public",
+      "lines": 163,
+      "calls": "静态/纯展示",
+      "apis": "-",
+      "hasError": true,
+      "hasEmpty": false,
+      "hasLoading": true
+    },
+    {
+      "path": "/register",
+      "name": "注册",
+      "file": "src/modules/auth/views/RegisterView.vue",
+      "category": "auth",
+      "roles": "public",
+      "lines": 223,
+      "calls": "静态/纯展示",
+      "apis": "-",
+      "hasError": true,
+      "hasEmpty": false,
+      "hasLoading": true
+    },
+    {
+      "path": "/workspace/rag",
+      "name": "多空间 RAG 智能问答",
+      "file": "src/modules/workspace/views/RagChatView.vue",
+      "category": "workspace",
+      "roles": "all",
+      "lines": 239,
+      "calls": "静态/纯展示",
+      "apis": "-",
+      "hasError": true,
+      "hasEmpty": true,
+      "hasLoading": true
+    },
+    {
+      "path": "/workspace/research",
+      "name": "Deep Research 深度研究室",
+      "file": "src/modules/workspace/views/ResearchLabView.vue",
+      "category": "workspace",
+      "roles": "all",
+      "lines": 153,
+      "calls": "静态/纯展示",
+      "apis": "-",
+      "hasError": false,
+      "hasEmpty": true,
+      "hasLoading": true
+    },
+    {
+      "path": "/workspace/coding",
+      "name": "Coding Agent 智能编程工作台",
+      "file": "src/modules/workspace/views/CodingStudioView.vue",
+      "category": "workspace",
+      "roles": "all",
+      "lines": 215,
+      "calls": "静态/纯展示",
+      "apis": "-",
+      "hasError": false,
+      "hasEmpty": true,
+      "hasLoading": true
+    },
+    {
+      "path": "/workspace/playground",
+      "name": "模型调试游乐场",
+      "file": "src/modules/workspace/views/PlaygroundView.vue",
+      "category": "workspace",
+      "roles": "all",
+      "lines": 243,
+      "calls": "../composables/usePlayground",
+      "apis": "-",
+      "hasError": true,
+      "hasEmpty": true,
+      "hasLoading": true
+    },
+    {
+      "path": "/l0",
+      "name": "Overview",
+      "file": "src/modules/l0-inference/views/Overview.vue",
+      "category": "console",
+      "roles": "all",
+      "lines": 73,
+      "calls": "../composables/useL0",
+      "apis": "/admin/metrics /v1/models",
+      "hasError": true,
+      "hasEmpty": true,
+      "hasLoading": true
+    },
+    {
+      "path": "/l0/playground",
+      "name": "Playground",
+      "file": "src/modules/l0-inference/views/Playground.vue",
+      "category": "console",
+      "roles": "all",
+      "lines": 95,
+      "calls": "../composables/useL0",
+      "apis": "-",
+      "hasError": true,
+      "hasEmpty": false,
+      "hasLoading": true
+    },
+    {
+      "path": "/l1",
+      "name": "Overview",
+      "file": "src/modules/l1-gateway/views/Overview.vue",
+      "category": "console",
+      "roles": "all",
+      "lines": 156,
+      "calls": "静态/纯展示",
+      "apis": "/api/l1 /admin/routing",
+      "hasError": true,
+      "hasEmpty": true,
+      "hasLoading": true
+    },
+    {
+      "path": "/l1/channels",
+      "name": "Channels",
+      "file": "src/modules/l1-gateway/views/Channels.vue",
+      "category": "console",
+      "roles": "all",
+      "lines": 313,
+      "calls": "@/shared/hooks/usePagination, ../composables/useChannelManagement",
+      "apis": "-",
+      "hasError": true,
+      "hasEmpty": true,
+      "hasLoading": true
+    },
+    {
+      "path": "/l1/keys",
+      "name": "Keys",
+      "file": "src/modules/l1-gateway/views/Keys.vue",
+      "category": "console",
+      "roles": "all",
+      "lines": 139,
+      "calls": "../composables/useGateway, @/shared/hooks/usePagination",
+      "apis": "/admin/keys",
+      "hasError": true,
+      "hasEmpty": true,
+      "hasLoading": true
+    },
+    {
+      "path": "/l1/usage",
+      "name": "Usage",
+      "file": "src/modules/l1-gateway/views/Usage.vue",
+      "category": "console",
+      "roles": "all",
+      "lines": 131,
+      "calls": "../composables/useUsageDetails",
+      "apis": "/admin/usage /admin/costs",
+      "hasError": true,
+      "hasEmpty": true,
+      "hasLoading": true
+    },
+    {
+      "path": "/l2",
+      "name": "Debugger",
+      "file": "src/modules/l2-agent/views/Debugger.vue",
+      "category": "console",
+      "roles": "all",
+      "lines": 78,
+      "calls": "../composables/useL2Runs",
+      "apis": "/v1/runs",
+      "hasError": true,
+      "hasEmpty": true,
+      "hasLoading": true
+    },
+    {
+      "path": "/l2/runs",
+      "name": "Runs",
+      "file": "src/modules/l2-agent/views/Runs.vue",
+      "category": "console",
+      "roles": "all",
+      "lines": 71,
+      "calls": "../composables/useL2Runs",
+      "apis": "/v1/runs",
+      "hasError": true,
+      "hasEmpty": true,
+      "hasLoading": true
+    },
+    {
+      "path": "/l2/mcp",
+      "name": "McpTools",
+      "file": "src/modules/l2-agent/views/McpTools.vue",
+      "category": "console",
+      "roles": "all",
+      "lines": 175,
+      "calls": "../composables/useMcpTools",
+      "apis": "/api/l2 /admin/mcp/tools/",
+      "hasError": true,
+      "hasEmpty": true,
+      "hasLoading": true
+    },
+    {
+      "path": "/l3",
+      "name": "Runs",
+      "file": "src/modules/l3-workflow/views/Runs.vue",
+      "category": "console",
+      "roles": "all",
+      "lines": 123,
+      "calls": "@/shared/hooks/usePagination, ../composables/useRuns",
+      "apis": "/api/l3 /v1/runs",
+      "hasError": true,
+      "hasEmpty": true,
+      "hasLoading": true
+    },
+    {
+      "path": "/l3/workflows",
+      "name": "Workflows",
+      "file": "src/modules/l3-workflow/views/Workflows.vue",
+      "category": "console",
+      "roles": "all",
+      "lines": 69,
+      "calls": "../composables/useWorkflows",
+      "apis": "/v1/workflows",
+      "hasError": true,
+      "hasEmpty": true,
+      "hasLoading": true
+    },
+    {
+      "path": "/l3/approvals",
+      "name": "Approvals",
+      "file": "src/modules/l3-workflow/views/Approvals.vue",
+      "category": "console",
+      "roles": "all",
+      "lines": 97,
+      "calls": "../composables/useWorkflows",
+      "apis": "-",
+      "hasError": true,
+      "hasEmpty": true,
+      "hasLoading": true
+    },
+    {
+      "path": "/l3/schedules",
+      "name": "Schedules",
+      "file": "src/modules/l3-workflow/views/Schedules.vue",
+      "category": "console",
+      "roles": "all",
+      "lines": 81,
+      "calls": "../composables/useWorkflows",
+      "apis": "/v1/schedules",
+      "hasError": true,
+      "hasEmpty": true,
+      "hasLoading": true
+    },
+    {
+      "path": "/l4",
+      "name": "Spaces",
+      "file": "src/modules/l4-knowledge/views/Spaces.vue",
+      "category": "console",
+      "roles": "all",
+      "lines": 172,
+      "calls": "../composables/useKnowledge, @/shared/hooks/usePagination",
+      "apis": "/v1/spaces/{id}/reindex /v1/spaces",
+      "hasError": true,
+      "hasEmpty": true,
+      "hasLoading": true
+    },
+    {
+      "path": "/l4/rag",
+      "name": "RagInspector",
+      "file": "src/modules/l4-knowledge/views/RagInspector.vue",
+      "category": "console",
+      "roles": "all",
+      "lines": 116,
+      "calls": "../composables/useRagInspector",
+      "apis": "/v1/spaces/search /v1/apps/rag/query",
+      "hasError": true,
+      "hasEmpty": true,
+      "hasLoading": true
+    },
+    {
+      "path": "/l4/tasks",
+      "name": "Tasks",
+      "file": "src/modules/l4-knowledge/views/Tasks.vue",
+      "category": "console",
+      "roles": "all",
+      "lines": 151,
+      "calls": "../composables/useKnowledge, @/shared/hooks/usePagination",
+      "apis": "/v1/tasks",
+      "hasError": true,
+      "hasEmpty": true,
+      "hasLoading": true
+    },
+    {
+      "path": "/l5",
+      "name": "Radar",
+      "file": "src/modules/l5-eval/views/Radar.vue",
+      "category": "console",
+      "roles": "all",
+      "lines": 197,
+      "calls": "../composables/useEval",
+      "apis": "-",
+      "hasError": true,
+      "hasEmpty": true,
+      "hasLoading": true
+    },
+    {
+      "path": "/l5/baseline",
+      "name": "Baseline",
+      "file": "src/modules/l5-eval/views/Baseline.vue",
+      "category": "console",
+      "roles": "all",
+      "lines": 165,
+      "calls": "../composables/useEval",
+      "apis": "-",
+      "hasError": true,
+      "hasEmpty": true,
+      "hasLoading": true
+    }
+  ],
+  "endpoints": [
+    {
+      "file": "src/modules/auth/api/auth.api.ts",
+      "method": "POST",
+      "path": "/auth/api/login",
+      "layer": "auth",
+      "style": "apiRequest"
+    },
+    {
+      "file": "src/modules/auth/api/auth.api.ts",
+      "method": "POST",
+      "path": "/auth/api/logout",
+      "layer": "auth",
+      "style": "apiRequest"
+    },
+    {
+      "file": "src/modules/auth/api/auth.api.ts",
+      "method": "POST",
+      "path": "/auth/api/register",
+      "layer": "auth",
+      "style": "apiRequest"
+    },
+    {
+      "file": "src/modules/l0-inference/api/l0.api.ts",
+      "method": "GET",
+      "path": "/admin/metrics",
+      "layer": "l0",
+      "style": "moduleApi"
+    },
+    {
+      "file": "src/modules/l0-inference/api/l0.api.ts",
+      "method": "GET",
+      "path": "/v1/models",
+      "layer": "l0",
+      "style": "moduleApi"
+    },
+    {
+      "file": "src/modules/l1-gateway/api/l1.api.ts",
+      "method": "GET",
+      "path": "/admin/backend-presets",
+      "layer": "l1",
+      "style": "moduleApi"
+    },
+    {
+      "file": "src/modules/l1-gateway/api/l1.api.ts",
+      "method": "GET",
+      "path": "/admin/backends",
+      "layer": "l1",
+      "style": "moduleApi"
+    },
+    {
+      "file": "src/modules/l1-gateway/api/l1.api.ts",
+      "method": "GET",
+      "path": "/admin/keys",
+      "layer": "l1",
+      "style": "moduleApi"
+    },
+    {
+      "file": "src/modules/l1-gateway/api/l1.api.ts",
+      "method": "POST",
+      "path": "/admin/keys",
+      "layer": "l1",
+      "style": "moduleApi"
+    },
+    {
+      "file": "src/modules/l1-gateway/api/l1.api.ts",
+      "method": "PATCH",
+      "path": "/admin/keys/{}",
+      "layer": "l1",
+      "style": "moduleApi"
+    },
+    {
+      "file": "src/modules/l1-gateway/api/l1.api.ts",
+      "method": "DELETE",
+      "path": "/admin/keys/{}",
+      "layer": "l1",
+      "style": "moduleApi"
+    },
+    {
+      "file": "src/modules/l1-gateway/api/l1.api.ts",
+      "method": "GET",
+      "path": "/admin/routing",
+      "layer": "l1",
+      "style": "moduleApi"
+    },
+    {
+      "file": "src/modules/l1-gateway/api/l1.api.ts",
+      "method": "PATCH",
+      "path": "/admin/routing",
+      "layer": "l1",
+      "style": "moduleApi"
+    },
+    {
+      "file": "src/modules/l1-gateway/api/l1.api.ts",
+      "method": "GET",
+      "path": "/admin/usage",
+      "layer": "l1",
+      "style": "moduleApi"
+    },
+    {
+      "file": "src/modules/l2-agent/api/l2.api.ts",
+      "method": "GET",
+      "path": "/admin/mcp/tools",
+      "layer": "l2",
+      "style": "moduleApi"
+    },
+    {
+      "file": "src/modules/l2-agent/api/l2.api.ts",
+      "method": "GET",
+      "path": "/v1/runs",
+      "layer": "l2",
+      "style": "moduleApi"
+    },
+    {
+      "file": "src/modules/l2-agent/api/l2.api.ts",
+      "method": "POST",
+      "path": "/v1/runs",
+      "layer": "l2",
+      "style": "moduleApi"
+    },
+    {
+      "file": "src/modules/l2-agent/api/l2.api.ts",
+      "method": "GET",
+      "path": "/v1/runs/{}",
+      "layer": "l2",
+      "style": "moduleApi"
+    },
+    {
+      "file": "src/modules/l2-agent/api/l2.api.ts",
+      "method": "POST",
+      "path": "/v1/runs/{}/cancel",
+      "layer": "l2",
+      "style": "moduleApi"
+    },
+    {
+      "file": "src/modules/l3-workflow/api/l3.api.ts",
+      "method": "GET",
+      "path": "/v1/runs",
+      "layer": "l3",
+      "style": "moduleApi"
+    },
+    {
+      "file": "src/modules/l3-workflow/api/l3.api.ts",
+      "method": "GET",
+      "path": "/v1/runs/{}",
+      "layer": "l3",
+      "style": "moduleApi"
+    },
+    {
+      "file": "src/modules/l3-workflow/api/l3.api.ts",
+      "method": "POST",
+      "path": "/v1/runs/{}/approvals/{}",
+      "layer": "l3",
+      "style": "moduleApi"
+    },
+    {
+      "file": "src/modules/l3-workflow/api/l3.api.ts",
+      "method": "POST",
+      "path": "/v1/runs/{}/cancel",
+      "layer": "l3",
+      "style": "moduleApi"
+    },
+    {
+      "file": "src/modules/l3-workflow/api/l3.api.ts",
+      "method": "POST",
+      "path": "/v1/runs/{}/resume",
+      "layer": "l3",
+      "style": "moduleApi"
+    },
+    {
+      "file": "src/modules/l3-workflow/api/l3.api.ts",
+      "method": "GET",
+      "path": "/v1/runs/{}/timeline",
+      "layer": "l3",
+      "style": "moduleApi"
+    },
+    {
+      "file": "src/modules/l3-workflow/api/l3.api.ts",
+      "method": "GET",
+      "path": "/v1/schedules",
+      "layer": "l3",
+      "style": "moduleApi"
+    },
+    {
+      "file": "src/modules/l3-workflow/api/l3.api.ts",
+      "method": "POST",
+      "path": "/v1/schedules",
+      "layer": "l3",
+      "style": "moduleApi"
+    },
+    {
+      "file": "src/modules/l3-workflow/api/l3.api.ts",
+      "method": "POST",
+      "path": "/v1/schedules/{}/{}",
+      "layer": "l3",
+      "style": "moduleApi"
+    },
+    {
+      "file": "src/modules/l3-workflow/api/l3.api.ts",
+      "method": "GET",
+      "path": "/v1/workflows",
+      "layer": "l3",
+      "style": "moduleApi"
+    },
+    {
+      "file": "src/modules/l3-workflow/api/l3.api.ts",
+      "method": "POST",
+      "path": "/v1/workflows",
+      "layer": "l3",
+      "style": "moduleApi"
+    },
+    {
+      "file": "src/modules/l3-workflow/api/l3.api.ts",
+      "method": "GET",
+      "path": "/v1/workflows/{}",
+      "layer": "l3",
+      "style": "moduleApi"
+    },
+    {
+      "file": "src/modules/l3-workflow/api/l3.api.ts",
+      "method": "POST",
+      "path": "/v1/workflows/{}/runs",
+      "layer": "l3",
+      "style": "moduleApi"
+    },
+    {
+      "file": "src/modules/l4-knowledge/api/l4.api.ts",
+      "method": "POST",
+      "path": "/v1/apps/rag/query",
+      "layer": "l4",
+      "style": "moduleApi"
+    },
+    {
+      "file": "src/modules/l4-knowledge/api/l4.api.ts",
+      "method": "GET",
+      "path": "/v1/spaces",
+      "layer": "l4",
+      "style": "moduleApi"
+    },
+    {
+      "file": "src/modules/l4-knowledge/api/l4.api.ts",
+      "method": "POST",
+      "path": "/v1/spaces",
+      "layer": "l4",
+      "style": "moduleApi"
+    },
+    {
+      "file": "src/modules/l4-knowledge/api/l4.api.ts",
+      "method": "DELETE",
+      "path": "/v1/spaces/{}",
+      "layer": "l4",
+      "style": "moduleApi"
+    },
+    {
+      "file": "src/modules/l4-knowledge/api/l4.api.ts",
+      "method": "POST",
+      "path": "/v1/spaces/{}/documents",
+      "layer": "l4",
+      "style": "moduleApi"
+    },
+    {
+      "file": "src/modules/l4-knowledge/api/l4.api.ts",
+      "method": "POST",
+      "path": "/v1/spaces/{}/mount-directory",
+      "layer": "l4",
+      "style": "moduleApi"
+    },
+    {
+      "file": "src/modules/l4-knowledge/api/l4.api.ts",
+      "method": "POST",
+      "path": "/v1/spaces/{}/reindex",
+      "layer": "l4",
+      "style": "moduleApi"
+    },
+    {
+      "file": "src/modules/l4-knowledge/api/l4.api.ts",
+      "method": "POST",
+      "path": "/v1/spaces/search",
+      "layer": "l4",
+      "style": "moduleApi"
+    },
+    {
+      "file": "src/modules/l4-knowledge/api/l4.api.ts",
+      "method": "GET",
+      "path": "/v1/tasks",
+      "layer": "l4",
+      "style": "moduleApi"
+    },
+    {
+      "file": "src/modules/l4-knowledge/api/l4.api.ts",
+      "method": "GET",
+      "path": "/v1/tasks/{}",
+      "layer": "l4",
+      "style": "moduleApi"
+    },
+    {
+      "file": "src/modules/l4-knowledge/api/l4.api.ts",
+      "method": "POST",
+      "path": "/v1/tasks/{}/cancel",
+      "layer": "l4",
+      "style": "moduleApi"
+    },
+    {
+      "file": "src/modules/l4-knowledge/api/l4.api.ts",
+      "method": "GET",
+      "path": "/v1/tasks/{}/events/history",
+      "layer": "l4",
+      "style": "moduleApi"
+    },
+    {
+      "file": "src/modules/l4-knowledge/api/l4.api.ts",
+      "method": "GET",
+      "path": "/v1/tasks/{}/steps",
+      "layer": "l4",
+      "style": "moduleApi"
+    },
+    {
+      "file": "src/modules/l5-eval/api/l5.api.ts",
+      "method": "GET",
+      "path": "/baseline",
+      "layer": "l5",
+      "style": "moduleApi"
+    },
+    {
+      "file": "src/modules/l5-eval/api/l5.api.ts",
+      "method": "GET",
+      "path": "/baseline/diff",
+      "layer": "l5",
+      "style": "moduleApi"
+    },
+    {
+      "file": "src/modules/l5-eval/api/l5.api.ts",
+      "method": "POST",
+      "path": "/baseline/promote",
+      "layer": "l5",
+      "style": "moduleApi"
+    },
+    {
+      "file": "src/modules/l5-eval/api/l5.api.ts",
+      "method": "GET",
+      "path": "/reports",
+      "layer": "l5",
+      "style": "moduleApi"
+    },
+    {
+      "file": "src/modules/workspace/api.ts",
+      "method": "POST",
+      "path": "/v1/apps/coding/{}/review",
+      "layer": "l4",
+      "style": "workspaceApi"
+    },
+    {
+      "file": "src/modules/workspace/api.ts",
+      "method": "POST",
+      "path": "/v1/apps/coding/tasks",
+      "layer": "l4",
+      "style": "workspaceApi"
+    },
+    {
+      "file": "src/modules/workspace/api.ts",
+      "method": "GET",
+      "path": "/v1/apps/coding/tasks/{}/files/{}",
+      "layer": "l4",
+      "style": "workspaceApi"
+    },
+    {
+      "file": "src/modules/workspace/api.ts",
+      "method": "GET",
+      "path": "/v1/apps/coding/tasks/{}/patches",
+      "layer": "l4",
+      "style": "workspaceApi"
+    },
+    {
+      "file": "src/modules/workspace/api.ts",
+      "method": "POST",
+      "path": "/v1/apps/rag/query",
+      "layer": "l4",
+      "style": "workspaceApi"
+    },
+    {
+      "file": "src/modules/workspace/api.ts",
+      "method": "POST",
+      "path": "/v1/apps/rag/threads",
+      "layer": "l4",
+      "style": "workspaceApi"
+    },
+    {
+      "file": "src/modules/workspace/api.ts",
+      "method": "GET",
+      "path": "/v1/apps/rag/threads",
+      "layer": "l4",
+      "style": "workspaceApi"
+    },
+    {
+      "file": "src/modules/workspace/api.ts",
+      "method": "GET",
+      "path": "/v1/apps/rag/threads/{}/messages",
+      "layer": "l4",
+      "style": "workspaceApi"
+    },
+    {
+      "file": "src/modules/workspace/api.ts",
+      "method": "POST",
+      "path": "/v1/apps/research/tasks",
+      "layer": "l4",
+      "style": "workspaceApi"
+    },
+    {
+      "file": "src/modules/workspace/api.ts",
+      "method": "GET",
+      "path": "/v1/spaces",
+      "layer": "l4",
+      "style": "workspaceApi"
+    },
+    {
+      "file": "src/modules/workspace/api.ts",
+      "method": "POST",
+      "path": "/v1/spaces",
+      "layer": "l4",
+      "style": "workspaceApi"
+    },
+    {
+      "file": "src/modules/workspace/api.ts",
+      "method": "DELETE",
+      "path": "/v1/spaces/{}",
+      "layer": "l4",
+      "style": "workspaceApi"
+    },
+    {
+      "file": "src/modules/workspace/api.ts",
+      "method": "POST",
+      "path": "/v1/spaces/{}/documents",
+      "layer": "l4",
+      "style": "workspaceApi"
+    },
+    {
+      "file": "src/modules/workspace/api.ts",
+      "method": "POST",
+      "path": "/v1/spaces/{}/mount-directory",
+      "layer": "l4",
+      "style": "workspaceApi"
+    },
+    {
+      "file": "src/modules/workspace/api.ts",
+      "method": "POST",
+      "path": "/v1/spaces/search",
+      "layer": "l4",
+      "style": "workspaceApi"
+    },
+    {
+      "file": "src/modules/workspace/api.ts",
+      "method": "GET",
+      "path": "/v1/system/info",
+      "layer": "l4",
+      "style": "workspaceApi"
+    },
+    {
+      "file": "src/modules/workspace/api.ts",
+      "method": "POST",
+      "path": "/v1/tasks",
+      "layer": "l4",
+      "style": "workspaceApi"
+    },
+    {
+      "file": "src/modules/workspace/api.ts",
+      "method": "GET",
+      "path": "/v1/tasks",
+      "layer": "l4",
+      "style": "workspaceApi"
+    },
+    {
+      "file": "src/modules/workspace/api.ts",
+      "method": "GET",
+      "path": "/v1/tasks/{}",
+      "layer": "l4",
+      "style": "workspaceApi"
+    },
+    {
+      "file": "src/modules/workspace/api.ts",
+      "method": "POST",
+      "path": "/v1/tasks/{}/cancel",
+      "layer": "l4",
+      "style": "workspaceApi"
+    },
+    {
+      "file": "src/modules/workspace/api.ts",
+      "method": "GET",
+      "path": "/v1/tasks/{}/events/history",
+      "layer": "l4",
+      "style": "workspaceApi"
+    },
+    {
+      "file": "src/modules/workspace/api.ts",
+      "method": "GET",
+      "path": "/v1/tasks/{}/steps",
+      "layer": "l4",
+      "style": "workspaceApi"
+    },
+    {
+      "file": "src/modules/workspace/api/workspace.api.ts",
+      "method": "GET",
+      "path": "/v1/models",
+      "layer": "gateway",
+      "style": "moduleApi"
+    }
+  ]
+}

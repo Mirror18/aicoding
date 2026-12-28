@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref } from "vue";
-import { errorMessage } from "@/shared/api/client";
 import PBadge from "@/shared/primer/PBadge.vue";
 import PButton from "@/shared/primer/PButton.vue";
 import PCard from "@/shared/primer/PCard.vue";
 import PTable, { type TableColumn } from "@/shared/primer/PTable.vue";
 import { PDrawer, PSchemaForm } from "@/shared/widgets";
 import { useMcpTools, type McpToolDto } from "../composables/useMcpTools";
+import { l2Api } from "../api/l2.api";
 
 const { servers, tools, loading, error, connectedCount, loadTools, probeTool } = useMcpTools();
 
@@ -48,7 +48,7 @@ async function runProbe() {
     const tool = probeTarget.value;
     probeResult.value = await probeTool(tool.server, tool.tool, probeArgs.value);
   } catch (err) {
-    probeResult.value = { error: errorMessage(err) };
+    probeResult.value = { error: l2Api.errorMessage(err) };
   } finally {
     probing.value = false;
   }

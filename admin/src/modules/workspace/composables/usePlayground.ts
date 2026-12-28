@@ -39,19 +39,21 @@ export function usePlayground() {
     targetEndpoint.value === "l1" ? "L1 网关 (:8100)" : "L0 引擎 (:8000)",
   );
 
-  async function loadModels() {
+  const loadModels = async () => {
     loadingModels.value = true;
     try {
       const data = await api.listModels(targetEndpoint.value);
       models.value = (data.data || []).map((m: any) => m.id);
       if (!selectedModel.value && models.value.length > 0) selectedModel.value = models.value[0];
     } catch {
+      // 网关 401 / 下游离线时回退默认模型并给出可见提示，避免高频轮询刷屏
       models.value = ["qwen3-0.6b"];
       if (!selectedModel.value) selectedModel.value = "qwen3-0.6b";
+      streamError.value = "模型列表加载失败，已回退默认模型；请检查登录态或目标端点连通性。";
     } finally {
       loadingModels.value = false;
     }
-  }
+  };
 
   function handleEndpointChange() {
     void loadModels();

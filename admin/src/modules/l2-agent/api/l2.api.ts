@@ -2,6 +2,23 @@
 import { createModuleApi } from "@/shared/api/createModuleApi";
 import { errorMessage } from "@/shared/api/client";
 
+export interface McpServerDto {
+  name: string;
+  transport: string;
+  connected: boolean;
+  unavailable?: boolean;
+  enabled?: boolean;
+  sandbox?: boolean;
+}
+
+export interface McpToolDto {
+  canonical_name: string;
+  server: string;
+  tool: string;
+  description?: string;
+  parameters?: Record<string, any>;
+}
+
 const api = createModuleApi("l2");
 
 export const l2Api = {
@@ -11,4 +28,5 @@ export const l2Api = {
   cancelRun: (runId: string) => api.post(`/v1/runs/${encodeURIComponent(runId)}/cancel`),
   listMcpTools: () => api.get("/admin/mcp/tools"),
   errorMessage,
+  raw: (path: string, opts: Record<string, any> = {}) => api.client.request(path, opts),
 };

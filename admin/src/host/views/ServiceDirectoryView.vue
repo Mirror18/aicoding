@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import { useRouter } from "vue-router";
+import { RouteNames } from "../router/routes.config";
 import POcticon from "@/shared/primer/POcticon.vue";
 import PBadge from "@/shared/primer/PBadge.vue";
 import { useEndpointsStore, LAYER_LABELS } from "../stores/env";
@@ -113,7 +114,7 @@ function go(item: (typeof MODULE_MANIFESTS)[0]) {
         <button
           type="button"
           class="gh-btn gh-btn-sm"
-          @click="router.push('/workspace/rag')"
+          @click="router.push({ name: RouteNames.WORKSPACE_RAG })"
         >
           直接进入工作台
         </button>
@@ -157,7 +158,7 @@ function go(item: (typeof MODULE_MANIFESTS)[0]) {
         <button
           type="button"
           class="gh-btn gh-btn-sm"
-          @click="router.push('/l1')"
+          @click="router.push({ name: RouteNames.CONSOLE_L1 })"
         >
           进入网关管控
         </button>

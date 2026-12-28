@@ -81,15 +81,11 @@ export async function apiRequest<T = any>(
     });
     if (!resp.ok) {
       // 统一 401 处理：先尝试 refresh 轮换一次，仍 401 才清登录态回登录页。
-      if (resp.status === 401 && !path.includes("/auth/api/login") && !path.includes("/auth/api/refresh")
-          && !window.location.pathname.startsWith("/login")
-          && !import.meta.env.VITE_STANDALONE_LAYER) {
-        const { refreshAuth } = await import("@/shared/auth");
-        const refreshed = await refreshAuth();
+      if (resp.status === 401) {
+        const refreshed = await tryRefreshToken(path);
         if (refreshed) {
-          return apiRequest<T>(base, path, { ...options, token: refreshed.access_token });
+          return apiRequest<T>(base, path, { ...options, token: refreshed });
         }
-        window.location.href = `/login?redirect=${encodeURIComponent(window.location.pathname)}`;
       }
       throw await parseError(resp);
     }
@@ -115,88 +111,161 @@ export interface SSEHandlers {
   onRaw?: (data: string) => void;
 }
 
-/** POST 请求并解析 SSE（`data: {...}\\n\\n` / `data: [DONE]`），返回完整文本日志。 */
+/** 401 时尝试 refresh 轮换一次，返回可用于重试的新 token；不适用时返回 null。 */
+async function tryRefreshToken(path: string): Promise<string | null> {
+  if (path.includes("/auth/api/login") || path.includes("/auth/api/refresh")
+      || window.location.pathname.startsWith("/login")
+      || import.meta.env.VITE_STANDALONE_LAYER) return null;
+  const { refreshAuth } = await import("@/shared/auth");
+  const refreshed = await refreshAuth();
+  if (!refreshed) {
+    window.location.href = `/login?redirect=${encodeURIComponent(window.location.pathname)}`;
+    return null;
+  }
+  return refreshed.access_token;
+}
+
+function injectAuthHeaders(headers: Record<string, string>, token?: string) {
+  if (token) headers["Authorization"] = `Bearer ${token}`;
+}
+
+/** POST 请求并解析 SSE（`data: {...}\n\n` / `data: [DONE]`），支持 401 刷新与超时。 */
 export async function streamSSE(
   base: string,
   path: string,
   body: unknown,
   handlers: SSEHandlers,
-  options: { token?: string; signal?: AbortSignal } = {},
+  options: { token?: string; signal?: AbortSignal; timeoutMs?: number } = {},
 ): Promise<void> {
-  const headers: Record<string, string> = { "Content-Type": "application/json", Accept: "text/event-stream" };
-  if (options.token) headers["Authorization"] = `Bearer ${options.token}`;
-  const resp = await fetch(buildUrl(base, path), {
-    method: "POST",
-    headers,
-    body: JSON.stringify(body),
-    signal: options.signal,
-  });
-  if (!resp.ok) throw await parseError(resp);
-  if (!resp.body) throw new ApiError(500, "响应不支持流式读取", "stream_unsupported");
-  const reader = resp.body.getReader();
-  const decoder = new TextDecoder();
-  let buffer = "";
-  let finished = false;
-  const flushEvent = (rawEvent: string) => {
-    const dataLines = rawEvent
-      .split("\n")
-      .filter((line) => line.startsWith("data:"))
-      .map((line) => line.slice(5).trim());
-    if (!dataLines.length) return;
-    const data = dataLines.join("\n");
-    if (data === "[DONE]") {
-      finished = true;
-      handlers.onDone?.();
-      return;
-    }
-    try {
-      handlers.onEvent(JSON.parse(data));
-    } catch {
-      handlers.onRaw?.(data);
-    }
-  };
-  while (true) {
-    const { value, done } = await reader.read();
-    if (done) break;
-    buffer += decoder.decode(value, { stream: true }).replace(/\r\n/g, "\n");
-    let idx = buffer.indexOf("\n\n");
-    while (idx >= 0) {
-      const rawEvent = buffer.slice(0, idx);
-      buffer = buffer.slice(idx + 2);
-      flushEvent(rawEvent);
-      idx = buffer.indexOf("\n\n");
-    }
+  const timeoutMs = options.timeoutMs ?? 300000;
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), timeoutMs);
+  const abortHandler = () => controller.abort();
+  if (options.signal) {
+    if (options.signal.aborted) controller.abort();
+    else options.signal.addEventListener("abort", abortHandler, { once: true });
   }
-  if (buffer.trim()) flushEvent(buffer);
-  if (!finished) handlers.onDone?.();
+  const headers: Record<string, string> = { "Content-Type": "application/json", Accept: "text/event-stream" };
+  injectAuthHeaders(headers, options.token);
+  const fullUrl = buildUrl(base, path);
+  try {
+    let resp = await fetch(fullUrl, {
+      method: "POST",
+      headers,
+      body: JSON.stringify(body),
+      signal: controller.signal,
+    });
+    if (resp.status === 401) {
+      const refreshed = await tryRefreshToken(path);
+      if (refreshed) {
+        injectAuthHeaders(headers, refreshed);
+        resp = await fetch(fullUrl, { method: "POST", headers, body: JSON.stringify(body), signal: controller.signal });
+      }
+    }
+    if (!resp.ok) throw await parseError(resp);
+    if (!resp.body) throw new ApiError(500, "响应不支持流式读取", "stream_unsupported");
+    const reader = resp.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    let finished = false;
+    const flushEvent = (rawEvent: string) => {
+      const dataLines = rawEvent
+        .split("\n")
+        .filter((line) => line.startsWith("data:"))
+        .map((line) => line.slice(5).trim());
+      if (!dataLines.length) return;
+      const data = dataLines.join("\n");
+      if (data === "[DONE]") {
+        finished = true;
+        handlers.onDone?.();
+        return;
+      }
+      try {
+        handlers.onEvent(JSON.parse(data));
+      } catch {
+        handlers.onRaw?.(data);
+      }
+    };
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true }).replace(/\r\n/g, "\n");
+      let idx = buffer.indexOf("\n\n");
+      while (idx >= 0) {
+        const rawEvent = buffer.slice(0, idx);
+        buffer = buffer.slice(idx + 2);
+        flushEvent(rawEvent);
+        idx = buffer.indexOf("\n\n");
+      }
+    }
+    if (buffer.trim()) flushEvent(buffer);
+    if (!finished) handlers.onDone?.();
+  } catch (err) {
+    if (err instanceof ApiError) throw err;
+    if ((err as Error)?.name === "AbortError") {
+      throw new ApiError(408, `流式请求超时（${timeoutMs}ms）：${path}`, "timeout");
+    }
+    throw new ApiError(0, `网络错误：${(err as Error)?.message || err}`, "network_error");
+  } finally {
+    window.clearTimeout(timer);
+    options.signal?.removeEventListener("abort", abortHandler);
+  }
 }
 
-/** POST 并流式读取纯文本输出（用于 ops smoke 终端日志）。 */
+/** POST 并流式读取纯文本输出（用于 ops smoke 终端日志），支持 401 刷新与超时。 */
 export async function streamText(
   url: string,
   onChunk: (text: string) => void,
-  options: { method?: string; body?: unknown; signal?: AbortSignal; headers?: Record<string, string> } = {},
+  options: { method?: string; body?: unknown; signal?: AbortSignal; headers?: Record<string, string>; timeoutMs?: number } = {},
 ): Promise<void> {
-  const resp = await fetch(url, {
-    method: options.method || "POST",
-    headers: {
-      ...(options.body !== undefined ? { "Content-Type": "application/json" } : {}),
-      ...(options.headers || {}),
-    },
-    body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
-    signal: options.signal,
-  });
-  if (!resp.ok) throw await parseError(resp);
-  if (!resp.body) {
-    onChunk(await resp.text());
-    return;
+  const timeoutMs = options.timeoutMs ?? 300000;
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), timeoutMs);
+  const abortHandler = () => controller.abort();
+  if (options.signal) {
+    if (options.signal.aborted) controller.abort();
+    else options.signal.addEventListener("abort", abortHandler, { once: true });
   }
-  const reader = resp.body.getReader();
-  const decoder = new TextDecoder();
-  while (true) {
-    const { value, done } = await reader.read();
-    if (done) break;
-    onChunk(decoder.decode(value, { stream: true }));
+  const headers: Record<string, string> = {
+    ...(options.body !== undefined ? { "Content-Type": "application/json" } : {}),
+    ...(options.headers || {}),
+  };
+  const send = () => fetch(url, {
+    method: options.method || "POST",
+    headers,
+    body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+    signal: controller.signal,
+  });
+  try {
+    let resp = await send();
+    if (resp.status === 401) {
+      const refreshed = await tryRefreshToken(url);
+      if (refreshed) {
+        injectAuthHeaders(headers, refreshed);
+        resp = await send();
+      }
+    }
+    if (!resp.ok) throw await parseError(resp);
+    if (!resp.body) {
+      onChunk(await resp.text());
+      return;
+    }
+    const reader = resp.body.getReader();
+    const decoder = new TextDecoder();
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      onChunk(decoder.decode(value, { stream: true }));
+    }
+  } catch (err) {
+    if (err instanceof ApiError) throw err;
+    if ((err as Error)?.name === "AbortError") {
+      throw new ApiError(408, `流式请求超时（${timeoutMs}ms）：${url}`, "timeout");
+    }
+    throw new ApiError(0, `网络错误：${(err as Error)?.message || err}`, "network_error");
+  } finally {
+    window.clearTimeout(timer);
+    options.signal?.removeEventListener("abort", abortHandler);
   }
 }
 

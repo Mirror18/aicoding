@@ -1,31 +1,14 @@
 <script setup lang="ts">
-import { onMounted, ref } from "vue";
-import { apiRequest, errorMessage } from "@/shared/api/client";
 import PButton from "@/shared/primer/PButton.vue";
 import PCard from "@/shared/primer/PCard.vue";
 import PFormField from "@/shared/primer/PFormField.vue";
 import PTable, { type TableColumn } from "@/shared/primer/PTable.vue";
-import { gatewayBase, getAccessToken } from "@/shared/auth";
+import { fmtSize, useObjectStorage, type ObjectRow } from "../composables/useObjectStorage";
 
-interface ObjectRow {
-  bucket: string;
-  object_key: string;
-  tenant_id: string;
-  content_type: string;
-  size_bytes: number;
-  s3_url: string;
-  created_at: string;
-}
-
-const items = ref<ObjectRow[]>([]);
-const loading = ref(false);
-const error = ref("");
-const actionError = ref("");
-const tenant = ref("default");
-const uploadPath = ref("");
-const fileInput = ref<HTMLInputElement | null>(null);
-const uploading = ref(false);
-const copiedKey = ref("");
+const {
+  items, loading, error, actionError, tenant, uploadPath, fileInput, uploading, copiedKey,
+  load, onFileChange, onDrop, download, presign, remove,
+} = useObjectStorage();
 
 const columns: TableColumn[] = [
   { key: "object_key", label: "对象 Key", mono: true },
@@ -34,117 +17,6 @@ const columns: TableColumn[] = [
   { key: "created_at", label: "上传时间", width: "170px", mono: true },
   { key: "actions", label: "操作", width: "190px" },
 ];
-
-async function auth(): Promise<string> {
-  return getAccessToken();
-}
-
-function fmtSize(n: number): string {
-  if (n < 1024) return `${n} B`;
-  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
-  return `${(n / 1024 / 1024).toFixed(2)} MB`;
-}
-
-async function load() {
-  loading.value = true;
-  error.value = "";
-  try {
-    const data = await apiRequest<{ items: ObjectRow[] }>(gatewayBase(), "/api/storage/objects", {
-      token: await auth(),
-      query: { tenant: tenant.value || "default" },
-    });
-    items.value = data.items || [];
-  } catch (err) {
-    error.value = errorMessage(err);
-  } finally {
-    loading.value = false;
-  }
-}
-
-async function upload(file: File) {
-  uploading.value = true;
-  actionError.value = "";
-  try {
-    const form = new FormData();
-    form.append("file", file);
-    form.append("tenant", tenant.value || "default");
-    if (uploadPath.value) form.append("path", uploadPath.value);
-    const resp = await fetch(`${gatewayBase()}/api/storage/objects`, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${auth()}` },
-      body: form,
-    });
-    if (!resp.ok) throw new Error(`上传失败: HTTP ${resp.status} ${await resp.text()}`);
-    await load();
-  } catch (err) {
-    actionError.value = errorMessage(err);
-  } finally {
-    uploading.value = false;
-    if (fileInput.value) fileInput.value.value = "";
-  }
-}
-
-function onFileChange(e: Event) {
-  const files = (e.target as HTMLInputElement).files;
-  if (files && files[0]) void upload(files[0]);
-}
-
-function onDrop(e: DragEvent) {
-  e.preventDefault();
-  const file = e.dataTransfer?.files?.[0];
-  if (file) void upload(file);
-}
-
-async function download(row: ObjectRow) {
-  actionError.value = "";
-  try {
-    const resp = await fetch(
-      `${gatewayBase()}/api/storage/objects/${row.bucket}/${row.object_key}`,
-      { headers: { Authorization: `Bearer ${auth()}` } },
-    );
-    if (!resp.ok) throw new Error(`下载失败: HTTP ${resp.status}`);
-    const blob = await resp.blob();
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = row.object_key.split("-").slice(1).join("-") || row.object_key;
-    a.click();
-    URL.revokeObjectURL(a.href);
-  } catch (err) {
-    actionError.value = errorMessage(err);
-  }
-}
-
-async function presign(row: ObjectRow) {
-  actionError.value = "";
-  try {
-    const data = await apiRequest<{ url?: string; presigned?: string }>(gatewayBase(), "/api/storage/presign", {
-      token: await auth(),
-      query: { key: row.object_key, method: "GET" },
-    });
-    const url = data.url || data.presigned || "";
-    await navigator.clipboard.writeText(url);
-    copiedKey.value = row.object_key;
-    window.setTimeout(() => (copiedKey.value = ""), 2000);
-  } catch (err) {
-    actionError.value = errorMessage(err);
-  }
-}
-
-async function remove(row: ObjectRow) {
-  if (!window.confirm(`确认删除对象 ${row.object_key}？`)) return;
-  actionError.value = "";
-  try {
-    await apiRequest(gatewayBase(), `/api/storage/objects/${row.bucket}/${row.object_key}`, {
-      method: "DELETE",
-      token: await auth(),
-    });
-    await load();
-  } catch (err) {
-    actionError.value = errorMessage(err);
-  }
-}
-
-onMounted(load);
 </script>
 
 <template>
@@ -167,9 +39,7 @@ onMounted(load);
         <div
           class="flex h-[38px] cursor-pointer items-center justify-center rounded-md border border-dashed text-xs transition"
           style="border-color: var(--border); color: var(--muted)"
-          @dragover.prevent
-          @drop="onDrop"
-          @click="fileInput?.click()"
+          @dragover.prevent @drop="onDrop" @click="fileInput?.click()"
         >
           {{ uploading ? "上传中…" : "拖拽文件到此处，或点击选择" }}
         </div>
@@ -187,11 +57,11 @@ onMounted(load);
         <template #cell-size_bytes="{ value }">{{ fmtSize(value) }}</template>
         <template #cell-actions="{ row }">
           <div class="flex items-center gap-1">
-            <PButton size="xs" variant="ghost" @click="download(row as any)">下载</PButton>
-            <PButton size="xs" variant="ghost" @click="presign(row as any)">
-              {{ copiedKey === (row as any).object_key ? "已复制 ✓" : "预签名" }}
+            <PButton size="xs" variant="ghost" @click="download(row as ObjectRow)">下载</PButton>
+            <PButton size="xs" variant="ghost" @click="presign(row as ObjectRow)">
+              {{ copiedKey === (row as ObjectRow).object_key ? "已复制 ✓" : "预签名" }}
             </PButton>
-            <PButton size="xs" variant="ghost" class="text-red-400" @click="remove(row as any)">删除</PButton>
+            <PButton size="xs" variant="ghost" class="text-red-400" @click="remove(row as ObjectRow)">删除</PButton>
           </div>
         </template>
       </PTable>

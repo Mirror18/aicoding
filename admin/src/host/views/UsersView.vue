@@ -1,38 +1,16 @@
 <script setup lang="ts">
-import { onMounted, ref } from "vue";
-import { apiRequest, errorMessage } from "@/shared/api/client";
 import PBadge from "@/shared/primer/PBadge.vue";
 import PButton from "@/shared/primer/PButton.vue";
 import PCard from "@/shared/primer/PCard.vue";
 import PFormField from "@/shared/primer/PFormField.vue";
 import PModal from "@/shared/primer/PModal.vue";
 import PTable, { type TableColumn } from "@/shared/primer/PTable.vue";
-import { gatewayBase, getAccessToken } from "@/shared/auth";
+import { ROLE_OPTIONS, useUserAdmin, type UserRow } from "../composables/useUserAdmin";
 
-interface UserRow {
-  username: string;
-  display_name: string | null;
-  tenant_id: string;
-  enabled: boolean;
-  created_at: string;
-  roles: string[];
-}
-
-const items = ref<UserRow[]>([]);
-const loading = ref(false);
-const error = ref("");
-const query = ref("");
-const actionError = ref("");
-
-const showCreate = ref(false);
-const creating = ref(false);
-const createForm = ref({ username: "", password: "", display_name: "", tenant_id: "default" });
-const createRoles = ref<string[]>(["user"]);
-
-const editing = ref<UserRow | null>(null);
-const editRoles = ref<string[]>([]);
-const newPassword = ref("");
-const ROLE_OPTIONS = ["admin", "operator", "user", "service"];
+const {
+  items, loading, error, query, actionError, showCreate, creating, createForm, createRoles,
+  editing, editRoles, newPassword, load, createUser, openEdit, toggleEnabled, saveEdit, removeUser,
+} = useUserAdmin();
 
 const columns: TableColumn[] = [
   { key: "username", label: "用户名", width: "160px", mono: true },
@@ -43,100 +21,6 @@ const columns: TableColumn[] = [
   { key: "created_at", label: "创建时间", width: "170px", mono: true },
   { key: "actions", label: "操作", width: "150px" },
 ];
-
-async function auth(): Promise<string> {
-  return getAccessToken();
-}
-
-async function load() {
-  loading.value = true;
-  error.value = "";
-  try {
-    const data = await apiRequest<{ items: UserRow[] }>(gatewayBase(), "/auth/api/users", {
-      token: await auth(),
-      query: { q: query.value || undefined },
-    });
-    items.value = data.items || [];
-  } catch (err) {
-    error.value = errorMessage(err);
-  } finally {
-    loading.value = false;
-  }
-}
-
-async function createUser() {
-  creating.value = true;
-  actionError.value = "";
-  try {
-    await apiRequest(gatewayBase(), "/auth/api/users", {
-      method: "POST",
-      token: await auth(),
-      body: { ...createForm.value, roles: createRoles.value },
-    });
-    showCreate.value = false;
-    createForm.value = { username: "", password: "", display_name: "", tenant_id: "default" };
-    createRoles.value = ["user"];
-    await load();
-  } catch (err) {
-    actionError.value = errorMessage(err);
-  } finally {
-    creating.value = false;
-  }
-}
-
-function openEdit(row: UserRow) {
-  editing.value = row;
-  editRoles.value = [...(row.roles || [])];
-  newPassword.value = "";
-}
-
-async function toggleEnabled(row: UserRow) {
-  actionError.value = "";
-  try {
-    await apiRequest(gatewayBase(), `/auth/api/users/${encodeURIComponent(row.username)}`, {
-      method: "PATCH",
-      token: await auth(),
-      body: { enabled: !row.enabled },
-    });
-    await load();
-  } catch (err) {
-    actionError.value = errorMessage(err);
-  }
-}
-
-async function saveEdit() {
-  if (!editing.value) return;
-  actionError.value = "";
-  try {
-    const body: Record<string, unknown> = { roles: editRoles.value };
-    if (newPassword.value) body.password = newPassword.value;
-    await apiRequest(gatewayBase(), `/auth/api/users/${encodeURIComponent(editing.value.username)}`, {
-      method: "PATCH",
-      token: await auth(),
-      body,
-    });
-    editing.value = null;
-    await load();
-  } catch (err) {
-    actionError.value = errorMessage(err);
-  }
-}
-
-async function removeUser(row: UserRow) {
-  if (!window.confirm(`确认删除用户 ${row.username}？该操作不可恢复。`)) return;
-  actionError.value = "";
-  try {
-    await apiRequest(gatewayBase(), `/auth/api/users/${encodeURIComponent(row.username)}`, {
-      method: "DELETE",
-      token: await auth(),
-    });
-    await load();
-  } catch (err) {
-    actionError.value = errorMessage(err);
-  }
-}
-
-onMounted(load);
 </script>
 
 <template>
@@ -175,9 +59,9 @@ onMounted(load);
         </template>
         <template #cell-actions="{ row }">
           <div class="flex gap-1">
-            <PButton size="xs" variant="ghost" @click="openEdit(row as any)">角色</PButton>
-            <PButton size="xs" variant="ghost" @click="toggleEnabled(row as any)">{{ row.enabled ? "停用" : "启用" }}</PButton>
-            <PButton size="xs" variant="ghost" class="text-red-400" @click="removeUser(row as any)">删除</PButton>
+            <PButton size="xs" variant="ghost" @click="openEdit(row as UserRow)">角色</PButton>
+            <PButton size="xs" variant="ghost" @click="toggleEnabled(row as UserRow)">{{ row.enabled ? "停用" : "启用" }}</PButton>
+            <PButton size="xs" variant="ghost" class="text-red-400" @click="removeUser(row as UserRow)">删除</PButton>
           </div>
         </template>
       </PTable>

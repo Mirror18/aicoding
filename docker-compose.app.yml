@@ -148,6 +148,7 @@ services:
       AICODING_GATEWAY_CONFIG: /workspace/L1-model-gateway/gateway.toml
       AICODING_CORS_STANDALONE: "false"
       AICODING_ADMIN_TOKEN: ${AICODING_L1_ADMIN_TOKEN:-local-l1-admin-token}
+      AICODING_L1_JWT_SECRET: ${AICODING_JWT_SECRET:-aicoding-local-jwt-secret-please-change-in-production-32chars}
     volumes:
       - ./L1-model-gateway/gateway.toml:/workspace/L1-model-gateway/gateway.toml:ro
     ports: ["127.0.0.1:8100:8100"]

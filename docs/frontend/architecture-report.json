@@ -1,0 +1,32 @@
+{
+  "violations": [],
+  "qualityWarnings": [
+    "host/views/OperationsView.vue: 155 行（ADR 建议 view < 80 行）",
+    "host/views/ServiceDirectoryView.vue: 234 行（ADR 建议 view < 80 行）",
+    "host/views/SettingsView.vue: 146 行（ADR 建议 view < 80 行）",
+    "host/views/TopologyView.vue: 203 行（ADR 建议 view < 80 行）",
+    "host/views/TracesView.vue: 175 行（ADR 建议 view < 80 行）",
+    "host/views/UsersView.vue: 134 行（ADR 建议 view < 80 行）",
+    "modules/auth/views/LoginView.vue: 163 行（ADR 建议 view < 80 行）",
+    "modules/auth/views/RegisterView.vue: 223 行（ADR 建议 view < 80 行）",
+    "modules/l0-inference/views/Playground.vue: 95 行（ADR 建议 view < 80 行）",
+    "modules/l1-gateway/views/Channels.vue: 313 行（ADR 建议 view < 80 行）",
+    "modules/l1-gateway/views/Keys.vue: 139 行（ADR 建议 view < 80 行）",
+    "modules/l1-gateway/views/Overview.vue: 156 行（ADR 建议 view < 80 行）",
+    "modules/l1-gateway/views/Usage.vue: 131 行（ADR 建议 view < 80 行）",
+    "modules/l2-agent/views/McpTools.vue: 175 行（ADR 建议 view < 80 行）",
+    "modules/l3-workflow/views/Approvals.vue: 97 行（ADR 建议 view < 80 行）",
+    "modules/l3-workflow/views/Runs.vue: 123 行（ADR 建议 view < 80 行）",
+    "modules/l3-workflow/views/Schedules.vue: 81 行（ADR 建议 view < 80 行）",
+    "modules/l4-knowledge/views/RagInspector.vue: 116 行（ADR 建议 view < 80 行）",
+    "modules/l4-knowledge/views/Spaces.vue: 172 行（ADR 建议 view < 80 行）",
+    "modules/l4-knowledge/views/Tasks.vue: 151 行（ADR 建议 view < 80 行）",
+    "modules/l5-eval/views/Baseline.vue: 165 行（ADR 建议 view < 80 行）",
+    "modules/l5-eval/views/Radar.vue: 197 行（ADR 建议 view < 80 行）",
+    "modules/workspace/views/CodingStudioView.vue: 215 行（ADR 建议 view < 80 行）",
+    "modules/workspace/views/PlaygroundView.vue: 243 行（ADR 建议 view < 80 行）",
+    "modules/workspace/views/RagChatView.vue: 239 行（ADR 建议 view < 80 行）",
+    "modules/workspace/views/ResearchLabView.vue: 153 行（ADR 建议 view < 80 行）"
+  ],
+  "checkedAt": "2026-12-28T10:38:19.416Z"
+}

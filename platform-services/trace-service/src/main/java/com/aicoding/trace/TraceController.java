@@ -17,13 +17,30 @@ public class TraceController {
     @GetMapping("/traces")
     public Map<String, Object> list(@RequestParam(name="limit", defaultValue="100") int limit,
                                     @RequestParam(name = "layer", required = false) String layer) {
+        // ARRAY_AGG(DISTINCT layer) 返回 PgArray，Jackson 序列化会穿透 JDBC 连接图导致 500；
+        // 转为 Java List<String> 后再返回。
         String sql = layer == null
                 ? "SELECT trace_id, MIN(ts) AS started_at, COUNT(*) AS span_count, ARRAY_AGG(DISTINCT layer) AS layers " +
                   "FROM traces.spans GROUP BY trace_id ORDER BY started_at DESC LIMIT ?"
                 : "SELECT trace_id, MIN(ts) AS started_at, COUNT(*) AS span_count, ARRAY_AGG(DISTINCT layer) AS layers " +
                   "FROM traces.spans WHERE layer = ? GROUP BY trace_id ORDER BY started_at DESC LIMIT ?";
         var rows = layer == null ? jdbc.queryForList(sql, limit) : jdbc.queryForList(sql, layer, limit);
-        return Map.of("total", rows.size(), "items", rows);
+        List<Map<String, Object>> safe = new ArrayList<>();
+        for (var row : rows) {
+            Map<String, Object> item = new LinkedHashMap<>(row);
+            Object layers = row.get("layers");
+            if (layers instanceof java.sql.Array arr) {
+                try {
+                    item.put("layers", Arrays.asList((Object[]) arr.getArray()));
+                } catch (java.sql.SQLException e) {
+                    item.put("layers", List.of());
+                }
+            } else if (layers == null) {
+                item.put("layers", List.of());
+            }
+            safe.add(item);
+        }
+        return Map.of("total", safe.size(), "items", safe);
     }
 
     @GetMapping("/traces/{traceId}")

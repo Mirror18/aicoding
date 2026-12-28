@@ -1,131 +1,18 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from "vue";
-import { useRouter } from "vue-router";
-import { apiRequest, errorMessage } from "@/shared/api/client";
 import PBadge from "@/shared/primer/PBadge.vue";
 import PButton from "@/shared/primer/PButton.vue";
 import PCard from "@/shared/primer/PCard.vue";
 import POcticon from "@/shared/primer/POcticon.vue";
-import { LAYER_LABELS, useCredentialsStore, useEndpointsStore } from "../stores/env";
-import { gatewayBase, loadAuth } from "@/shared/auth";
+import { LAYER_LABELS, useEndpointsStore } from "../stores/env";
+import { useRouter } from "vue-router";
+import { useTopology } from "../composables/useTopology";
 
 const router = useRouter();
 const endpoints = useEndpointsStore();
-const credentials = useCredentialsStore();
-
-interface ProbeState {
-  up: boolean;
-  latency_ms: number | null;
-  checked: boolean;
-  error?: string;
-}
-
-const probes = ref<Record<string, ProbeState>>({});
-const selected = ref<string | null>(null);
-const drawerLoading = ref(false);
-const drawerError = ref("");
-const drawerLogs = ref<string[]>([]);
-const drawerErrors = ref<any[]>([]);
-const polling = ref(true);
-let timer: number | undefined;
-
-const flowOrder = ["l4", "l3", "l2", "l1", "l0"];
-const allLayers = ["l0", "l1", "l2", "l3", "l4", "l5"];
-
-const onlineCount = computed(
-  () => allLayers.filter((k) => probes.value[k]?.up).length,
-);
-
-async function probeOne(key: string) {
-  // 微服务模式：经网关 /api/{key}/healthz（注入登录 token）；standalone 直连层
-  const standalone = !!import.meta.env.VITE_STANDALONE_LAYER;
-  const base = standalone ? endpoints.endpoints[key] : gatewayBase();
-  const url = standalone
-    ? `${base.replace(/\/+$/, "")}/healthz`
-    : `${gatewayBase().replace(/\/+$/, "")}/api/${key}/healthz`;
-  const started = performance.now();
-  const controller = new AbortController();
-  const to = window.setTimeout(() => controller.abort(), 2500);
-  try {
-    const resp = await fetch(url, {
-      signal: controller.signal,
-      headers: standalone ? {} : { Authorization: `Bearer ${loadAuth()?.access_token || ""}` },
-    });
-    const latency = Math.round((performance.now() - started) * 10) / 10;
-    probes.value = {
-      ...probes.value,
-      [key]: { up: resp.ok, latency_ms: latency, checked: true, error: resp.ok ? undefined : `HTTP ${resp.status}` },
-    };
-  } catch (err) {
-    probes.value = {
-      ...probes.value,
-      [key]: {
-        up: false,
-        latency_ms: null,
-        checked: true,
-        error: (err as Error)?.name === "AbortError" ? "timeout" : (err as Error)?.message,
-      },
-    };
-  } finally {
-    window.clearTimeout(to);
-  }
-}
-
-async function probeAll() {
-  await Promise.all(allLayers.map((k) => probeOne(k)));
-}
-
-function portOf(key: string) {
-  try {
-    return new URL(endpoints.endpoints[key]).port || "—";
-  } catch {
-    return "—";
-  }
-}
-
-async function openDrawer(layer: string) {
-  selected.value = layer;
-  drawerError.value = "";
-  drawerLogs.value = [];
-  drawerErrors.value = [];
-  drawerLoading.value = true;
-  void probeOne(layer);
-  try {
-    const logs = await apiRequest<{ lines: string[] }>(
-      endpoints.endpoints.ops,
-      `/ops/logs/${layer}`,
-      { query: { lines: 40 } },
-    );
-    drawerLogs.value = logs.lines || [];
-  } catch (err) {
-    drawerError.value = `日志读取失败：${errorMessage(err)}`;
-  }
-  try {
-    const traces = await apiRequest<{ items: any[] }>(
-      endpoints.endpoints.l1,
-      "/admin/traces",
-      { token: credentials.credentials.l1, query: { status: "error", limit: 5 } },
-    );
-    drawerErrors.value = traces.items || [];
-  } catch {
-    drawerErrors.value = [];
-  } finally {
-    drawerLoading.value = false;
-  }
-}
-
-function jumpToConsole(layer: string) {
-  selected.value = null;
-  router.push(`/${layer}`);
-}
-
-onMounted(() => {
-  void probeAll();
-  timer = window.setInterval(() => {
-    if (polling.value) void probeAll();
-  }, 5000);
-});
-onBeforeUnmount(() => window.clearInterval(timer));
+const {
+  probes, selected, drawerLoading, drawerError, drawerLogs, drawerErrors, polling,
+  onlineCount, flowOrder, allLayers, probeAll, portOf, openDrawer, jumpToConsole,
+} = useTopology();
 </script>
 
 <template>

@@ -1,45 +1,18 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from "vue";
-import { useRouter } from "vue-router";
-import { apiRequest, errorMessage } from "@/shared/api/client";
 import PBadge from "@/shared/primer/PBadge.vue";
 import PButton from "@/shared/primer/PButton.vue";
 import PCard from "@/shared/primer/PCard.vue";
 import PFormField from "@/shared/primer/PFormField.vue";
 import PTable, { type TableColumn } from "@/shared/primer/PTable.vue";
 import PPagination from "@/shared/primer/PPagination.vue";
-import { useClientPagination } from "@/shared/hooks/usePagination";
-import TraceWaterfall, { type SpanNode } from "@/shared/components/TraceWaterfall.vue";
-import { useCredentialsStore, useEndpointsStore } from "../stores/env";
-import { useUiStore } from "../stores/ui";
-import { RouteNames } from "../router/routes.config";
-import { gatewayBase, getAccessToken } from "@/shared/auth";
+import TraceWaterfall from "@/shared/components/TraceWaterfall.vue";
+import { useTraces } from "../composables/useTraces";
 
-const router = useRouter();
-const endpoints = useEndpointsStore();
-const credentials = useCredentialsStore();
-const ui = useUiStore();
-
-// 微服务化后默认走网关 → trace-service（/api/traces/**）；standalone 直连模式仍用 L1 旧端点。
-const standalone = !!import.meta.env.VITE_STANDALONE_LAYER;
-const traceBase = standalone ? endpoints.endpoints.l1 : gatewayBase();
-const tracePath = (suffix: string) => (standalone ? `/admin/traces${suffix}` : `/api/traces${suffix}`);
-const traceToken = async () => (standalone ? credentials.credentials.l1 : await getAccessToken());
-
-const filters = ref({ trace_id: "", layer: "", status: "", kind: "", limit: 50 });
-const loading = ref(false);
-const error = ref("");
-const events = ref<any[]>([]);
-const { page, pageSize, total, pagedList } = useClientPagination(events, 15);
-const hasMore = ref(false);
-const offset = ref(0);
-
-const treeLoading = ref(false);
-const treeError = ref("");
-const selectedTraceId = ref("");
-const tree = ref<SpanNode[]>([]);
-const summary = ref<any>(null);
-const selectedErrorNode = ref<SpanNode | null>(null);
+const {
+  filters, loading, error, events, pagedList, page, pageSize, total, hasMore,
+  treeLoading, treeError, selectedTraceId, tree, summary, selectedErrorNode,
+  loadEvents, loadMore, loadTree, resetFilters, fillPlayground, gotoConsoleOf, rowClass,
+} = useTraces();
 
 const columns: TableColumn[] = [
   { key: "ts", label: "时间", width: "150px", mono: true },
@@ -51,115 +24,6 @@ const columns: TableColumn[] = [
   { key: "latency_ms", label: "耗时", width: "80px", align: "right", mono: true },
   { key: "status", label: "状态", width: "76px" },
 ];
-
-async function loadEvents(resetOffset = true) {
-  if (resetOffset) offset.value = 0;
-  loading.value = true;
-  error.value = "";
-  try {
-    const data = await apiRequest<{ items: any[]; has_more: boolean; returned: number }>(
-      traceBase,
-      tracePath(""),
-      {
-        token: await traceToken(),
-        query: {
-          limit: filters.value.limit,
-          offset: offset.value,
-          trace_id: filters.value.trace_id,
-          layer: filters.value.layer,
-          status: filters.value.status,
-          kind: filters.value.kind,
-        },
-      },
-    );
-    events.value = resetOffset ? data.items : [...events.value, ...data.items];
-    hasMore.value = data.has_more;
-  } catch (err) {
-    error.value = errorMessage(err);
-  } finally {
-    loading.value = false;
-  }
-}
-
-async function loadMore() {
-  offset.value += filters.value.limit;
-  await loadEvents(false);
-}
-
-async function loadTree(traceId: string) {
-  selectedTraceId.value = traceId;
-  selectedErrorNode.value = null;
-  treeLoading.value = true;
-  treeError.value = "";
-  try {
-    const data = await apiRequest<{ tree: SpanNode[]; summary: any }>(
-      traceBase,
-      tracePath(`/${encodeURIComponent(traceId)}/tree`),
-      { token: await traceToken() },
-    );
-    tree.value = data.tree || [];
-    summary.value = data.summary || null;
-    const flatten = (nodes: SpanNode[]): SpanNode[] =>
-      nodes.flatMap((n) => [n, ...flatten(n.children || [])]);
-    selectedErrorNode.value =
-      flatten(tree.value).find((n) => n.status && !["ok", "success", "completed"].includes(n.status)) || null;
-  } catch (err) {
-    treeError.value = errorMessage(err);
-    tree.value = [];
-    summary.value = null;
-  } finally {
-    treeLoading.value = false;
-  }
-}
-
-function resetFilters() {
-  filters.value = { trace_id: "", layer: "", status: "", kind: "", limit: 50 };
-  void loadEvents();
-}
-
-function fillPlayground(node: SpanNode) {
-  ui.setTraceDraft({
-    traceId: selectedTraceId.value,
-    spanId: node.span_id,
-    layer: node.layer,
-    kind: node.kind,
-    name: node.name,
-    model: node.model || "",
-    error: node.error || "",
-    attrs: node.attrs || {},
-    ts: node.ts || "",
-  });
-  // 按照规范：沉浸式重度调试场景跳转到 AI 业务工作台，保留 draft 上下文
-  router.push({ name: RouteNames.WORKSPACE_PLAYGROUND });
-}
-
-function gotoConsoleOf(node: SpanNode) {
-  const layer = (node.layer || "L0").toLowerCase();
-  const routeMap: Record<string, string> = {
-    l0: RouteNames.CONSOLE_L0,
-    l1: RouteNames.CONSOLE_L1,
-    l2: RouteNames.CONSOLE_L2,
-    l3: RouteNames.CONSOLE_L3,
-    l4: RouteNames.CONSOLE_L4,
-    l5: RouteNames.CONSOLE_L5,
-  };
-  if (routeMap[layer]) {
-    router.push({ name: routeMap[layer] });
-  }
-}
-
-function rowClass(row: any) {
-  return row.trace_id === selectedTraceId.value ? "selected" : "";
-}
-
-let timer: number | undefined;
-onMounted(() => {
-  void loadEvents();
-  timer = window.setInterval(() => {
-    if (!document.hidden && !selectedTraceId.value) void loadEvents();
-  }, 10000);
-});
-onBeforeUnmount(() => window.clearInterval(timer));
 </script>
 
 <template>
@@ -213,6 +77,9 @@ onBeforeUnmount(() => window.clearInterval(timer));
         </div>
       </div>
       <div v-if="error" class="gh-error-box mt-3">{{ error }}</div>
+      <p class="mt-2 text-[11px]" style="color: var(--muted)">
+        数据源：trace-service（PG traces.spans 按 trace_id 聚合）；状态/Kind/Trace ID 为前端过滤，点击 trace_id 加载 Span 调用树。
+      </p>
     </PCard>
 
     <PCard title="Trace 事件流" :subtitle="`当前已加载 ${events.length} 条（倒序）${hasMore ? '，可向服务端拉取更多历史' : ''}`">

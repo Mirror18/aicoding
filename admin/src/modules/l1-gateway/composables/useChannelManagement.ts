@@ -1,5 +1,4 @@
 import { computed, reactive, ref } from "vue";
-import { errorMessage } from "@/shared/api/client";
 import { l1Api } from "../api/l1.api";
 import type {
   BackendChannelDto,
@@ -56,7 +55,7 @@ export function useChannelManagement() {
       backends.value = b.backends || [];
       presets.value = p.presets || [];
     } catch (err) {
-      error.value = errorMessage(err);
+      error.value = l1Api.errorMessage(err);
     } finally {
       loading.value = false;
     }
@@ -67,7 +66,7 @@ export function useChannelManagement() {
     try {
       pings[name] = await api(`/admin/backends/${encodeURIComponent(name)}/test`, { method: "POST" });
     } catch (err) {
-      pings[name] = { ok: false, error: errorMessage(err), latency_ms: null, models: [] };
+      pings[name] = { ok: false, error: l1Api.errorMessage(err), latency_ms: null, models: [] };
     } finally {
       pinging[name] = false;
     }
@@ -81,7 +80,7 @@ export function useChannelManagement() {
       });
       await loadChannels();
     } catch (err) {
-      error.value = errorMessage(err);
+      error.value = l1Api.errorMessage(err);
     }
   }
 
@@ -92,7 +91,7 @@ export function useChannelManagement() {
       showNotice(`渠道 ${name} 已删除`);
       await loadChannels();
     } catch (err) {
-      error.value = errorMessage(err);
+      error.value = l1Api.errorMessage(err);
     }
   }
 
@@ -116,7 +115,7 @@ export function useChannelManagement() {
       await loadChannels();
       return { ok: true };
     } catch (err) {
-      return { ok: false, error: errorMessage(err) };
+      return { ok: false, error: l1Api.errorMessage(err) };
     }
   }
 

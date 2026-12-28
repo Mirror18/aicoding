@@ -1,29 +1,8 @@
 import { computed, ref } from "vue";
-import { apiRequest, errorMessage } from "@/shared/api/client";
-import { useCredentialsStore, useEndpointsStore } from "@/shared/stores/env";
-
-export interface McpServerDto {
-  name: string;
-  transport: string;
-  connected: boolean;
-  unavailable?: boolean;
-  enabled?: boolean;
-  sandbox?: boolean;
-}
-
-export interface McpToolDto {
-  canonical_name: string;
-  server: string;
-  tool: string;
-  description?: string;
-  parameters?: Record<string, any>;
-}
-
+import { l2Api, type McpServerDto, type McpToolDto } from "../api/l2.api";
+export type { McpServerDto, McpToolDto };
 export function useMcpTools() {
-  const endpoints = useEndpointsStore();
-  const credentials = useCredentialsStore();
-  const api = (path: string, opts: Record<string, any> = {}) =>
-    apiRequest(endpoints.endpoints.l2, path, { token: credentials.credentials.l2, ...opts });
+  const api = (path: string, opts: Record<string, any> = {}) => l2Api.raw(path, opts);
 
   const servers = ref<McpServerDto[]>([]);
   const tools = ref<McpToolDto[]>([]);
@@ -40,7 +19,7 @@ export function useMcpTools() {
       servers.value = resp.servers || [];
       tools.value = resp.tools || [];
     } catch (err) {
-      error.value = errorMessage(err);
+      error.value = l2Api.errorMessage(err);
     } finally {
       loading.value = false;
     }

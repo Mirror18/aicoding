@@ -67,8 +67,24 @@ npm run preview  # 预览 dist
 ## 架构分层规范与演进决策
 
 本项目严格遵循 **模块化整洁架构（Modular Clean Architecture for Vue 3, MCA-Vue3）**：
-- 架构决策与规范文档：[`docs/adr/0002-前端架构分层与工程解耦选型.md`](../docs/adr/0002-前端架构分层与工程解耦选型.md)
+- 架构决策与规范文档：[`docs/adr/0002-前端架构分层与工程解耦选型.md`](../docs/adr/0002-前端架构分层与工程解耦选型.md)、[`docs/adr/0003-渐进式视图瘦身与鉴权口径统一.md`](../docs/adr/0003-渐进式视图瘦身与鉴权口径统一.md)
 - 各业务模块贯彻四层解耦：`views/` (纯表现) → `composables/` (用例与状态流) → `domain/` (核心业务规则与实体) → `api/` (接口与防腐转换层)。
 - 单向依赖铁律：UI 只消费 Composable，领域层不依赖 Vue/网络库，外部数据通过 Adapter 防腐隔离。
 - **自动化守护**：`npm run check:arch` 静态校验分层依赖边界，并已接入 `npm run build` 流水线，违反铁律将直接阻断构建。
 
+
+## 能力清单与自动化质量门禁
+
+- 能力清单（页面 × 能力 × 接口 × 权限 × 分层）：[`docs/frontend/capability-checklist.md`](../docs/frontend/capability-checklist.md)
+- 接口契约设计：[`docs/frontend/api-contract-design.md`](../docs/frontend/api-contract-design.md)
+- 问题报告基线：[`reports/frontend-quality-baseline.md`](../reports/frontend-quality-baseline.md)
+- 简洁架构样例：`src/modules/l3-workflow/domain/status.entity.ts`（纯领域规则）、`api/run.adapter.ts`（DTO 防腐）、`api/run.port.ts`（端口接口）；`src/host/api/platform.api.ts`（宿主平台适配器）。
+
+```bash
+npm run discover          # 刷新能力清单 + 后端 OpenAPI 快照
+npm run test              # 契约比对 + Domain/Adapter 单测
+npm run check:arch        # TypeScript AST 架构边界（覆盖 modules + host）
+npm run test:e2e -- --auth # Playwright 全路由矩阵，输出 reports/frontend-issues.*
+npm run test:e2e:strict    # 严格模式（含环境依赖阻断）
+npm run check:all         # 类型 + 单测 + 架构 + E2E
+```

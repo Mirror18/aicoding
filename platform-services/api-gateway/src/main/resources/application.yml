@@ -61,14 +61,21 @@ spring:
             - Path=/api/l0/**
           filters:
             - RewritePath=/api/l0/(?<segment>.*), /$\{segment}
+        # L1 管理面：网关注入与 l1-gateway 一致的管理令牌（隔离前端JWT）
         - id: l1-admin
+          uri: http://l1-gateway:8100
+          predicates:
+            - Path=/api/l1/admin/**
+          filters:
+            - RewritePath=/api/l1/admin/(?<segment>.*), /admin/${segment}
+            - SetRequestHeader=Authorization, Bearer ${AICODING_L1_ADMIN_TOKEN:local-l1-admin-token}
+        # L1 数据面：透传登录 JWT，由 l1-gateway 按 AICODING_L1_JWT_SECRET 校验（不注入管理令牌）
+        - id: l1
           uri: http://l1-gateway:8100
           predicates:
             - Path=/api/l1/**
           filters:
-            - RewritePath=/api/l1/(?<segment>.*), /$\{segment}
-            # L1 管理面令牌（AICODING_ADMIN_TOKEN 与 l1-gateway 容器同一值）
-            - SetRequestHeader=Authorization, Bearer ${AICODING_L1_ADMIN_TOKEN:local-l1-admin-token}
+            - RewritePath=/api/l1/(?<segment>.*), /${segment}
         - id: trace
           uri: lb://trace-service
           predicates:

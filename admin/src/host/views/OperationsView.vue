@@ -1,28 +1,15 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from "vue";
-import { apiRequest, errorMessage, streamText } from "@/shared/api/client";
-import { gatewayBase, getAccessToken } from "@/shared/auth";
 import PBadge from "@/shared/primer/PBadge.vue";
 import PButton from "@/shared/primer/PButton.vue";
 import PCard from "@/shared/primer/PCard.vue";
 import PTable, { type TableColumn } from "@/shared/primer/PTable.vue";
-import { LAYER_LABELS, useEndpointsStore } from "../stores/env";
+import { LAYER_LABELS } from "../stores/env";
+import { outboxHealth, useOperations } from "../composables/useOperations";
 
-const endpoints = useEndpointsStore();
-// 微服务化后 ops 优先走网关 /api/ops/**（经网关注入 Bearer）；standalone 模式仍直连 ops 代理。
-const standalone = !!import.meta.env.VITE_STANDALONE_LAYER;
-const opsBase = standalone ? endpoints.endpoints.ops : gatewayBase();
-const opsPath = (suffix: string) => (standalone ? `/ops${suffix}` : `/api/ops${suffix}`);
-const opsToken = async () => (standalone ? "" : await getAccessToken());
-const status = ref<any>(null);
-const loading = ref(false);
-const error = ref("");
-const expandedLogs = ref<string | null>(null);
-
-const smokeRunning = ref(false);
-const smokeOutput = ref("");
-const smokeError = ref("");
-const termRef = ref<HTMLElement | null>(null);
+const {
+  standalone, endpoints, status, loading, error, expandedLogs, platformStats, platformStatsError,
+  smokeRunning, smokeOutput, smokeError, termRef, loadStatus, loadPlatformStats, runSmoke,
+} = useOperations();
 
 const columns: TableColumn[] = [
   { key: "key", label: "层", width: "64px" },
@@ -33,80 +20,6 @@ const columns: TableColumn[] = [
   { key: "up", label: "状态", width: "90px" },
   { key: "actions", label: "操作", width: "150px" },
 ];
-
-async function loadStatus() {
-  loading.value = true;
-  error.value = "";
-  try {
-    status.value = await apiRequest(opsBase, opsPath("/status"), { query: { logs: 12 }, token: await opsToken() });
-    void loadPlatformStats();
-  } catch (err) {
-    error.value = errorMessage(err);
-  } finally {
-    loading.value = false;
-  }
-}
-
-// 平台统计（audit-service /api/platform/stats）：Outbox 积压、死信、审计/Trace 体量。
-const platformStats = ref<any>(null);
-const platformStatsError = ref("");
-async function loadPlatformStats() {
-  platformStatsError.value = "";
-  try {
-    platformStats.value = await apiRequest(gatewayBase(), "/api/platform/stats", { token: await opsToken() });
-  } catch (err) {
-    platformStatsError.value = errorMessage(err);
-  }
-}
-
-function outboxHealth(stats: any): { tone: "success" | "warning" | "danger"; label: string } {
-  if (!stats?.outbox) return { tone: "warning", label: "未知" };
-  const failed = Number(stats.outbox.failed || 0);
-  const pending = Number(stats.outbox.pending || 0);
-  if (failed > 0) return { tone: "danger", label: `异常（${failed} 条失败）` };
-  if (pending > 100) return { tone: "danger", label: `积压 ${pending} 条` };
-  if (pending > 0) return { tone: "warning", label: `处理中 ${pending} 条` };
-  return { tone: "success", label: "健康" };
-}
-
-function scrollTerm() {
-  window.requestAnimationFrame(() => {
-    if (termRef.value) termRef.value.scrollTop = termRef.value.scrollHeight;
-  });
-}
-
-async function runSmoke() {
-  if (smokeRunning.value) return;
-  smokeRunning.value = true;
-  smokeError.value = "";
-  smokeOutput.value = "▶ 启动 ./scripts/smoke.sh …\n";
-  scrollTerm();
-  try {
-    await streamText(
-      `${opsBase.replace(/\/+$/, "")}${opsPath("/smoke")}`,
-      (chunk) => {
-        smokeOutput.value += chunk;
-        scrollTerm();
-      },
-      { method: "POST" },
-    );
-  } catch (err) {
-    smokeError.value = errorMessage(err);
-    smokeOutput.value += `\n[error] ${errorMessage(err)}\n`;
-  } finally {
-    smokeRunning.value = false;
-    void loadStatus();
-  }
-}
-
-let timer: number | undefined;
-onMounted(() => {
-  void loadStatus();
-  timer = window.setInterval(() => {
-    if (!document.hidden) void loadStatus();
-  }, 8000);
-});
-onBeforeUnmount(() => window.clearInterval(timer));
 </script>
 
 <template>

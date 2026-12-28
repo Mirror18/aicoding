@@ -196,10 +196,14 @@ export function useRunStarter(showNotice: (msg: string) => void, onStarted: (run
   }
 
   async function loadWorkflows() {
-    const data = await l3Api.listWorkflows();
-    workflows.value = data.workflows || [];
-    if (!startForm.workflow_id && workflows.value.length) {
-      startForm.workflow_id = workflows.value[0].workflow_id;
+    try {
+      const data = await l3Api.listWorkflows();
+      workflows.value = data.workflows || [];
+      if (!startForm.workflow_id && workflows.value.length) {
+        startForm.workflow_id = workflows.value[0].workflow_id;
+      }
+    } catch (err) {
+      error.value = l3Api.errorMessage(err);
     }
   }
 

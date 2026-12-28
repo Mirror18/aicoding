@@ -1,0 +1,57 @@
+name: admin Frontend Quality Gate
+
+on:
+  pull_request:
+    paths: ["admin/**", "docs/frontend/**", "platform-services/trace-service/**"]
+  push:
+    branches: [main]
+    paths: ["admin/**", "docs/frontend/**", "platform-services/trace-service/**"]
+  workflow_dispatch:
+
+concurrency:
+  group: admin-frontend-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  static-and-unit:
+    name: 类型检查 · 契约 · 架构 · 单测
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: admin
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: admin/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - run: npm run discover
+      - run: npm run test
+      - name: 检查契约与能力清单是否同步
+        run: git diff --exit-code -- ../docs/frontend/
+
+  e2e:
+    name: Playwright 全路由矩阵（需运行中的服务）
+    runs-on: ubuntu-latest
+    if: github.event_name == 'workflow_dispatch'
+    defaults:
+      run:
+        working-directory: admin
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: admin/package-lock.json
+      - run: npm ci
+      - run: npx playwright install chromium
+      - run: npm run test:e2e -- --auth
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: frontend-issues
+          path: reports/frontend-issues.*
