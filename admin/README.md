@@ -76,8 +76,8 @@ npm run preview  # 预览 dist
 ## 能力清单与自动化质量门禁
 
 - 能力清单（页面 × 能力 × 接口 × 权限 × 分层）：[`docs/frontend/capability-checklist.md`](../docs/frontend/capability-checklist.md)
-- 接口契约设计：[`docs/frontend/api-contract-design.md`](../docs/frontend/api-contract-design.md)
-- 问题报告基线：[`reports/frontend-quality-baseline.md`](../reports/frontend-quality-baseline.md)
+- 接口契约设计：[`docs/frontend/api-contract-design.md`](../docs/archive/api-contract-design.md)
+- 问题报告基线：[`reports/frontend-quality-baseline.md`](../docs/archive/frontend-quality-baseline.md)
 - 简洁架构样例：`src/modules/l3-workflow/domain/status.entity.ts`（纯领域规则）、`api/run.adapter.ts`（DTO 防腐）、`api/run.port.ts`（端口接口）；`src/host/api/platform.api.ts`（宿主平台适配器）。
 
 ```bash

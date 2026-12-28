@@ -1,3 +1,5 @@
+> **历史归档（不作为现行口径）**：现行统一口径见 [`../README.md`](../README.md) 与 [`../api-conventions.md`](../api-conventions.md)。
+
 # L0–L5 数据库设计与文档架构补齐审计
 
 > **2026-12-27 历史基线（以本节为准）**：L1–L4 已全部迁移到同一个 PostgreSQL 实例
@@ -5,11 +7,11 @@
 > 由 **Flyway** 按层迁移（`./scripts/db-migrate.sh` 自动检测增量）；L1 限流/配额用 Redis，
 > L3 事件/定时任务与 L4 任务事件用 RabbitMQ，L4 向量用 pgvector + HNSW。
 > 连接地址与凭据由 Nacos `common.yaml` 统一下发，本文不列硬编码 IP:端口。
-> **当前拓扑与配置口径见 [`docs/api-conventions.md`](api-conventions.md) §6 与 [`docs/api-inventory.md`](api-inventory.md) §4**。
+> **当前拓扑与配置口径见 [`docs/api-conventions.md`](../api-conventions.md) §6 与 [`docs/api-inventory.md`](../api-inventory.md) §4**。
 
 
 > 审查日期：2026-12-27
-> 依据：[`plans/2026-12-27-文档架构与数据库设计补齐计划.md`](plans/2026-12-27-文档架构与数据库设计补齐计划.md)
+> 依据：[`plans/2026-12-27-文档架构与数据库设计补齐计划.md`](2026-12-27-文档架构与数据库设计补齐计划.md)
 > 范围：L0–L5 各子仓库的代码实现、数据库设计文档与 Diátaxis 文档架构，以及父仓库汇总。
 
 ## 一、L0–L5 数据库设计矩阵

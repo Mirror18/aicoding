@@ -1,3 +1,5 @@
+> **历史归档（不作为现行口径）**：现行统一口径见 [`../README.md`](../README.md) 与 [`../api-conventions.md`](../api-conventions.md)。
+
 # 后端与各层 API 规范全面审计与整改计划（v2）
 
 > 日期：2026-12-28 · 审计范围：`platform-services`（Java 微服务）、`L0~L5`（Python 层）、`platform_bridge`、`api-gateway`、`admin` 调用面
@@ -9,7 +11,7 @@
 2. **业务错误用非零整数 `code` + `error.code` 字符串**（同时存在），完整码表见 `docs/api-error-codes.md`。
 3. **鉴权要做**：网关默认开启 + 下游服务租户/角色/对象级校验；**同步发放测试 Token**（`scripts/issue-test-token.sh`）。
 4. **范围不限于入参/出参**：按行业规范补全 16 个维度。
-5. 规范定稿见 [`docs/api-conventions.md`](../docs/api-conventions.md) 与 [`docs/api-error-codes.md`](../docs/api-error-codes.md)。
+5. 规范定稿见 [`docs/api-conventions.md`](../api-conventions.md) 与 [`docs/api-error-codes.md`](../api-error-codes.md)。
 
 ---
 

@@ -33,7 +33,7 @@ L5 评测飞轮：调用 L2 / L3 跑评测用例 → 读取 Trace → 生成报�
 - **健康检查**：每个 HTTP 服务都提供 `GET /healthz`，返回 `200 {"status":"ok"}`。
 - **追踪**：独立运行按 JSONL 追加到 `$AICODING_TRACE_DIR`；微服务模式由 Nacos 下发 `db`，直写 PG `traces.spans`（见 §10.2）。
 
-### 端口约定
+### 端口约定（仅独立运行模式默认；微服务模式由 Nacos 服务发现决定）
 
 | 层 | 默认端口 | 协议/入口 |
 |---|---|---|
@@ -41,7 +41,7 @@ L5 评测飞轮：调用 L2 / L3 跑评测用例 → 读取 Trace → 生成报�
 | L1 模型网关 | 8100 | OpenAI 兼容 `/v1/*` + 管理 `/admin/*` |
 | L2 Agent 运行时 | 8200 | REST `/v1/runs*` + CLI |
 | L3 工作流编排 | 8300 | REST `/v1/workflows*`、`/v1/runs*` + CLI |
-| L4 应用与知识层 | 8400（API）/ 8080（Web） | Web UI + REST |
+| L4 应用与知识层 | 8400（API） | REST（前端统一收敛到根目录 `admin/`，经网关访问） |
 | L5 评测飞轮 | CLI / 8500 | `eval serve` 轻量 HTTP 报表服务（报告列表 / 基线 Diff / 基线固化） |
 | ops 运维代理 | 8090 | 根目录 `ops/proxy.py`：`/ops/status`、`/ops/logs/{layer}`、`POST /ops/smoke`（流式） |
 | 管理后台 | 8080 | 根目录 `admin/` Host Portal（Vue3 + Vite），各层独立模式见 `admin/scripts/dev-standalone.sh` |
@@ -109,8 +109,8 @@ L5 评测飞轮：调用 L2 / L3 跑评测用例 → 读取 Trace → 生成报�
   `finish_reason="tool_calls"`。`tool_choice`：`"none"` 不渲染工具；`{"type":"function","function":{"name":...}}`
   只注入该工具；`"auto"` / `"required"` 注入全部工具（`required` 仅透传、不做解码期强制）。
   L0 只返回 `tool_calls`，不执行工具；由 L2 执行 MCP 工具并回填 `role:"tool"` 结果。
-- 启动：`python cli.py serve --host 127.0.0.1 --port 8000 --model <path>`
-- 被 L1 以「OpenAI 兼容后端」接入：`base_url=http://127.0.0.1:8000/v1`
+- 启动（独立运行示例）：`python cli.py serve --host <host> --port <port> --model <path>`
+- 被 L1 以「OpenAI 兼容后端」接入：`base_url=<L0 原生数据面地址>`（微服务模式由 Nacos `l1.yaml` 下发，独立运行见本地默认配置）
 
 ### L1 模型网关（:8100）
 
@@ -122,7 +122,7 @@ L5 评测飞轮：调用 L2 / L3 跑评测用例 → 读取 Trace → 生成报�
   `GET/POST/PUT/PATCH/DELETE /admin/backends*`、`POST /admin/backends/{name}/test`、`GET /admin/backend-presets`、
   `GET/PATCH /admin/routing`、`GET /admin/traces`、`GET /admin/traces/{trace_id}/tree`
 - 后端配置：`[{name, type("openai|openai_compat|anthropic|gemini|deepseek|l0"), base_url, api_key?, api_key_env?, models[], model_map{}, priority, weight, timeout_s, price_*, enabled}]`
-- 被 L2 / L3 / L4 / L5 以 OpenAI SDK 接入（`base_url=http://127.0.0.1:8100/v1` + Bearer Key）
+- 被 L2 / L3 / L4 / L5 以 OpenAI SDK 接入（`base_url=<L1 原生数据面地址>` + `sk-aic-*` Bearer Key，地址由 Nacos 下发）
 
 ### L2 Agent 运行时（:8200）
 
@@ -164,7 +164,7 @@ L5 评测飞轮：调用 L2 / L3 跑评测用例 → 读取 Trace → 生成报�
 
 ### L5 评测飞轮（CLI，可选 :8500）
 
-- CLI：`eval run --suite <suite.yaml> --target http://127.0.0.1:8200 --baseline <baseline.json> --report <dir>`
+- CLI：`eval run --suite <suite.yaml> --target <L2/L3 原生地址> --baseline <baseline.json> --report <dir>`
 - 读取 `AICODING_TRACE_DIR` 做失败归因
 - 退出码：0 = 通过，非 0 = 低于基线阈值（CI 门禁）
 

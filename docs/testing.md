@@ -1,7 +1,8 @@
 # 测试架构与运行方式
 
-> 适用范围：L0–L5。存储/中间件已统一到 PostgreSQL + pgvector、Redis、RabbitMQ；
-> 各层测试不再使用 SQLite 内存库或本地 `.db` 文件。
+> 适用范围：全栈（L0–L5 + Java 平台服务 + admin 前端 + OpenAPI 契约门禁）。
+> 存储/中间件已统一到 PostgreSQL + pgvector、Redis、RabbitMQ；各层测试不再使用 SQLite 内存库或本地 `.db` 文件。
+> 平台鉴权与入参/出参规范化由 `api-gateway` 承担，各层测试按其原生契约执行（见 [`api-conventions.md`](api-conventions.md)）。
 
 ## 1. 分层测试金字塔
 
@@ -51,12 +52,12 @@ tests/
 ## 3. 运行方式
 
 ```bash
-./scripts/test-all.sh                 # 启动基础设施 + Flyway，依次跑 L0–L5
-./scripts/test-all.sh -m unit         # 只跑标记为 unit 的测试
-cd L1-model-gateway && .venv/bin/python -m pytest -q
-cd L2-agent-runtime && .venv/bin/python -m pytest -q
-cd L3-workflow-orchestration && .venv/bin/python -m pytest -q
-cd L4-application-knowledge && .venv/bin/python -m pytest -q
+./scripts/test-all.sh                 # 启动基础设施 + Flyway，依次跑 L0–L5 + Java + admin + 契约门禁
+./scripts/test-all.sh -m unit         # 只跑标记为 unit 的测试（透传 pytest 参数）
+cd L5-eval-flywheel && .venv/bin/python -m pytest -q
+mvn -f platform-services/pom.xml test
+(cd admin && npm run test && npm run build)
+python3 scripts/check-api-contracts.py
 ```
 
 环境变量：

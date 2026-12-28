@@ -2,15 +2,18 @@
 
 > 从推理引擎到评测飞轮的自研 AI 全栈工程：L0–L5 每层独立可运行、可整体替换，外加统一微服务平台与前端控制台。
 
-## 现行架构口径（唯一入口：这些文档）
+## 文档导航（唯一口径入口）
+
+完整导航见 [`docs/README.md`](docs/README.md)。现行真相源（同一事实只在一处写全）：
 
 | 主题 | 真相源 |
 |---|---|
 | 外部统一契约、鉴权边界、网关归一化、Nacos 配置原则 | [`docs/api-conventions.md`](docs/api-conventions.md) |
-| 网关外部路径清单、协议兼容豁免、Nacos dataId 清单 | [`docs/api-inventory.md`](docs/api-inventory.md) |
+| 网关外部路径清单、协议豁免、Nacos dataId 清单 | [`docs/api-inventory.md`](docs/api-inventory.md) |
 | 唯一错误码表（37 项） | [`docs/api-error-codes.md`](docs/api-error-codes.md) |
 | 层间原生契约、Trace/日志/存储事件格式、独立运行 | [`docs/integration.md`](docs/integration.md) |
 | 各层能力核心与整层/组件替换入口 | [`docs/layer-replacement-guide.md`](docs/layer-replacement-guide.md) |
+| 测试策略与全栈入口 | [`docs/testing.md`](docs/testing.md) |
 | 前端架构分层与 ADR | [`docs/adr/`](docs/adr/)、[`admin/README.md`](admin/README.md) |
 
 **三条核心裁决**：
@@ -53,7 +56,7 @@ admin (Vue3 控制台)
 - 微服务栈：`./scripts/compose-up.sh`（基础设施 + Java 平台服务 + L1–L5 + 网关；地址与配置以 Nacos 为准）。
 - 独立开发栈：`./scripts/up.sh`（L0–L5 + ops 代理，仅本地开发/单测）与 `./scripts/smoke.sh`（全链路冒烟）。
 - 前端：`cd admin && npm install && npm run build`；详细模式见 [`admin/README.md`](admin/README.md)。
-- 测试：`scripts/test-all.sh`（L0–L5）、`platform-services` 的 `mvn test`、`admin` 的 `npm run test`、契约门禁 `python3 scripts/check-api-contracts.py`。
+- 测试：`scripts/test-all.sh`（全栈单一入口，见 [`docs/testing.md`](docs/testing.md)）。
 
 ## 非目标
 
@@ -64,7 +67,5 @@ admin (Vue3 控制台)
 
 ## 历史文档归档
 
-以下文档为历史阶段记录，不作为现行口径，仅作演进追溯：
-`docs/plans/2026-12-27-分层架构转微服务架构方案.md`、`docs/plans/2026-12-28-微服务平台侧落地计划.md`、
-`docs/architecture-audit.md`、`docs/database-design-audit.md`、`docs/frontend/api-contract-design.md`、
-`reports/unified-api-governance-plan.md`、`reports/backend-api-conventions-audit.md`。
+历史阶段文档已统一移入 [`docs/archive/`](docs/archive/)（含早期架构审计、微服务转型 v3 方案与落地计划、
+逐层包络化治理计划、旧前端契约设计等），仅作演进追溯，不作为现行口径。

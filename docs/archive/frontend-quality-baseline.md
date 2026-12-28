@@ -1,8 +1,10 @@
+> **历史归档（不作为现行口径）**：现行统一口径见 [`../README.md`](../README.md) 与 [`../api-conventions.md`](../api-conventions.md)。
+
 # admin 前端自动化问题报告（基线，2026-12-28）
 
-> 由 `npm run test:e2e -- --auth` 生成 · 机器可读版见 [`reports/frontend-issues.json`](../reports/frontend-issues.json)
-> 能力清单：[`docs/frontend/capability-checklist.md`](../docs/frontend/capability-checklist.md)
-> 契约设计：[`docs/frontend/api-contract-design.md`](../docs/frontend/api-contract-design.md)
+> 由 `npm run test:e2e -- --auth` 生成 · 机器可读版见 [`reports/frontend-issues.json`](frontend-issues.json)
+> 能力清单：[`docs/frontend/capability-checklist.md`](../frontend/capability-checklist.md)
+> 契约设计：[`docs/frontend/api-contract-design.md`](api-contract-design.md)
 
 ## 1. 本次发现并修复的问题
 
@@ -46,6 +48,6 @@ npm run check:all         # 类型 + 单测 + 架构 + E2E 一条龙
 
 ## 5. ADR 0003 渐进重构（2026-12-28 追加）
 
-- 决策与批次：[`docs/adr/0003-渐进式视图瘦身与鉴权口径统一.md`](../docs/adr/0003-渐进式视图瘦身与鉴权口径统一.md)
+- 决策与批次：[`docs/adr/0003-渐进式视图瘦身与鉴权口径统一.md`](../adr/0003-渐进式视图瘦身与鉴权口径统一.md)
 - 首批 6 个 host 视图下沉 UseCase/子组件，体积警告 28 → 26；架构门禁 0 违规，E2E 0 blocker/0 major。
 - L1 数据面 JWT 兼容后，`npm run test:e2e:strict` 中 `/workspace/playground` 401 已消失；剩余严格模式阻断仅来自 L0 未部署与 dev server 未开 `VITE_AUTH_ENABLED=true`。

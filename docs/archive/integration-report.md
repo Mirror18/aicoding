@@ -1,6 +1,8 @@
+> **历史归档（不作为现行口径）**：现行统一口径见 [`../README.md`](../README.md) 与 [`../api-conventions.md`](../api-conventions.md)。
+
 # 全链路联调报告（2026-12-27）
 
-> 范围：按 [`docs/integration.md`](integration.md) 约定的拓扑，把 L0 → L1 → L2 → L3 → L4 真实串起来，
+> 范围：按 [`docs/integration.md`](../integration.md) 约定的拓扑，把 L0 → L1 → L2 → L3 → L4 真实串起来，
 > L5 环绕 L2 / L3 做评测；全部服务共享同一 `AICODING_TRACE_DIR`，用真实 Qwen3-0.6B（GPU）验证。
 > 固化脚本：`scripts/up.sh`（一键拉起 L0–L4）、`scripts/smoke.sh`（7 项端到端冒烟）、`scripts/down.sh`。
 

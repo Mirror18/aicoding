@@ -3,7 +3,7 @@
 > 目标：明确 L0–L5 每层「不可替代的功能核心」「对外原生契约」「可替换为哪些成熟项目」「替换时改哪里」，
 > 并解释 L4 的定位与「替换」在本项目中的确切含义。
 > 外部统一入口、平台鉴权/规范化与 Nacos 配置见 [`docs/api-conventions.md`](api-conventions.md) 与 [`docs/api-inventory.md`](api-inventory.md)；
-> 层间原生契约见 [`integration.md`](integration.md)，解耦整改记录见 [`architecture-audit.md`](architecture-audit.md)。
+> 层间原生契约见 [`integration.md`](integration.md)，解耦整改记录见 [`architecture-audit.md`](archive/architecture-audit.md)。
 
 > **口径**：每层都是独立可运行、可整体替换的节点（可替换为 GitHub 上提供相同能力的成熟项目）。
 > 替换约束是**该层自己的原生对外契约**，不是平台包络；平台鉴权与入参/出参规范化统一由 `api-gateway` 完成，

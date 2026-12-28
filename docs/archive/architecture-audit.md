@@ -1,12 +1,14 @@
-> 当前事实与现行契约见 [`api-conventions.md`](api-conventions.md)（网关统一鉴权/规范化/Nacos 配置）、
-> [`api-inventory.md`](api-inventory.md)（外部路径与配置清单）；层间原生契约见 [`integration.md`](integration.md)，
-> 替换入口见 [`layer-replacement-guide.md`](layer-replacement-guide.md)。本文为 2026-12-27 的架构审计记录。
+> **历史归档（不作为现行口径）**：现行统一口径见 [`../README.md`](../README.md) 与 [`../api-conventions.md`](../api-conventions.md)。
+
+> 当前事实与现行契约见 [`api-conventions.md`](../api-conventions.md)（网关统一鉴权/规范化/Nacos 配置）、
+> [`api-inventory.md`](../api-inventory.md)（外部路径与配置清单）；层间原生契约见 [`integration.md`](../integration.md)，
+> 替换入口见 [`layer-replacement-guide.md`](../layer-replacement-guide.md)。本文为 2026-12-27 的架构审计记录。
 
 # 分层架构审计（从 L4 往前逐层，2026-12-27）
 
 > 目标：按「每层职责单一、层间解耦、不重复造同一功能」的原则，从 L4 依次往下检查到 L0。
 > 结论分为「已修复」与「待收敛（架构债）」，后者给出影响与建议，不阻塞当前可运行链路。
-> 联调验证见 [`docs/integration-report.md`](integration-report.md)，层间契约见 [`docs/integration.md`](integration.md)。
+> 联调验证见 [`docs/integration-report.md`](integration-report.md)，层间契约见 [`docs/integration.md`](../integration.md)。
 
 ## 总览
 
@@ -94,7 +96,7 @@
 
 > **降级不得静默（适用于以上 4 项全部降级路径）**：任何兜底/降级分支必须输出结构化 `warning` 日志（`event="degrade"` + `component`/`reason`/`fallback`/`trace_id`）、写一条 `name="degrade.<component>"` 的 Trace 事件、并在结果/步骤 `output_payload.degraded` 标注；同一原因首次 INFO 一次性、后续 DEBUG。embedding 生产默认不静默回退哈希向量，需 `AICODING_ALLOW_HASH_FALLBACK=true` 显式开启。
 
-> 完整内核能力清单与缺口见 [`layer-replacement-guide.md`](layer-replacement-guide.md) §6.5 与
+> 完整内核能力清单与缺口见 [`layer-replacement-guide.md`](../layer-replacement-guide.md) §6.5 与
 > `L4-application-knowledge/docs/explanation/kernel-profile-architecture.md` 第四节。
 
 ---
@@ -157,7 +159,7 @@
 | 6 | Trace `kind` 白名单与 `ts` 格式各层不一致 | L2/L3 补 `app_task`；L4 `ts` 统一秒级 UTC `...Z`；各层 `.env` 注释明确 `../traces` 按层目录解析 | L2 170 / L3 221 / L4 89 passed |
 | 7 | ops 服务清单与 admin 微模块耦合 | `ops/proxy.py` 支持 `AICODING_OPS_SERVICES`（JSON 数组）覆盖；admin 微模块 store/路由常量下沉 `shared/`，`host/` 改为兼容重导出，零 `@/host/*` import | `npm run build` 通过，`ops/proxy.py` 清单加载验证 |
 
-契约更新见 [`docs/integration.md`](integration.md#环境变量约定)。
+契约更新见 [`docs/integration.md`](../integration.md#环境变量约定)。
 
 ---
 
