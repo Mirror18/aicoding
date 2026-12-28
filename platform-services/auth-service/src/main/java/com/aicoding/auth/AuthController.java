@@ -137,9 +137,9 @@ public class AuthController {
     private Map<String, Object> tokenPayload(String username, String tenant, List<String> roles, long ttlSeconds) {
         String access = issueToken(username, tenant, roles, ttlSeconds);
         String refresh = UUID.randomUUID().toString().replace("-", "") + UUID.randomUUID();
-        jdbc.update("INSERT INTO auth.oauth2_tokens(token_hash, username, token_type, expires_at) VALUES (?, ?, 'refresh', ?) " +
+        jdbc.update("INSERT INTO auth.oauth2_tokens(token_hash, username, token_type, expires_at) VALUES (?, ?, 'refresh', ?::timestamptz) " +
                         "ON CONFLICT (token_hash) DO NOTHING",
-                sha256(refresh), username, java.time.Instant.now().plusSeconds(7 * 24 * 3600));
+                sha256(refresh), username, java.sql.Timestamp.from(java.time.Instant.now().plusSeconds(7 * 24 * 3600)));
         return Map.of("access_token", access, "token_type", "Bearer", "expires_in", ttlSeconds,
                 "refresh_token", refresh, "username", username, "tenant_id", tenant, "roles", roles);
     }
