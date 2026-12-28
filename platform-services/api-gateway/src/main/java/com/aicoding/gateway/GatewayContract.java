@@ -24,7 +24,7 @@ public final class GatewayContract {
             "/v1", java.util.List.of("/v1/chat/completions", "/v1/models", "/v1/embeddings", "/v1/count_tokens", "/v1/rerank")
     );
 
-    /** 与 docs/api-error-codes.md、platform_bridge/envelope.py 一一对应。 */
+    /** 与 docs/api-error-codes.md、ApiErrorResponse.java 一一对应。 */
     private static final Map<String, Integer> ERROR_CODES = Map.ofEntries(
             Map.entry("INVALID_ARGUMENT", 40000), Map.entry("MALFORMED_JSON", 40001),
             Map.entry("INVALID_ENUM", 40002), Map.entry("OUT_OF_RANGE", 40003),
