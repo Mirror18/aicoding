@@ -2,13 +2,14 @@
 
 - `AICODING_TRACE_BACKEND=file|db`，默认 `file` 兼容离线/单测；
 - compose 总控设为 `db`：各层本来已连 PG，直接批量 INSERT，不再写 JSONL 双写；
-- `AICODING_TRACE_DB_URL` 默认 `postgresql://aicoding:aicoding@127.0.0.1:55432/aicoding`；
+- `AICODING_TRACE_DB_URL` 默认 `postgresql://aicoding:aicoding@postgres:5432/aicoding`；
 - 写入失败只告警（包含 event=degrade 结构化日志），不中断业务请求。
 """
 from __future__ import annotations
 
 import json
 import logging
+from platform_bridge import nacos_config
 import os
 import threading
 import uuid
@@ -37,13 +38,13 @@ def new_span_id() -> str:
 
 
 def backend() -> str:
-    return os.environ.get("AICODING_TRACE_BACKEND", "file").lower()
+    return nacos_config.get("aicoding.trace-backend", os.environ.get("AICODING_TRACE_BACKEND", "file")).lower()
 
 
 def db_url() -> str:
-    return os.environ.get(
-        "AICODING_TRACE_DB_URL",
-        "postgresql://aicoding:aicoding@127.0.0.1:55432/aicoding",
+    return nacos_config.get(
+        "aicoding.trace-db-url",
+        os.environ.get("AICODING_TRACE_DB_URL", "postgresql://aicoding:aicoding@postgres:5432/aicoding"),
     )
 
 

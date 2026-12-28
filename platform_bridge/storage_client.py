@@ -1,13 +1,14 @@
 """共享对象存储客户端：经网关/直连 storage-service 存取产物（SeaweedFS 存文件，PG 存元数据）。
 
 - `AICODING_STORAGE_BACKEND=local|service`，默认 `local`；
-- `AICODING_STORAGE_URL` 默认 `http://127.0.0.1:8650/api/storage`（容器内可用 `http://storage-service:8650/api/storage`）；
+- `AICODING_STORAGE_URL` 默认 `http://storage-service:8650/api/storage`（容器内可用 `http://storage-service:8650/api/storage`）；
 - 失败仅告警（event=degrade），由调用方降级到本地目录，不中断业务。
 """
 from __future__ import annotations
 
 import json
 import logging
+from platform_bridge import nacos_config
 import os
 import urllib.error
 import urllib.parse
@@ -17,11 +18,11 @@ logger = logging.getLogger(__name__)
 
 
 def enabled() -> bool:
-    return os.environ.get("AICODING_STORAGE_BACKEND", "local").lower() == "service"
+    return nacos_config.get("aicoding.storage-backend", os.environ.get("AICODING_STORAGE_BACKEND", "local")).lower() == "service"
 
 
 def base_url() -> str:
-    return os.environ.get("AICODING_STORAGE_URL", "http://127.0.0.1:8650/api/storage").rstrip("/")
+    return nacos_config.get("aicoding.storage-url", os.environ.get("AICODING_STORAGE_URL", "http://storage-service:8650/api/storage")).rstrip("/")
 
 
 def tenant() -> str:

@@ -108,6 +108,7 @@ def install_fastapi_trace_middleware(app, *, layer: str, service: str) -> None:
                 request.scope["trace_id"] = tid
             token_t = trace_id_var.set(tid)
             token_s = span_id_var.set(sid)
+            request.state.trace_id = tid
             try:
                 response = await call_next(request)
                 response.headers["X-Trace-Id"] = tid

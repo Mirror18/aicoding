@@ -1,13 +1,14 @@
 """共享审计事件客户端：best-effort 向 audit-service 发送审计事件（不中断业务）。
 
 - `AICODING_AUDIT_ENABLED=true` 时启用，默认关闭（保持单测与离线兼容）；
-- `AICODING_AUDIT_URL` 默认 `http://127.0.0.1:8660/api/audit`（容器内可用 `http://audit-service:8660/api/audit`）；
+- `AICODING_AUDIT_URL` 默认 `http://audit-service:8660/api/audit`（容器内可用 `http://audit-service:8660/api/audit`）；
 - 网关鉴权开启时从 `X-User-Id`/`X-Tenant-Id`/`X-Trace-Id` 取身份；失败仅告警。
 """
 from __future__ import annotations
 
 import json
 import logging
+from platform_bridge import nacos_config
 import os
 import threading
 import urllib.request
@@ -16,11 +17,11 @@ logger = logging.getLogger(__name__)
 
 
 def enabled() -> bool:
-    return os.environ.get("AICODING_AUDIT_ENABLED", "false").lower() == "true"
+    return nacos_config.get("aicoding.audit-enabled", os.environ.get("AICODING_AUDIT_ENABLED", "false")).lower() == "true"
 
 
 def base_url() -> str:
-    return os.environ.get("AICODING_AUDIT_URL", "http://127.0.0.1:8660/api/audit").rstrip("/")
+    return nacos_config.get("aicoding.audit-url", os.environ.get("AICODING_AUDIT_URL", "http://audit-service:8660/api/audit")).rstrip("/")
 
 
 def emit(action: str, *, actor: str = "anonymous", actor_type: str = "user",
