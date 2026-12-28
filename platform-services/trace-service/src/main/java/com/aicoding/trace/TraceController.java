@@ -1,5 +1,11 @@
 package com.aicoding.trace;
 
+import com.aicoding.platform.common.ApiException;
+import com.aicoding.platform.common.ApiResponse;
+import com.aicoding.platform.common.PageData;
+import com.aicoding.platform.common.RequestContext;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.bind.annotation.*;
 
@@ -15,42 +21,42 @@ public class TraceController {
     public TraceController(JdbcTemplate jdbc) { this.jdbc = jdbc; }
 
     @GetMapping("/traces")
-    public Map<String, Object> list(@RequestParam(name="limit", defaultValue="100") int limit,
-                                    @RequestParam(name = "layer", required = false) String layer) {
-        // ARRAY_AGG(DISTINCT layer) 返回 PgArray，Jackson 序列化会穿透 JDBC 连接图导致 500；
-        // 转为 Java List<String> 后再返回。
+    public ApiResponse<PageData<Map<String, Object>>> list(
+            @RequestParam(name = "limit", defaultValue = "100") @Min(1) @Max(1000) int limit,
+            @RequestParam(name = "layer", required = false) String layer) {
+        RequestContext.requireRole("admin", "operator");
+        int effectiveLimit = Math.min(limit, 1000);
         String sql = layer == null
                 ? "SELECT trace_id, MIN(ts) AS started_at, COUNT(*) AS span_count, ARRAY_AGG(DISTINCT layer) AS layers " +
                   "FROM traces.spans GROUP BY trace_id ORDER BY started_at DESC LIMIT ?"
                 : "SELECT trace_id, MIN(ts) AS started_at, COUNT(*) AS span_count, ARRAY_AGG(DISTINCT layer) AS layers " +
                   "FROM traces.spans WHERE layer = ? GROUP BY trace_id ORDER BY started_at DESC LIMIT ?";
-        var rows = layer == null ? jdbc.queryForList(sql, limit) : jdbc.queryForList(sql, layer, limit);
+        var rows = layer == null ? jdbc.queryForList(sql, effectiveLimit) : jdbc.queryForList(sql, layer, effectiveLimit);
         List<Map<String, Object>> safe = new ArrayList<>();
         for (var row : rows) {
             Map<String, Object> item = new LinkedHashMap<>(row);
             Object layers = row.get("layers");
             if (layers instanceof java.sql.Array arr) {
-                try {
-                    item.put("layers", Arrays.asList((Object[]) arr.getArray()));
-                } catch (java.sql.SQLException e) {
-                    item.put("layers", List.of());
-                }
+                try { item.put("layers", Arrays.asList((Object[]) arr.getArray())); }
+                catch (java.sql.SQLException e) { item.put("layers", List.of()); }
             } else if (layers == null) {
                 item.put("layers", List.of());
             }
             safe.add(item);
         }
-        return Map.of("total", safe.size(), "items", safe);
+        return ApiResponse.ok(PageData.of(safe, (long) safe.size(), effectiveLimit, null, false));
     }
 
     @GetMapping("/traces/{traceId}")
-    public Map<String, Object> spans(@PathVariable String traceId) {
+    public ApiResponse<Map<String, Object>> spans(@PathVariable String traceId) {
+        RequestContext.requireRole("admin", "operator");
         var rows = jdbc.queryForList("SELECT * FROM traces.spans WHERE trace_id = ? ORDER BY ts ASC", traceId);
-        return Map.of("trace_id", traceId, "total", rows.size(), "spans", rows);
+        return ApiResponse.ok(Map.of("trace_id", traceId, "total", rows.size(), "spans", rows));
     }
 
     @GetMapping("/traces/{traceId}/tree")
-    public Map<String, Object> tree(@PathVariable String traceId) {
+    public ApiResponse<Map<String, Object>> tree(@PathVariable String traceId) {
+        RequestContext.requireRole("admin", "operator");
         var rows = jdbc.queryForList("SELECT span_id, parent_id, layer, kind, name, status, ts, duration_ms, attrs " +
                 "FROM traces.spans WHERE trace_id = ? ORDER BY ts ASC", traceId);
         List<Map<String, Object>> nodes = new ArrayList<>();
@@ -69,11 +75,12 @@ public class TraceController {
             kids.addAll(children.getOrDefault(id, List.of()));
         }
         List<Map<String, Object>> roots = children.getOrDefault("", List.of());
-        return Map.of("trace_id", traceId, "root_count", roots.size(), "tree", roots, "span_count", nodes.size());
+        return ApiResponse.ok(Map.of("trace_id", traceId, "root_count", roots.size(), "tree", roots, "span_count", nodes.size()));
     }
 
     @GetMapping("/traces/{traceId}/export")
-    public String exportJsonl(@PathVariable String traceId) {
+    public ApiResponse<String> exportJsonl(@PathVariable String traceId) {
+        RequestContext.requireRole("admin", "operator");
         var rows = jdbc.queryForList("SELECT * FROM traces.spans WHERE trace_id = ? ORDER BY ts ASC", traceId);
         StringBuilder sb = new StringBuilder();
         for (var row : rows) {
@@ -84,14 +91,16 @@ public class TraceController {
             });
             sb.append(new com.fasterxml.jackson.databind.ObjectMapper().valueToTree(clean)).append('\n');
         }
-        return sb.toString();
+        return ApiResponse.ok(sb.toString());
     }
 
     @PostMapping("/traces/retention")
-    public Map<String, Object> cleanup(@RequestParam(name="days", defaultValue="30") int days) {
+    public ApiResponse<Map<String, Object>> cleanup(
+            @RequestParam(name = "days", defaultValue = "30") @Min(0) @Max(3650) int days) {
+        RequestContext.requireRole("admin");
         int deleted = jdbc.update("DELETE FROM traces.spans WHERE ts < NOW() - (? * INTERVAL '1 day')", days);
-        return Map.of("deleted", deleted, "retention_days", days);
+        return ApiResponse.ok(Map.of("deleted", deleted, "retention_days", days));
     }
 
-    @GetMapping("/healthz") public Map<String, String> healthz() { return Map.of("status", "ok"); }
+    @GetMapping("/healthz") public ApiResponse<Map<String, String>> healthz() { return ApiResponse.ok(Map.of("status", "ok")); }
 }

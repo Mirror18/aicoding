@@ -3,11 +3,13 @@
 > 日期：2026-12-28 · 审计范围：`platform-services`（Java 微服务）、`L0~L5`（Python 层）、`platform_bridge`、`api-gateway`、`admin` 调用面
 > 证据清单：`.planning/2026-12-28-backend-api-conventions-audit/findings.md`（代码实证）、`findings-research.md`（行业规范在线调研与对照）
 
-## 决策已定
+## 决策已定（2026-12-28 用户确认）
 
-1. **管理面引入统一响应包络**（数据面 OpenAI 兼容协议保持原生）。
-2. **鉴权要做**：网关默认开启鉴权 + Java 平台服务与 Python 管理面接入租户/角色校验。
-3. **范围不限于入参/出参**：按行业规范补全 16 个维度。
+1. **所有 HTTP 接口统一包络**（管理面与数据面、L0–L5、Java 平台服务、L5 报告服务）：`{"code": 0, "message": "ok", "data": <T>, "trace_id": "..."}`。
+2. **业务错误用非零整数 `code` + `error.code` 字符串**（同时存在），完整码表见 `docs/api-error-codes.md`。
+3. **鉴权要做**：网关默认开启 + 下游服务租户/角色/对象级校验；**同步发放测试 Token**（`scripts/issue-test-token.sh`）。
+4. **范围不限于入参/出参**：按行业规范补全 16 个维度。
+5. 规范定稿见 [`docs/api-conventions.md`](../docs/api-conventions.md) 与 [`docs/api-error-codes.md`](../docs/api-error-codes.md)。
 
 ---
 
@@ -89,15 +91,15 @@
 | P0-0 规范定稿 | 写 `docs/api-conventions.md`：包络、错误码表、分页、鉴权矩阵、字段/时间/命名、幂等与安全头 | 规范文档 + 前端适配方案 | 0.5d |
 | P0-1 Java 公共骨架 | `common` 加 `ApiResponse`/`PageData`/`ProblemError`/`GlobalExceptionHandler`/`RequestContext`；`pom` 加 validation + springdoc + security；网关鉴权默认开、修重复 `l1` 路由与 CORS 暴露头 | 公共模块 + 网关配置 | 1.5d |
 | P0-2 Java 全量改造 | 14 个 Controller `Map` → DTO record + `@Valid`；响应包络化；租户/角色校验；事务修复；上传/分页/删除范围校验 | Java 服务改造 | 2.5d |
-| P0-3 Python 管理面入参+包络 | L3 全量 Pydantic；L1/L2/L4 补约束与 `RequestValidationError` 归一；管理面包络化（保留数据面原生）；L2/L3/L4 管理面鉴权 | 各层 `api/` + `admin/client.ts` | 2.5d |
+| P0-3 Python 全量入参+包络+鉴权 | L3 全量 Pydantic；L1/L2/L4/L5/L0 补约束与 `RequestValidationError` 归一；**所有 HTTP 响应统一包络**；L2/L3/L4/L5 管理面鉴权与租户隔离 | 各层 `api/` + `admin/client.ts` | 2.5d |
 | P1-1 安全加固 | SSRF 拦截（L3 tool_step、L4 crawler）、上传限制、幂等键、refresh 原子轮换、审计告警、`X-RateLimit-*` | 公共中间件 + 客户端 | 1.5d |
 | P1-2 契约与治理 | Java springdoc + L5 静态 OpenAPI；Spectral lint + openapi-diff + schema 契约测试进 CI；API 清单与弃用头 | OpenAPI + CI 工作流 | 1.5d |
 | P2 体验与可观测 | GZip、ETag/304、`fields` 部分响应、Java 平台服务 Trace span、API 使用监控 | 中间件 + 指标 | 0.5d |
 
 **建议先执行 P0-0 ~ P0-2（4.5d）**，解决统一包络、Java 裸接口与鉴权三大阻断问题；随后 P0-3 拉齐 Python 与前端。
 
-## 五、待确认
+## 五、三项决策已落地
 
-1. 管理面包络字段是否采用 `{"code": 0, "message": "ok", "data": ..., "trace_id": ...}`（业务错误用非零 `code` 还是仅靠 HTTP 状态码 + `error.code` 字符串）？
-2. 数据面边界：`/v1/spaces`、`/v1/tasks` 这类 L4 业务接口是否也算「管理面」纳入包络，还是与 OpenAI 数据面一样保持裸 JSON？
-3. 鉴权开启后，现有 `scripts/smoke.sh`、`start-all.sh`、测试 fixture 是否同步发放测试 Token（默认允许 `AUTH_ENABLED=false` 仅用于本地单测）？
+1. 包络定为 `{"code": 0, "message": "ok", "data": ..., "trace_id": ...}`，业务错误用非零 `code` 整数 + `error.code` 字符串 → 见 `docs/api-conventions.md §1/§3`、`docs/api-error-codes.md`。
+2. 所有 HTTP 接口（含数据面与 L4 业务接口）全部纳入包络 → 见 `docs/api-conventions.md §0/§7`。
+3. 鉴权开启后同步发放测试 Token → 见 `docs/api-conventions.md §4.3`（`scripts/issue-test-token.sh` + 测试账号环境变量，接入 `smoke.sh` / `start-all.sh` / 测试 fixture）。

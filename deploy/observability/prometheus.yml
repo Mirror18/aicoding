@@ -8,3 +8,7 @@ scrape_configs:
     metrics_path: /actuator/prometheus
     static_configs:
       - targets: ["api-gateway:8088", "auth-service:8180", "trace-service:8600", "storage-service:8650", "audit-service:8660"]
+  - job_name: aicoding-platform-api
+    metrics_path: /actuator/platform-metrics
+    static_configs:
+      - targets: ["auth-service:8180", "trace-service:8600", "storage-service:8650", "audit-service:8660"]

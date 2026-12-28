@@ -62,4 +62,7 @@ echo "  L3 工作流编排    http://127.0.0.1:8300"
 echo "  L4 API           http://127.0.0.1:8400"
 [ "$WITH_WEB" = "1" ] && echo "  统一全栈控制台  http://127.0.0.1:8080"
 echo "  环境变量：source .run/env.sh   （VS Code 可读 .run/env）"
+if [[ "${AUTH_ENABLED:-true}" == "true" ]] && [[ -f "$ROOT/scripts/issue-test-token.sh" ]]; then
+  echo "  测试 Token：AICODING_TEST_TOKEN=$("$ROOT/scripts/issue-test-token.sh" 2>/dev/null || echo '未就绪（需先启动网关与 auth-service）')"
+fi
 echo "  日志：.run/logs/    停止：./scripts/down.sh"

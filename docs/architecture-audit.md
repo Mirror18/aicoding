@@ -1,3 +1,7 @@
+> 当前事实与现行契约见 [`api-conventions.md`](api-conventions.md)（网关统一鉴权/规范化/Nacos 配置）、
+> [`api-inventory.md`](api-inventory.md)（外部路径与配置清单）；层间原生契约见 [`integration.md`](integration.md)，
+> 替换入口见 [`layer-replacement-guide.md`](layer-replacement-guide.md)。本文为 2026-12-27 的架构审计记录。
+
 # 分层架构审计（从 L4 往前逐层，2026-12-27）
 
 > 目标：按「每层职责单一、层间解耦、不重复造同一功能」的原则，从 L4 依次往下检查到 L0。

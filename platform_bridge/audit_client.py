@@ -42,7 +42,7 @@ def emit(action: str, *, actor: str = "anonymous", actor_type: str = "user",
             with urllib.request.urlopen(req, timeout=5):
                 pass
         except Exception as exc:  # noqa: BLE001
-            logger.warning("event=degrade component=audit reason=emit_failed fallback=none action=%s error=%s", action, exc)
+            logger.error("event=audit_write_failed component=audit reason=emit_failed action=%s error=%s", action, exc)
     threading.Thread(target=send, daemon=True).start()
 
 

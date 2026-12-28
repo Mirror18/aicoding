@@ -120,8 +120,11 @@ services:
       SPRING_CLOUD_NACOS_DISCOVERY_USERNAME: nacos
       SPRING_CLOUD_NACOS_DISCOVERY_PASSWORD: nacos
       SPRING_DATA_REDIS_HOST: aicoding-redis
-      AICODING_JWT_SECRET: aicoding-local-jwt-secret-please-change-in-production-32chars
+      AICODING_JWT_SECRET: ${AICODING_JWT_SECRET:-aicoding-local-jwt-secret-please-change-in-production-32chars}
       AUTH_ENABLED: "true"
+      AICODING_TEST_ADMIN_USER: ${AICODING_TEST_ADMIN_USER:-admin}
+      AICODING_TEST_ADMIN_PASSWORD: ${AICODING_TEST_ADMIN_PASSWORD:-admin123456}
+      AICODING_ENV: ${AICODING_ENV:-dev}
     ports: ["127.0.0.1:18088:8088"]
     depends_on:
       redis:

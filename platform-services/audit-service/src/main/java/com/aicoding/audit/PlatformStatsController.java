@@ -1,5 +1,7 @@
 package com.aicoding.audit;
 
+import com.aicoding.platform.common.ApiResponse;
+import com.aicoding.platform.common.RequestContext;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -21,7 +23,8 @@ public class PlatformStatsController {
     public PlatformStatsController(JdbcTemplate jdbc) { this.jdbc = jdbc; }
 
     @GetMapping("/stats")
-    public Map<String, Object> stats() {
+    public ApiResponse<Map<String, Object>> stats() {
+        RequestContext.requireRole("admin", "operator");
         Map<String, Object> resp = new LinkedHashMap<>();
         resp.put("outbox", outboxStats());
         resp.put("dead_letter", deadLetterStats());
@@ -29,7 +32,7 @@ public class PlatformStatsController {
         resp.put("audit_failures", countSafe("SELECT COUNT(*) FROM audit.logs WHERE result <> 'success'"));
         resp.put("trace_spans", countSafe("SELECT COUNT(*) FROM traces.spans"));
         resp.put("users", countSafe("SELECT COUNT(*) FROM auth.users WHERE enabled"));
-        return resp;
+        return ApiResponse.ok(resp);
     }
 
     private Map<String, Object> outboxStats() {
@@ -37,7 +40,6 @@ public class PlatformStatsController {
         m.put("pending", countSafe("SELECT COUNT(*) FROM platform.outbox WHERE status = 'PENDING'"));
         m.put("published", countSafe("SELECT COUNT(*) FROM platform.outbox WHERE status = 'PUBLISHED'"));
         m.put("failed", countSafe("SELECT COUNT(*) FROM platform.outbox WHERE status <> 'PENDING' AND status <> 'PUBLISHED'"));
-        // 最老积压事件（早于 10 分钟说明投递器卡住或目标不可用）
         m.put("oldest_pending_ts", queryOne(
                 "SELECT MIN(created_at) FROM platform.outbox WHERE status = 'PENDING'"));
         return m;
@@ -56,7 +58,7 @@ public class PlatformStatsController {
             Long c = jdbc.queryForObject(sql, Long.class);
             return c == null ? 0 : c;
         } catch (Exception e) {
-            return -1; // schema 未初始化或权限不足
+            return -1;
         }
     }
 

@@ -1,38 +1,37 @@
 # 层间接口与串联契约
 
-> 目标：L0–L5 六个最小 MVP 不仅能各自独立跑起来，还能在外部按 `L0 → L1 → L2 → L3 → L4` 真实串起来，
-> L5 环绕 L2/L3 做评测。本文件是层间对接的唯一约定（端口、API、环境变量、Trace 格式、冒烟验收）。
+> 目标：L0–L5 六个独立可运行、可整体替换的层，按 `L0 → L1 → L2 → L3 → L4` 真实串联，
+> L5 环绕 L2/L3 做评测。本文件定义**层与层之间的原生契约**（API、Trace 事件格式、冒烟验收）；
+> 外部统一入口、平台鉴权/规范化与 Nacos 配置见 [`docs/api-conventions.md`](api-conventions.md) 与 [`docs/api-inventory.md`](api-inventory.md)。
 > 各层功能核心与成熟项目替换方案见 [`layer-replacement-guide.md`](layer-replacement-guide.md)。
 
-## 1. 串联拓扑
+> **配置口径**：微服务模式下的内部地址与配置一律由 Nacos（`common.yaml` + `<service>.yaml`）下发，
+> 本文出现的端口/环境变量仅用于「独立运行模式」的本地默认开发配置，不作为微服务运行时的硬链接。
+
+## 1. 串联拓扑（层间原生契约）
 
 ```
-用户 / 浏览器
-  └─▶ L4 应用与知识层 (API :8400 + Web :8080)
-        └─▶ L3 工作流编排 (:8300)
-              ├─▶ L2 Agent 运行时 (:8200)
+api-gateway（唯一外部入口；见 docs/api-conventions.md）
+  └─▶ L4 应用与知识层
+        └─▶ L3 工作流编排
+              ├─▶ L2 Agent 运行时
               │     ├─▶ MCP 工具（stdio 沙箱 / HTTP）
-              │     └─▶ L1 模型网关 (:8100)
-              │           ├─▶ L0 推理引擎 (:8000)   # 自研
-              │           ├─▶ Ollama (:11434)        # 基线对照
+              │     └─▶ L1 模型网关（OpenAI 兼容 + sk-aic-* 层内鉴权）
+              │           ├─▶ L0 推理引擎   # 自研
+              │           ├─▶ Ollama        # 基线对照
               │           └─▶ 云端 OpenAI 兼容 API
               └─▶ L1 模型网关（工作流里的纯 LLM 步骤）
 
-L5 评测飞轮：调用 L2 / L3 跑评测用例 → 读取统一 Trace 目录 → 生成报告 + 门禁退出码
+L5 评测飞轮：调用 L2 / L3 跑评测用例 → 读取 Trace → 生成报告 + 门禁退出码
 ```
 
 ## 2. 统一约定
 
 - **模型协议**：所有模型调用一律走 OpenAI 兼容协议（`/v1/chat/completions`、`/v1/models`）。
-  L2–L5 只认 L1 网关（通过环境变量配置），不直连 L0 或云端；L0/Ollama/云端只作为 L1 的后端。
-- **鉴权**：仅 L1 网关数据面做 `Authorization: Bearer <API_KEY>` 鉴权（L1 签发与校验 Key，上层通过环境变量注入）；其他层当前不做鉴权。
+  L2–L5 只认 L1 网关，不直连 L0 或云端；L0/Ollama/云端只作为 L1 的后端。
+- **L1 层内鉴权**：L1 数据面 `sk-aic-*` Key 的签发/校验/限流/配额/用量/成本属于 L1 本身，替换 L1 不可绕过；平台鉴权只由网关与 auth-service 承担。
 - **健康检查**：每个 HTTP 服务都提供 `GET /healthz`，返回 `200 {"status":"ok"}`。
-- **追踪**：每层把事件以 JSONL 追加到 `$AICODING_TRACE_DIR`（默认仓库根 `./traces/`）；
-  各层 `.env` 的 `../traces` 按层目录解析，从任意工作目录单独启动均落到同一 Trace 目录；
-  `kind` 白名单统一为 `llm`/`tool`/`agent_run`/`workflow_step`/`workflow_run`/`approval`/`eval`/`app_task`，
-  时间戳统一为秒级 UTC `YYYY-MM-DDTHH:MM:SSZ`。
-  请求头 `X-Trace-Id` 贯穿整条调用链，缺失时由入口层生成并向下传递。
-- **配置**：全部通过环境变量注入，默认值指向本机端口，便于一键串联。
+- **追踪**：独立运行按 JSONL 追加到 `$AICODING_TRACE_DIR`；微服务模式由 Nacos 下发 `db`，直写 PG `traces.spans`（见 §10.2）。
 
 ### 端口约定
 
@@ -47,21 +46,21 @@ L5 评测飞轮：调用 L2 / L3 跑评测用例 → 读取统一 Trace 目录 �
 | ops 运维代理 | 8090 | 根目录 `ops/proxy.py`：`/ops/status`、`/ops/logs/{layer}`、`POST /ops/smoke`（流式） |
 | 管理后台 | 8080 | 根目录 `admin/` Host Portal（Vue3 + Vite），各层独立模式见 `admin/scripts/dev-standalone.sh` |
 
-### 环境变量约定
+### 环境变量约定（独立运行模式默认值；微服务模式由 Nacos 下发）
 
-| 变量 | 默认值 | 使用者 |
+| 变量 | 独立运行默认值 | 使用者 |
 |---|---|---|
-| `AICODING_TRACE_DIR` | `./traces` | L1 / L2 / L3 / L4 / L5 |
-| `AICODING_GATEWAY_URL` | `http://127.0.0.1:8100/v1` | L2 / L3 / L4 / L5 |
+| `AICODING_TRACE_DIR` | `./traces` | L1 / L2 / L3 / L4 / L5（微服务模式改由 Nacos 下发 `db`） |
+| `AICODING_GATEWAY_URL` | 本地 L1 数据面地址 | L2 / L3 / L4 / L5 |
 | `AICODING_GATEWAY_KEY` | 无（必填） | L2 / L3 / L4 / L5 |
-| `AICODING_AGENT_URL` | `http://127.0.0.1:8200` | L3 / L4 / L5 |
-| `AICODING_WORKFLOW_URL` | `http://127.0.0.1:8300` | L4 / L5 |
+| `AICODING_AGENT_URL` | 本地 L2 地址 | L3 / L4 / L5 |
+| `AICODING_WORKFLOW_URL` | 本地 L3 地址 | L4 / L5 |
 | `AICODING_DEFAULT_MODEL` | `qwen3-0.6b` | L3 / L4 |
-| `AICODING_L4_CALLBACK_URL` | `http://127.0.0.1:8400` | L4（L3 编排回调 L4 的地址） |
-| `AICODING_L5_URL` | `http://127.0.0.1:8500` | 管理后台（L5 报表服务） |
-| `AICODING_OPS_URL` | `http://127.0.0.1:8090` | 管理后台（根目录运维代理） |
-| `AICODING_DATABASE_URL` | `postgresql://aicoding:aicoding@127.0.0.1:55432/aicoding` | L1–L4 通用数据库兜底（层专属变量优先） |
-| `AICODING_L0_URL` | `http://127.0.0.1:8000/v1` | L1 本地后端预设地址（`scripts/up.sh` 启用 `l0-local` 渠道时使用） |
+| `AICODING_L4_CALLBACK_URL` | 本地 L4 地址 | L4（L3 编排回调 L4 的地址） |
+| `AICODING_L5_URL` | 本地 L5 地址 | 管理后台（L5 报表服务） |
+| `AICODING_OPS_URL` | 本地 ops 地址 | 管理后台（根目录运维代理） |
+| `AICODING_DATABASE_URL` | 本地 PG 连接串 | L1–L4 通用数据库兜底（层专属变量优先） |
+| `AICODING_L0_URL` | 本地 L0 数据面地址 | L1 本地后端预设地址（`scripts/up.sh` 启用 `l0-local` 渠道时使用） |
 | `AICODING_ORCHESTRATOR_MODE` | `l3` | L4 任务编排模式：`l3` 委托 L3 工作流，`local` 为 L4 进程内轻量编排（脱离 L3 独立运行） |
 | `AICODING_L4_WORKFLOW_DIRECT` / `AICODING_L4_WORKFLOW_APPROVAL` | `wf_l4_task` / `wf_l4_task_approval` | L4 注册到 L3 的工作流 ID（多实例隔离） |
 | `AICODING_SANDBOX_TOOL` | `test_runner.run_tests` | L4 委托 L2 执行的 MCP 测试工具名（`server.tool`） |
@@ -207,31 +206,14 @@ export AICODING_GATEWAY_KEY=sk-aic-...   # 也可由 up.sh 自动签发
 
 ## 10. 微服务平台与 Trace/日志契约（2026-12-28）
 
-### 10.1 平台服务与端口
-
-| 服务 | 端口 | 说明 |
-|---|---|---|
-| PostgreSQL(pgvector) | `127.0.0.1:55432` | 唯一业务数据库；含 `l1`–`l4`、`auth`、`audit`、`traces`、`storage`、`platform` schema；另建 `nacos` 库供 Nacos 外部存储 |
-| Redis | `127.0.0.1:6379` | 限流（网关 + L1） |
-| RabbitMQ | `127.0.0.1:5672 / 15672` | 事件总线（Outbox / `audit.events`） |
-| Nacos | `127.0.0.1:8848/9848/9849` | 注册 + 配置中心（外部 PG `nacos` 库；启动读取 + 重启生效） |
-| SeaweedFS | `127.0.0.1:8333(S3)/9333/8888` | 对象存储文件本体 |
-| Loki + Promtail | `127.0.0.1:3100` | 日志中心（日志不进 PG） |
-| Prometheus + Grafana | `127.0.0.1:9090 / 3000` | 指标与面板 |
-| api-gateway | `127.0.0.1:18088`（网关默认 8088，本机 8088 被 SSH 隧道占用时映射 18088） | Spring Cloud Gateway，统一入口 |
-| auth-service | `127.0.0.1:8180` | OIDC 授权码 + PKCE、用户/角色/登录审计（**不含 API Key**） |
-| trace-service | `127.0.0.1:8600` | Trace 查询/Tree/导出/保留期（读 PG `traces.spans`） |
-| storage-service | `127.0.0.1:8650` | SeaweedFS S3 封装 + PG `storage.objects` 元数据 |
-| audit-service | `127.0.0.1:8660` | 审计日志查询/导出（append-only `audit.logs`） |
-
-**网关路由**：`/auth/**`→auth-service、`/v1/**`→l1-gateway、`/api/l1..l5/**`→各层、`/api/traces/**`→trace-service、
-`/api/storage/**`→storage-service、`/api/audit/**`→audit-service。网关验 JWT（边缘），去除外部伪造的
-`X-User-Id`/`X-Tenant-Id`/`X-Roles` 后按 JWT 重新注入；业务层不做 JWT 中间件、不做服务间 Tokens。L1 API Key 保留在 L1。
+> **现行口径以 [`docs/api-conventions.md`](api-conventions.md) §0/§4/§6 与 [`docs/api-inventory.md`](api-inventory.md) 为准**：
+> 外部请求一律经 `api-gateway`；鉴权与入参/出参规范化归网关，各层保持可替换的原生契约；
+> 所有内部服务地址与配置由 Nacos 统一下发，禁止硬链接与硬配置。本节仅保留层间原生契约与 Trace/日志/存储的事件格式。
 
 ### 10.2 Trace 双模式（取消 JSONL 双写）
 
-- `AICODING_TRACE_BACKEND=file|db`：**默认 `file`**（JSONL 仅离线/单测兜底）；Compose/总控设 `db` 时各层直写 PG `traces.spans`，**不再写 JSONL**。
-- `AICODING_TRACE_DB_URL` 默认 `postgresql://aicoding:aicoding@127.0.0.1:55432/aicoding`。
+- `AICODING_TRACE_BACKEND=file|db`：**默认 `file`**（JSONL 仅独立运行/单测兜底）；微服务模式由 Nacos `common.yaml` 下发 `db`，各层直写 PG `traces.spans`，**不再写 JSONL**。
+- `AICODING_TRACE_DB_URL` 由 Nacos `common.yaml` 下发（独立运行可用本地默认值）。
 - Span 字段：`trace_id/span_id/parent_id/layer/kind/name/status/ts/duration_ms/attrs(jsonb)`，其余契约字段合入 `attrs`。
 - 写入失败打印结构化 `event=degrade component=trace_db reason=insert_failed fallback=none trace_id=...`，不中断业务。
 - `trace-service` 提供 `/api/traces`、`/api/traces/{id}`、`/api/traces/{id}/tree`、`/api/traces/{id}/export`、POST `/api/traces/retention?days=30`。

@@ -1,0 +1,46 @@
+name: Unified API Contract Gate
+
+on:
+  pull_request:
+    paths: ["docs/openapi/**", "docs/api-conventions.md", "docs/api-error-codes.md", "platform-services/**", "platform_bridge/**", "scripts/check-api-contracts.py"]
+  push:
+    branches: [main]
+    paths: ["docs/openapi/**", "docs/api-conventions.md", "docs/api-error-codes.md", "platform-services/**", "platform_bridge/**", "scripts/check-api-contracts.py"]
+  workflow_dispatch:
+
+concurrency:
+  group: api-contract-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  contract-lint:
+    name: OpenAPI lint & breaking-change diff
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python3 scripts/check-api-contracts.py
+      - name: Breaking change check against base (if available)
+        if: github.event_name == 'pull_request'
+        run: |
+          git fetch origin ${{ github.base_ref }} --depth=1
+          mkdir -p /tmp/api-base
+          git show origin/${{ github.base_ref }}:docs/openapi/l1.json > /tmp/api-base/l1.json 2>/dev/null || true
+          git show origin/${{ github.base_ref }}:docs/openapi/l2.json > /tmp/api-base/l2.json 2>/dev/null || true
+          git show origin/${{ github.base_ref }}:docs/openapi/l3.json > /tmp/api-base/l3.json 2>/dev/null || true
+          git show origin/${{ github.base_ref }}:docs/openapi/l4.json > /tmp/api-base/l4.json 2>/dev/null || true
+          python3 scripts/check-api-contracts.py --base /tmp/api-base
+
+  java-conventions:
+    name: Java 平台服务统一契约测试
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - run: mvn -f platform-services/pom.xml -q test

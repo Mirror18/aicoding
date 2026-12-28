@@ -111,7 +111,10 @@ def install_fastapi_trace_middleware(app, *, layer: str, service: str) -> None:
             try:
                 response = await call_next(request)
                 response.headers["X-Trace-Id"] = tid
-                response.headers["X-Span-Id"] = sid
+                if getattr(request.state, "span_id", None):
+                    response.headers["X-Span-Id"] = request.state.span_id
+                else:
+                    response.headers["X-Span-Id"] = sid
                 return response
             finally:
                 trace_id_var.reset(token_t)
@@ -134,12 +137,15 @@ def install_fastapi_trace_middleware(app, *, layer: str, service: str) -> None:
                 await self.inner(scope, receive, send)
                 return
             tid = scope.get("trace_id") or scope.get("headers") and dict(scope.get("headers") or {}).get(b"x-trace-id", b"").decode() or new_trace_id()
+            sid = scope.get("span_id") or dict(scope.get("headers") or {}).get(b"x-span-id", b"").decode()
             scope["trace_id"] = tid
             token = trace_id_var.set(tid)
+            token_s = span_id_var.set(sid)
             try:
                 await self.inner(scope, receive, send)
             finally:
                 trace_id_var.reset(token)
+                span_id_var.reset(token_s)
 
     # 最外层包装 uvicorn 的 app（只对 uvicorn.access 生效）
     if not getattr(app, "_aicoding_asgi_bridge", False):

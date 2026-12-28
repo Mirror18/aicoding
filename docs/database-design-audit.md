@@ -1,12 +1,11 @@
 # L0–L5 数据库设计与文档架构补齐审计
 
-> **2026-12-27 迁移后现状（以本节为准）**：L1–L4 已全部迁移到**同一个 PostgreSQL 实例**（本地 Docker `pgvector/pgvector:pg17`，
-> 端口 `127.0.0.1:55432`）的 `aicoding` 数据库，按层拆分为独立 schema：`l1` / `l2` / `l3` / `l4`，
-> 由 **Flyway** 按层迁移（各层 `migrations/`，`./scripts/db-migrate.sh` 自动检测增量）。
-> 已移除全部 SQLite 代码、依赖与测试夹具：L1 psycopg3 同步连接池，L2/L3 `asyncpg` 异步（L2 全面异步），
-> L4 SQLAlchemy Async；L1 限流/配额状态使用 **Redis**；L3 事件/定时任务与 L4 任务事件使用 **RabbitMQ**；
-> L4 向量使用 **pgvector** `vector(256)` + HNSW，替代 JSON 内嵌向量与 Python 余弦计算。
-> 基础设施由 `scripts/infra-up.sh` 启动（容器：aicoding-postgres / aicoding-redis / aicoding-rabbitmq）。
+> **2026-12-27 历史基线（以本节为准）**：L1–L4 已全部迁移到同一个 PostgreSQL 实例
+> （`pgvector/pgvector:pg17`）的 `aicoding` 数据库，按层拆分为独立 schema：`l1` / `l2` / `l3` / `l4`，
+> 由 **Flyway** 按层迁移（`./scripts/db-migrate.sh` 自动检测增量）；L1 限流/配额用 Redis，
+> L3 事件/定时任务与 L4 任务事件用 RabbitMQ，L4 向量用 pgvector + HNSW。
+> 连接地址与凭据由 Nacos `common.yaml` 统一下发，本文不列硬编码 IP:端口。
+> **当前拓扑与配置口径见 [`docs/api-conventions.md`](api-conventions.md) §6 与 [`docs/api-inventory.md`](api-inventory.md) §4**。
 
 
 > 审查日期：2026-12-27

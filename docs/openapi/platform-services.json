@@ -1,0 +1,255 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "platform-services 管理面",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/api/login": {
+      "post": {
+        "summary": "登录",
+        "responses": {
+          "200": {
+            "description": "ok"
+          },
+          "401": {
+            "description": "invalid credentials"
+          }
+        }
+      }
+    },
+    "/api/refresh": {
+      "post": {
+        "summary": "刷新令牌",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        }
+      }
+    },
+    "/api/logout": {
+      "post": {
+        "summary": "登出",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        }
+      }
+    },
+    "/api/register": {
+      "post": {
+        "summary": "注册",
+        "responses": {
+          "201": {
+            "description": "created"
+          }
+        }
+      }
+    },
+    "/userinfo": {
+      "get": {
+        "summary": "用户信息",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        }
+      }
+    },
+    "/api/users": {
+      "get": {
+        "summary": "用户列表",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        }
+      },
+      "post": {
+        "summary": "创建用户",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        }
+      }
+    },
+    "/api/users/{username}": {
+      "patch": {
+        "summary": "更新用户",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        }
+      },
+      "delete": {
+        "summary": "删除用户",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        }
+      }
+    },
+    "/api/audit/events": {
+      "post": {
+        "summary": "写审计",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        }
+      }
+    },
+    "/api/audit/logs": {
+      "get": {
+        "summary": "查审计",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        }
+      }
+    },
+    "/api/audit/export": {
+      "get": {
+        "summary": "导出审计",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        }
+      }
+    },
+    "/api/platform/stats": {
+      "get": {
+        "summary": "平台统计",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        }
+      }
+    },
+    "/api/traces": {
+      "get": {
+        "summary": "Trace 列表",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        }
+      }
+    },
+    "/api/traces/{traceId}": {
+      "get": {
+        "summary": "Trace Span 列表",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        }
+      }
+    },
+    "/api/traces/{traceId}/tree": {
+      "get": {
+        "summary": "Trace 调用树",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        }
+      }
+    },
+    "/api/traces/{traceId}/export": {
+      "get": {
+        "summary": "Trace 导出",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        }
+      }
+    },
+    "/api/traces/retention": {
+      "post": {
+        "summary": "Trace 保留期清理",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        }
+      }
+    },
+    "/api/storage/objects": {
+      "post": {
+        "summary": "上传对象",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        }
+      },
+      "get": {
+        "summary": "列对象",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        }
+      }
+    },
+    "/api/storage/objects/**": {
+      "get": {
+        "summary": "下载对象",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        }
+      },
+      "delete": {
+        "summary": "删除对象",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        }
+      }
+    },
+    "/api/storage/presign": {
+      "get": {
+        "summary": "预签名",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ApiEnvelope": {
+        "type": "object",
+        "required": [
+          "code",
+          "message",
+          "data",
+          "trace_id"
+        ]
+      },
+      "PageData": {
+        "type": "object",
+        "required": [
+          "items",
+          "limit",
+          "has_more"
+        ]
+      }
+    }
+  }
+}

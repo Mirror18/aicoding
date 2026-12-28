@@ -75,6 +75,52 @@ describe("前端 API 端点 ↔ 后端 OpenAPI 契约", () => {
   });
 });
 
+describe("统一响应契约（docs/api-conventions.md）", () => {
+  it("前端 client.ts 实现包络解包与协议原生豁免", () => {
+    const client = read(path.join(SRC, "shared/api/client.ts"));
+    expect(client).toMatch(/isEnvelope/);
+    expect(client).toMatch(/isProtocolNativePath/);
+    expect(client).toMatch(/bizCode/);
+    expect(client).toMatch(/traceId/);
+  });
+
+  it("后端公共包络模块存在且声明协议原生路径", () => {
+    const envelope = read(path.join(ROOT, "platform_bridge/envelope.py"));
+    expect(envelope).toMatch(/PROTOCOL_NATIVE_PREFIXES/);
+    expect(envelope).toMatch(/def success_envelope/);
+    expect(envelope).toMatch(/def error_envelope/);
+  });
+
+  it("前端与后端协议原生路径清单一致", () => {
+    const client = read(path.join(SRC, "shared/api/client.ts"));
+    const envelope = read(path.join(ROOT, "platform_bridge/envelope.py"));
+    const nativePaths = ["/v1/chat/completions", "/v1/models", "/v1/embeddings", "/v1/count_tokens", "/v1/rerank"];
+    for (const p of nativePaths) {
+      expect(client, `client 缺少 ${p}`).toContain(p);
+      expect(envelope, `envelope 缺少 ${p}`).toContain(p);
+    }
+  });
+
+  it("OpenAPI 快照包含请求/响应 schema（非仅路径）", () => {
+    for (const layer of ["l1", "l2", "l3", "l4"]) {
+      const doc = snapshot.services?.[layer];
+      expect(doc?.components?.schemas, `${layer} 缺少 components.schemas`).toBeTruthy();
+      expect(Object.keys(doc.components.schemas).length, `${layer} schema 为空`).toBeGreaterThan(0);
+    }
+  });
+
+  it("错误码表与后端枚举一致", () => {
+    const codes = read(path.join(ROOT, "docs/api-error-codes.md"));
+    const pyEnvelope = read(path.join(ROOT, "platform_bridge/envelope.py"));
+    const javaEnvelope = read(path.join(ROOT, "platform-services/common/src/main/java/com/aicoding/platform/common/ApiErrorResponse.java"));
+    for (const code of ["INVALID_ARGUMENT", "UNAUTHENTICATED", "TENANT_MISMATCH", "NOT_FOUND", "USERNAME_EXISTS", "INTERNAL_ERROR"]) {
+      expect(codes).toContain(code);
+      expect(pyEnvelope).toContain(code);
+      expect(javaEnvelope).toContain(code);
+    }
+  });
+});
+
 describe("架构边界（MCA-Vue3 四层依赖铁律，覆盖 modules + host）", () => {
   const files = walk(SRC).filter((f) => /\.(ts|vue)$/.test(f));
   const violations = [];

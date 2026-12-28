@@ -1,8 +1,14 @@
 # 各层功能核心与可替换方案
 
-> 目标：明确 L0–L5 每层「不可替代的功能核心」「对外通用契约」「可替换为哪些成熟项目」「替换时改哪里」，
+> 目标：明确 L0–L5 每层「不可替代的功能核心」「对外原生契约」「可替换为哪些成熟项目」「替换时改哪里」，
 > 并解释 L4 的定位与「替换」在本项目中的确切含义。
-> 层间基础契约见 [`integration.md`](integration.md)，解耦整改记录见 [`architecture-audit.md`](architecture-audit.md)。
+> 外部统一入口、平台鉴权/规范化与 Nacos 配置见 [`docs/api-conventions.md`](api-conventions.md) 与 [`docs/api-inventory.md`](api-inventory.md)；
+> 层间原生契约见 [`integration.md`](integration.md)，解耦整改记录见 [`architecture-audit.md`](architecture-audit.md)。
+
+> **口径**：每层都是独立可运行、可整体替换的节点（可替换为 GitHub 上提供相同能力的成熟项目）。
+> 替换约束是**该层自己的原生对外契约**，不是平台包络；平台鉴权与入参/出参规范化统一由 `api-gateway` 完成，
+> 唯一例外是 L1 数据面 `sk-aic-*` 鉴权/计量——这是 L1 层内能力，替换 L1 时不可绕过。
+> 内部地址与配置由 Nacos 统一下发，禁止硬链接与硬配置。
 
 ## 0. 先厘清「替换」的两种粒度
 
@@ -13,9 +19,10 @@
 | **整层替换** | 用成熟项目或自研新实现顶替整个层节点，上层零改动 | 改部署地址 / 环境变量 / 一个后端配置项 | L0、L1、L2、L5 |
 | **层内可插拔点替换** | 保留本层核心，换掉某个适配层或组件实现 | 实现一个已有端口 / 换一个适配器文件 | L3（存储、步骤）、L4（编排、检索、沙箱、Profile）、L5（Target、Scorer） |
 
-**共同前提**：对外契约不变（协议、端点形态、环境变量、Trace 事件格式），不引入跨层 import，
+**共同前提**：对外契约不变（协议、端点形态、Trace 事件格式），不引入跨层 import，
 不绕过能力归属层（模型调用归 L1、工具/沙箱归 L2、长任务编排归 L3），
-不新增层间鉴权（当前仅 L1 数据面做 API Key 鉴权）。
+不新增层间鉴权；L1 数据面 `sk-aic-*` 鉴权/计量是 L1 自身契约，替换时必须保留；
+平台鉴权与规范化由 `api-gateway` 承担，内部地址与配置由 Nacos 下发。
 
 ---
 
@@ -59,16 +66,18 @@ enabled = true
 ## 3. L1 · 模型网关
 
 **核心**：多后端路由 + 冷却回退、Key 签发/校验/吊销、每 Key 限流与每日配额、用量与成本统计、渠道 CRUD 与预设。
-当前是**唯一做数据面鉴权**的层。
+**L1 数据面 `sk-aic-*` 鉴权/计量是本层不可替代的契约**，替换 L1 时必须保留（平台鉴权不替代它）。
 
-**整层替换**：L2–L5 与 admin 只依赖 `AICODING_GATEWAY_URL` + `AICODING_GATEWAY_KEY` + OpenAI 兼容 `/v1/chat/completions`。换成 LiteLLM / One API 时保留同样环境变量即可。
+**整层替换**：L2–L5 与 admin 只依赖 OpenAI 兼容 `/v1/chat/completions`（含 `sk-aic-*` Key）、`/v1/models` 及 L1 扩展能力；
+地址与 Key 由 Nacos `l1.yaml` 下发（`AICODING_GATEWAY_URL`/`AICODING_GATEWAY_KEY` 为独立运行等价项）。
 
-**必须补的兼容面**（当前 L1 承载了两项非纯网关职责）：
+**替换时必须保留的兼容面**：
 
-| 能力 | 现状 | 替换时要补 |
+| 能力 | 归属 | 替换要求 |
 |---|---|---|
-| `/admin/traces*` 查询与 Span 树 | `gateway/trace_query.py` 读共享 JSONL，admin 借用 | 迁至独立 `trace-service`（见 §7），或在新网关加兼容端点 |
-| `X-Cost-Usd` 响应头 | L4 优先读该头，避免重复维护单价表 | 新网关需回传该头，或由转换层补 |
+| `sk-aic-*` 数据面鉴权、限流/配额、用量与成本 | L1 层内 | 不可绕过；新网关必须提供等价 Key 生命周期与计量 |
+| `X-Cost-Usd` 响应头 | L1 层内 | L4 优先读该头避免重复维护单价表；新网关需回传，或由转换层补 |
+| Trace 上报 | 平台横切 | 微服务模式由 Nacos `common.yaml` 下发 `db`，直写 PG `traces.spans`；admin 查询经 `api-gateway` → `trace-service`，不再依赖 L1 `/admin/traces*` |
 
 **新增模型能力的替换兼容面**（均属 OpenAI 兼容网关通用能力，非 L1 特有业务逻辑；换 LiteLLM / One API 时按下表对应）：
 
@@ -95,7 +104,9 @@ enabled = true
 **核心**：`loop.py` 的 ReAct/native tool_calls 循环、`context.py` 上下文压缩、`policy.py` 工具权限、`mcp/`（官方 MCP SDK stdio/Streamable HTTP + Docker 沙箱）、`runner.py` 运行记录与 Trace。
 模型调用走 `agent_runtime/llm.py`，指向任意 OpenAI 兼容端点（`AICODING_GATEWAY_URL`）。
 
-**整层替换**：上层只依赖 `POST /v1/runs`（`{task, tools_allow?, tools_deny?, max_turns?, trace_id?}` → `{run_id, status, final_answer, tool_calls[], usage, trace_id}`）与 `GET /v1/runs*`。
+**整层替换**：上层只依赖 `POST /v1/runs`（`{task, tools_allow?, tools_deny?, max_turns?, trace_id?, async_mode?}` →
+`{run_id, status, final_answer, tool_calls[], usage, trace_id}`）、`GET /v1/runs*`、`POST /v1/runs/{run_id}/cancel`
+与 MCP 管理端点 `GET /admin/mcp/tools`、`POST /admin/mcp/tools/{server}/{tool}/probe`。
 
 - L3 `steps/agent_step.py` 调 `{AICODING_AGENT_URL}/v1/runs`
 - L4 `clients/l2_agent.py` 与 `apps/coding/sandbox_runner.py` 调 `/v1/runs`
@@ -175,12 +186,12 @@ L4 **不是基础设施层，而是产品交付层**。它回答的问题是：�
 | 模型调用与计费 | `clients/l1_gateway.py` | 委托 L1（LiteLLM / One API） | `AICODING_GATEWAY_URL/KEY`；`LLMClient` 协议 |
 | 任务编排与状态机 | `core/orchestrator/orchestrator.py`（L3 适配器） | Temporal / Airflow / 进程内 | `TaskOrchestrator` 端口 + `AICODING_ORCHESTRATOR_MODE` |
 | 代码测试沙箱 | `apps/coding/sandbox_runner.py`（委托 L2 `test_runner`） | E2B / Docker / gVisor | `AICODING_SANDBOX_TOOL` + `L2Sandbox` 适配文件 |
-| 知识空间与向量检索 | `core/spaces/`（pgvector + 哈希嵌入 + BM25） | LlamaIndex、Haystack、Qdrant、Milvus、Elasticsearch | `SpaceEngine` / `embeddings.py` |
-| Embedding | `core/spaces/embeddings.py`（本地 256 维哈希向量） | BGE、text-embedding-3、L0 `/v1/embeddings` | `embed_text()`（注意 pgvector `vector(256)` schema 约束） |
+| 知识空间与向量检索 | `core/spaces/`（pgvector + `EmbeddingProvider` + BM25） | LlamaIndex、Haystack、Qdrant、Milvus、Elasticsearch | `SpaceEngine` / `embedding_provider.py` |
+| Embedding | `core/spaces/embedding_provider.py`（默认 `L1EmbeddingProvider`，哈希为兜底） | BGE、text-embedding-3、L0/L1 `/v1/embeddings` | `EmbeddingProvider` 协议（注意 pgvector `vector(256)` schema 约束） |
 | Web 搜索与抓取 | `apps/research/crawler.py`（DuckDuckGo HTML + 直抓） | SearXNG、Tavily、Firecrawl | `WebSearcher` / `AICODING_SEARCH_PROVIDER` |
 | 证据池与反幻觉校验 | `core/evidence/`（EvidenceCollector、Verifier） | 这是 L4 的差异化核心，通常保留；可接入 Ragas/TruLens 做校验增强 | `EvidenceCollector` / `Verifier` |
 | 应用 Profile | `apps/{rag,research,coding}/profile.py` | 新增第四类应用只需加一个 Profile | `AppProfile` 协议 + `TaskManager.register_profile()` |
-| 前端工作台 | 根目录 `admin/`（Vue 3 + Pinia，微模块自包含） | Dify / Open WebUI / LibreChat 或自研其它前端 | `admin/src/modules/workspace/` 与 `/v1/*` REST/SSE |
+| 前端工作台 | 根目录 `admin/`（Vue 3 + Pinia，微模块自包含，统一经网关访问） | Dify / Open WebUI / LibreChat 或自研其它前端 | `admin/src/modules/workspace/` 与网关暴露的 `/v1/*` REST/SSE |
 
 ### 6.4 若确实想「整层换掉 L4」
 
@@ -201,10 +212,11 @@ L4 **不是基础设施层，而是产品交付层**。它回答的问题是：�
 | 部件 | 位置 | 能力 | 边界 |
 |---|---|---|---|
 | 知识空间 | `core/spaces/engine.py` | 空间 CRUD、文档/代码/目录入库、切块、`content_hash` 去重、`reindex`、`tenant_id`/`is_public` | 只处理纯文本；多租户仅落字段 |
-| 混合检索 | `core/spaces/engine.py` | pgvector HNSW（Dense）+ BM25，两路 min-max 归一化后 0.5/0.5 加权融合 | 权重固定；无 rerank / 查询改写 / 缓存 |
-| 嵌入 | `core/spaces/embeddings.py` | 本地 256 维 blake2b 哈希向量（Hashing Trick） | **非语义向量**；维度硬校验 `== 256` |
+| 混合检索 | `core/spaces/engine.py` | pgvector HNSW（Dense）+ BM25，两路 min-max 归一化后 0.5/0.5 加权融合；`SearchOptions` 可覆盖权重/过滤并启用 L1 `/v1/rerank` | 查询改写与检索缓存待补 |
+| 嵌入 | `core/spaces/embedding_provider.py` | 默认 `L1EmbeddingProvider`（经 L1 `/v1/embeddings` 获取语义向量），`HashEmbeddingProvider` 为离线/mock 兜底 | 维度默认 256，可按迁移配置 |
 | 证据池 | `core/evidence/collector.py` | 稳定 `[n]` 编号、内存+DB 双写、原文只增不改 | `render_context()` 只按字符截断 |
-| 反幻觉校验 | `core/evidence/verifier.py` | `[n]` 背书校验 + 代码 `path:line` 行号范围校验 | **格式级**，不判语义蕴含 |
+| 反幻觉校验 | `core/evidence/verifier.py`、`core/evidence/entailment.py` | 格式级 `[n]` 背书 + 代码 `path:line` 行号校验；`NLIVerifier` 默认开启（走 L1 `/v1/rerank` 语义蕴含），失败降级并标 `entailment_degraded` | 降级只标注不删改 |
+| 上下文预算 | `core/context_budget.py` | `BudgetedContext` 按模型窗口与优先级分配 system/证据/历史/输出预算 | 依赖 L1 `/v1/count_tokens` 能力探测 |
 | 任务运行时 | `core/orchestrator/runtime.py` | 步骤生命周期、用量汇总、Trace、证据/校验门面、SSE 广播 | 经 `TaskOrchestrator` 端口对接编排后端 |
 | 任务门面/事件流 | `task_manager.py`、`event_stream.py` | 任务 CRUD、状态委托编排层、SSE 订阅与历史回放 | 单进程内存事件流，历史上限 500 条 |
 | 存储与客户端 | `core/store/`、`clients/` | SQLAlchemy async PG（10 张表）、L1/L2/L3 契约客户端 + Mock | 客户端协议可替换 |
@@ -213,17 +225,14 @@ L4 **不是基础设施层，而是产品交付层**。它回答的问题是：�
 
 | 优先级 | 缺口 | 现状 | 建议 |
 |---|---|---|---|
-| P1 | 嵌入不是语义向量 | 哈希向量；`embedding_dim` 硬校验 `== 256`，与 `vector(256)` schema 绑死 | L0 扩 `/v1/embeddings` + L1 路由/计费/模型类型/云端 embedding + L4 `EmbeddingProvider` 客户端（哈希作 mock/离线兜底）；维度改迁移可配 |
-| P1 | 缺上下文预算管理 | 证据按字符截断；RAG 历史固定最近 10 条；L1 无 `context_window` 元数据 | L1：backend 配 `context_window`/`max_output_tokens`、`/v1/models` 返回 `context_length`、超窗报 `400 context_length_exceeded`、新增 `POST /v1/count_tokens`；L4：Runtime 加 `BudgetedContext`，按窗口与优先级分配 system/证据/历史/输出预算 |
-| P2 | 检索策略不可调 | 融合权重写死 0.5/0.5；无 reranker / 查询改写 / 缓存 | L4：`SearchOptions`（权重/元数据过滤）、可选查询改写、带索引版本的检索缓存；L1：新增 `/v1/rerank` 路由，L4 召回 `top_k×3` 后重排 |
-| P2 | 校验只到格式级 | 只核验引用编号与行号存在性 | 格式层必做；新增 `EntailmentVerifier` 端口，**`NLIVerifier` 默认开启**（走 L1 `/v1/rerank`），LLM 判定可选；结果只标注不删改，指标区分「引用正确率」与「事实正确率」 |
-| P3 | 多租户强制隔离 | `tenant_id` 仅落字段、API 不鉴权（当前仅 L1 做鉴权） | 需另立鉴权体系时一并做 |
+| P2 | 检索策略扩展 | 已有 `SearchOptions` 权重/过滤与 `/v1/rerank`；缺查询改写与带索引版本缓存 | 按 Profile 需要补查询改写与检索缓存 |
+| P3 | 多租户数据过滤 | `tenant_id` 仅落字段，对象级隔离由网关统一授权口径约束 | 随网关对象级授权策略统一推进 |
 | P3 | 长期/会话记忆 | 仅 `chat_threads` + 最近 10 条消息 | 与 L2 记忆能力边界对齐后再做 |
 | P3 | 多模态 | `chunk_text`/`tokenize` 仅处理纯文本 | 后续接成熟解析器 |
 
-**组件替换入口**：嵌入 `core/spaces/embeddings.py::embed_text()`（连带 schema）；检索 `core/spaces/engine.py::search()`（维持 `RetrievedChunk` 契约）；校验 `core/evidence/verifier.py::Verifier`（维持 `VerificationReport`）；编排见 §5；模型委托 L1。
+**组件替换入口**：嵌入 `core/spaces/embedding_provider.py::EmbeddingProvider`（连带 schema）；检索 `core/spaces/engine.py::search()`（维持 `RetrievedChunk` 契约）；校验 `core/evidence/verifier.py::Verifier`（维持 `VerificationReport`）；编排见 §5；模型委托 L1。
 
-完整内核边界说明见 `L4-application-knowledge/docs/explanation/kernel-profile-architecture.md` 第四节。
+完整内核边界说明见 `L4-application-knowledge/docs/explanation/kernel-profile-architecture.md` 第四节（待同步本节口径）。
 
 ---
 
@@ -239,17 +248,18 @@ L4 **不是基础设施层，而是产品交付层**。它回答的问题是：�
 
 ---
 
-## 8. 横切服务的替换（起微服务时）
+## 8. 横切服务的替换
 
-当前 Trace 与文件存储是「各层自带薄写入器 + 共享本地目录」，详见 `docs/plans/2026-12-27-分层架构转微服务架构方案.md`。它们**不属于 L0–L5 任何一层**：
+Trace 与文件存储由平台 `trace-service` / `storage-service` 承担，各层通过 Nacos `common.yaml` 下发的开关接入；
+它们不属于 L0–L5 任何一层，也不改变各层原生契约（详见 [`integration.md`](integration.md) §10 与 [`docs/api-inventory.md`](api-inventory.md) §4）：
 
-| 横切能力 | 当前形态 | 独立微服务形态 | 各层改动 |
+| 横切能力 | 微服务形态 | 独立运行兜底 | 各层改动 |
 |---|---|---|---|
-| Trace | 6 层各自写 `$AICODING_TRACE_DIR/trace.jsonl`；L1 `/admin/traces` 读文件并组 Span 树 | `trace-service`（OTel Collector + Tempo/Jaeger 或 ClickHouse，提供 `/api/traces*`） | 每层换 `api/trace.py` 等 6 个薄写入器为 OTLP/HTTP 上报；加 `AICODING_TRACE_SINK=file\|otlp` 开关，独立运行仍可保留 `file` |
-| 文件/产物 | L4 `data/`、L5 `reports/`、本地 trace 目录 | `storage-service`（MinIO/S3 + 元数据） | 替换各层文件读写适配，保留本地目录兜底 |
-| 管理后台 | 根目录 `admin/` 直连各层端口 | 经 API 网关 + Nacos 服务发现 | `admin/src/host/stores/env.ts` 端点表改指网关；Trace 数据源改指 `trace-service` |
+| Trace | `AICODING_TRACE_BACKEND=db` 直写 PG `traces.spans`；`trace-service` 经网关提供查询/Tree/导出 | `file`（JSONL） | 换薄写入器出口，事件格式与 `trace_id`/`parent_id` 传播规则不变 |
+| 文件/产物 | `AICODING_STORAGE_BACKEND=service` 写 `storage-service`（SeaweedFS + PG 元数据） | `local` 本地目录 | 换 `platform_bridge/storage_client.py` 后端，失败降级并告警 |
+| 管理后台 | `admin/` 统一经 `api-gateway` 访问，无直连内部服务 | standalone 单模块调试 | 端点由 Nacos 与登录态提供，不硬编码 |
 
-**关键点**：当前 Trace 的 6 份 writer 是「同一契约的 6 个独立出口」，不是 6 套 Trace 功能。分层改成微服务时，出口目标从文件换成 `trace-service` 即可，事件格式与 `trace_id`/`parent_id` 传播规则不变。
+**关键点**：各层 Trace 写入器是「同一契约的多个独立出口」，不是多套 Trace 功能；切换出口目标即可，事件格式不变。
 
 ---
 
@@ -258,8 +268,8 @@ L4 **不是基础设施层，而是产品交付层**。它回答的问题是：�
 无论替换哪一层，逐项核对以下内容（定义见 [`integration.md`](integration.md)）：
 
 - [ ] **协议与端点**：OpenAI 兼容 `/v1/*` 或本层 REST 契约形状一致（含流式 SSE、`X-Trace-Id` 响应头）
-- [ ] **环境变量**：保留 `AICODING_GATEWAY_URL/KEY`、`AICODING_AGENT_URL`、`AICODING_WORKFLOW_URL`、`AICODING_TRACE_DIR` 等契约变量
+- [ ] **配置**：保留 `AICODING_GATEWAY_URL/KEY`、`AICODING_AGENT_URL`、`AICODING_WORKFLOW_URL` 等契约变量，微服务模式下由 Nacos `<layer>.yaml` 下发，无硬链接
 - [ ] **Trace 事件**：`ts`（秒级 UTC `...Z`）、`trace_id`/`span_id`/`parent_id` 透传、`kind` 白名单（含 `app_task`）
 - [ ] **能力归属**：模型调用经 L1、工具/沙箱经 L2、长任务编排经 L3；不跨层直连 L0，不重建下层能力
-- [ ] **鉴权边界**：仅 L1 数据面做 API Key 鉴权，其他层与内部回调不引入额外鉴权
-- [ ] **独立运行**：替换后该层仍可脱离其他层单独启动（如 L1 `enabled=false`、L4 `orchestrator_mode=local`、L5 `MockTarget`）
+- [ ] **L1 特例**：替换 L1 时保留 `sk-aic-*` 数据面鉴权、限流/配额、用量与成本、`X-Cost-Usd`
+- [ ] **平台边界**：不引入层内 JWT/RBAC/租户校验与平台包络；外部请求一律经 `api-gateway`

@@ -1,15 +1,64 @@
-/** 统一 HTTP 客户端：超时捕获、动态注入 Bearer Token、错误归一与 SSE / 文本流式读取。 */
+/** 统一 HTTP 客户端：超时捕获、动态注入 Bearer Token、错误归一、响应包络解包与 SSE / 文本流式读取。
+ *
+ * 契约见 docs/api-conventions.md：
+ * - 平台管理面与业务层：成功 {code:0,message:"ok",data,trace_id}，自动解包为 data；
+ *   错误 {code:<非零整数>,message,error:{type,code,details},data:null,trace_id}。
+ * - 协议兼容层（OpenAI 入口）：保持协议原生，不解包。
+ */
+
+/** OpenAI 协议兼容入口（与 platform_bridge.envelope.PROTOCOL_NATIVE_PREFIXES 一致）。 */
+const PROTOCOL_NATIVE_PREFIXES = [
+  "/v1/chat/completions",
+  "/v1/models",
+  "/v1/embeddings",
+  "/v1/count_tokens",
+  "/v1/rerank",
+];
+
+export function isProtocolNativePath(path: string): boolean {
+  const normalized = path.split("?")[0];
+  return PROTOCOL_NATIVE_PREFIXES.some((p) => normalized === p || normalized.startsWith(`${p}/`));
+}
+
+/** 判断是否为统一包络响应。 */
+export function isEnvelope(data: unknown): data is {
+  code: number;
+  message: string;
+  data: unknown;
+  trace_id: string;
+  error?: { type?: string; code?: string; message?: string; details?: unknown[] };
+} {
+  return (
+    !!data &&
+    typeof data === "object" &&
+    "code" in data &&
+    "message" in data &&
+    "data" in data &&
+    "trace_id" in data
+  );
+}
 
 export class ApiError extends Error {
   status: number;
   code: string;
+  bizCode: number;
+  traceId: string;
   payload: unknown;
 
-  constructor(status: number, message: string, code = "api_error", payload?: unknown) {
+  constructor(
+    status: number,
+    message: string,
+    code = "api_error",
+    payload?: unknown,
+    bizCode = 0,
+    traceId = "",
+  ) {
     super(message);
     this.name = "ApiError";
     this.status = status;
     this.code = code;
+    this.bizCode = bizCode;
+    this.traceId = traceId;
     this.payload = payload;
   }
 }
@@ -39,21 +88,47 @@ async function parseError(resp: Response): Promise<ApiError> {
   const text = await resp.text().catch(() => "");
   let message = text || `HTTP ${resp.status}`;
   let code = "api_error";
+  let bizCode = 0;
+  let traceId = resp.headers.get("x-trace-id") || "";
   let payload: unknown = text;
   try {
     const data = JSON.parse(text);
     payload = data;
-    const err = data?.error ?? data?.detail;
-    if (err && typeof err === "object") {
-      if (typeof err.message === "string") message = err.message;
-      if (typeof err.code === "string") code = err.code;
-    } else if (typeof err === "string") {
-      message = err;
+    if (isEnvelope(data)) {
+      // 统一错误包络：非零整数 code + error.code 字符串
+      bizCode = typeof data.code === "number" ? data.code : 0;
+      message = typeof data.message === "string" ? data.message : message;
+      traceId = typeof data.trace_id === "string" ? data.trace_id : traceId;
+      const err = data.error;
+      if (err && typeof err === "object") {
+        if (typeof err.code === "string") code = err.code;
+        if (typeof err.message === "string" && err.message) message = err.message;
+      }
+    } else {
+      const err = data?.error ?? data?.detail;
+      if (err && typeof err === "object") {
+        if (typeof err.message === "string") message = err.message;
+        if (typeof err.code === "string") code = err.code;
+      } else if (typeof err === "string") {
+        message = err;
+      }
     }
   } catch {
     /* non-json error body */
   }
-  return new ApiError(resp.status, message, code, payload);
+  return new ApiError(resp.status, message, code, payload, bizCode, traceId);
+}
+
+/** 按统一契约解包成功响应；协议原生路径或旧格式直通。 */
+function unwrapSuccess(data: unknown, path: string): unknown {
+  if (isProtocolNativePath(path)) return data;
+  if (isEnvelope(data)) {
+    if (data.code !== 0) {
+      throw new ApiError(200, data.message || "业务错误", data.error?.code || "business_error", data, data.code, data.trace_id);
+    }
+    return data.data;
+  }
+  return data;
 }
 
 export async function apiRequest<T = any>(
@@ -91,7 +166,9 @@ export async function apiRequest<T = any>(
     }
     if (resp.status === 204) return undefined as T;
     const contentType = resp.headers.get("content-type") || "";
-    if (contentType.includes("application/json")) return (await resp.json()) as T;
+    if (contentType.includes("application/json")) {
+      return unwrapSuccess(await resp.json(), path) as T;
+    }
     return (await resp.text()) as unknown as T;
   } catch (err) {
     if (err instanceof ApiError) throw err;
@@ -271,7 +348,8 @@ export async function streamText(
 
 export function errorMessage(err: unknown): string {
   if (err instanceof ApiError) {
-    return err.code && err.code !== "api_error" ? `${err.message} (${err.code})` : err.message;
+    const suffix = err.traceId ? ` [${err.traceId}]` : "";
+    return `${err.code && err.code !== "api_error" ? `${err.message} (${err.code})` : err.message}${suffix}`;
   }
   return (err as Error)?.message || String(err);
 }

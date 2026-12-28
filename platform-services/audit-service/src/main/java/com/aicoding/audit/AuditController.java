@@ -1,6 +1,13 @@
 package com.aicoding.audit;
 
+import com.aicoding.platform.common.ApiException;
+import com.aicoding.platform.common.ApiResponse;
+import com.aicoding.platform.common.PageData;
+import com.aicoding.platform.common.RequestContext;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Size;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.bind.annotation.*;
 
@@ -15,36 +22,54 @@ public class AuditController {
 
     public AuditController(JdbcTemplate jdbc) { this.jdbc = jdbc; }
 
+    public record RecordEventRequest(
+            @Size(max = 128) String action,
+            @Size(max = 128) String actor_id,
+            @Size(max = 32) String actor_type,
+            @Size(max = 64) String tenant_id,
+            @Size(max = 512) String resource,
+            @Size(max = 32) String result,
+            @Size(max = 64) String trace_id,
+            @Size(max = 64) String ip,
+            @Size(max = 512) String user_agent,
+            Object detail
+    ) {}
+
+    /** 防 Mass Assignment（OWASP API3）：actor/tenant/ip/ua 一律以网关注入头为准。 */
     @PostMapping("/events")
-    public Map<String, Object> record(@RequestBody Map<String, Object> body) {
-        String action = String.valueOf(body.getOrDefault("action", "unknown"));
-        String actor = String.valueOf(body.getOrDefault("actor_id", "anonymous"));
-        String type = String.valueOf(body.getOrDefault("actor_type", "user"));
-        String tenant = String.valueOf(body.getOrDefault("tenant_id", "default"));
-        String resource = body.get("resource") == null ? "" : String.valueOf(body.get("resource"));
-        String result = String.valueOf(body.getOrDefault("result", "success"));
-        String traceId = (String) body.get("trace_id");
-        String ip = (String) body.get("ip");
-        String ua = (String) body.get("user_agent");
-        Object detail = body.getOrDefault("detail", Map.of());
+    public ApiResponse<Map<String, Object>> record(@RequestBody(required = false) RecordEventRequest body) {
+        RequestContext.requireRole("admin", "operator", "service");
+        RecordEventRequest req = body == null
+                ? new RecordEventRequest(null, null, null, null, null, null, null, null, null, null)
+                : body;
+        String action = req.action() == null || req.action().isBlank() ? "unknown" : req.action();
+        String actor = RequestContext.userId() != null ? RequestContext.userId() : "anonymous";
+        String type = req.actor_type() == null || req.actor_type().isBlank() ? "user" : req.actor_type();
+        String tenant = RequestContext.tenantId();
+        String resource = req.resource() == null ? "" : req.resource();
+        String result = req.result() == null || req.result().isBlank() ? "success" : req.result();
+        String traceId = RequestContext.traceId();
         String detailJson;
-        try { detailJson = mapper.writeValueAsString(detail); } catch (Exception e) { detailJson = "{}"; }
+        try { detailJson = mapper.writeValueAsString(req.detail() == null ? Map.of() : req.detail()); }
+        catch (Exception e) { throw ApiException.badRequest("detail 无法序列化为 JSON"); }
         jdbc.update("INSERT INTO audit.logs(trace_id, actor_id, actor_type, tenant_id, action, resource, result, ip, user_agent, detail) " +
                         "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb)",
-                traceId, actor, type, tenant, action, resource, result, ip, ua, detailJson);
-        return Map.of("recorded", true);
+                traceId, actor, type, tenant, action, resource, result, req.ip(), req.user_agent(), detailJson);
+        return ApiResponse.ok(Map.of("recorded", true));
     }
 
     @GetMapping("/logs")
-    public Map<String, Object> logs(@RequestParam(name="limit", defaultValue="100") int limit,
-                                    @RequestParam(name = "actor", required = false) String actor,
-                                    @RequestParam(name = "action", required = false) String action,
-                                    @RequestParam(name = "result", required = false) String result,
-                                    @RequestParam(name = "tenant", required = false) String tenant,
-                                    @RequestParam(name = "from", required = false) String from,
-                                    @RequestParam(name = "to", required = false) String to,
-                                    @RequestParam(name = "cursor", required = false) Long cursor) {
-        // 游标分页：cursor 为上一页最后一条 id，避免深翻页 OFFSET 扫描；total 仅首页计算。
+    public ApiResponse<PageData<Map<String, Object>>> logs(
+            @RequestParam(name = "limit", defaultValue = "100") @Min(1) @Max(1000) int limit,
+            @RequestParam(name = "actor", required = false) @Size(max = 128) String actor,
+            @RequestParam(name = "action", required = false) @Size(max = 128) String action,
+            @RequestParam(name = "result", required = false) @Size(max = 32) String result,
+            @RequestParam(name = "tenant", required = false) @Size(max = 64) String tenant,
+            @RequestParam(name = "from", required = false) String from,
+            @RequestParam(name = "to", required = false) String to,
+            @RequestParam(name = "cursor", required = false) Long cursor) {
+        RequestContext.requireRole("admin", "operator");
+        int effectiveLimit = Math.min(limit, 1000);
         StringBuilder sql = new StringBuilder("SELECT * FROM audit.logs WHERE 1=1");
         StringBuilder countSql = new StringBuilder("SELECT COUNT(*) FROM audit.logs WHERE 1=1");
         List<Object> args = new ArrayList<>();
@@ -57,47 +82,43 @@ public class AuditController {
         if (to != null) { cond.append(" AND ts < ?::timestamptz"); args.add(to); }
         List<Object> pageArgs = new ArrayList<>(args);
         if (cursor != null) { cond.append(" AND id < ?"); pageArgs.add(cursor); }
-        sql.append(cond).append(" ORDER BY id DESC LIMIT ?"); pageArgs.add(Math.min(limit, 1000));
+        sql.append(cond).append(" ORDER BY id DESC LIMIT ?"); pageArgs.add(effectiveLimit);
         countSql.append(cond);
         var rows = jdbc.queryForList(sql.toString(), pageArgs.toArray());
-        boolean hasMore = rows.size() >= Math.min(limit, 1000);
+        boolean hasMore = rows.size() >= effectiveLimit;
         Long nextCursor = hasMore && !rows.isEmpty()
                 ? ((Number) rows.get(rows.size() - 1).get("id")).longValue() : null;
-        long total;
+        Long total = null;
         if (cursor == null) {
             Long c = jdbc.queryForObject(countSql.toString(), Long.class, args.toArray());
             total = c == null ? 0 : c;
-        } else {
-            total = -1; // 游标翻页时不再重复 COUNT
         }
-        Map<String, Object> resp = new LinkedHashMap<>();
-        resp.put("total", total);
-        resp.put("has_more", hasMore);
-        resp.put("next_cursor", nextCursor);
-        resp.put("items", rows);
-        return resp;
+        return ApiResponse.ok(PageData.of(rows, total, effectiveLimit,
+                nextCursor == null ? null : String.valueOf(nextCursor), hasMore));
     }
 
     @GetMapping("/export")
-    public String export(@RequestParam(name="limit", defaultValue="1000") int limit,
-                         @RequestParam(name = "actor", required = false) String actor,
-                         @RequestParam(name = "action", required = false) String action,
-                         @RequestParam(name = "from", required = false) String from,
-                         @RequestParam(name = "to", required = false) String to) {
+    public ApiResponse<String> export(@RequestParam(name = "limit", defaultValue = "1000") @Min(1) @Max(50000) int limit,
+                                      @RequestParam(name = "actor", required = false) @Size(max = 128) String actor,
+                                      @RequestParam(name = "action", required = false) @Size(max = 128) String action,
+                                      @RequestParam(name = "from", required = false) String from,
+                                      @RequestParam(name = "to", required = false) String to) {
+        RequestContext.requireRole("admin", "operator");
+        int effectiveLimit = Math.min(limit, 50000);
         StringBuilder sql = new StringBuilder("SELECT * FROM audit.logs WHERE 1=1");
         List<Object> args = new ArrayList<>();
         if (actor != null) { sql.append(" AND actor_id = ?"); args.add(actor); }
         if (action != null) { sql.append(" AND action = ?"); args.add(action); }
         if (from != null) { sql.append(" AND ts >= ?::timestamptz"); args.add(from); }
         if (to != null) { sql.append(" AND ts < ?::timestamptz"); args.add(to); }
-        sql.append(" ORDER BY id DESC LIMIT ?"); args.add(Math.min(limit, 50000));
+        sql.append(" ORDER BY id DESC LIMIT ?"); args.add(effectiveLimit);
         var rows = jdbc.queryForList(sql.toString(), args.toArray());
         StringBuilder sb = new StringBuilder();
         try {
             for (var row : rows) sb.append(mapper.writeValueAsString(row)).append('\n');
         } catch (Exception e) { throw new RuntimeException(e); }
-        return sb.toString();
+        return ApiResponse.ok(sb.toString());
     }
 
-    @GetMapping("/healthz") public Map<String, String> healthz() { return Map.of("status", "ok"); }
+    @GetMapping("/healthz") public ApiResponse<Map<String, String>> healthz() { return ApiResponse.ok(Map.of("status", "ok")); }
 }

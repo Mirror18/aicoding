@@ -27,7 +27,7 @@ spring:
           filters:
             - StripPrefix=1
             - RemoveRequestHeader=Cookie
-        - id: l1
+        - id: l1-data
           uri: http://l1-gateway:8100
           predicates:
             - Path=/v1/**
@@ -70,7 +70,7 @@ spring:
             - RewritePath=/api/l1/admin/(?<segment>.*), /admin/${segment}
             - SetRequestHeader=Authorization, Bearer ${AICODING_L1_ADMIN_TOKEN:local-l1-admin-token}
         # L1 数据面：透传登录 JWT，由 l1-gateway 按 AICODING_L1_JWT_SECRET 校验（不注入管理令牌）
-        - id: l1
+        - id: l1-data-ext
           uri: http://l1-gateway:8100
           predicates:
             - Path=/api/l1/**
@@ -102,8 +102,8 @@ spring:
             names: "Access-Control-Allow-Origin,Access-Control-Allow-Credentials,Access-Control-Allow-Methods,Access-Control-Allow-Headers,Access-Control-Expose-Headers"
         - name: RequestRateLimiter
           args:
-            redis-rate-limiter.replenishRate: 600
-            redis-rate-limiter.burstCapacity: 1200
+            redis-rate-limiter.replenishRate: ${AICODING_RATE_LIMIT_REPLENISH:600}
+            redis-rate-limiter.burstCapacity: ${AICODING_RATE_LIMIT_BURST:1200}
             key-resolver: "#{@ipKeyResolver}"
       httpclient:
         response-timeout: 30m
@@ -115,7 +115,7 @@ spring:
             allowedOriginPatterns: ${AICODING_CORS_ORIGINS:http://localhost:*,http://127.0.0.1:*}
             allowedMethods: "*"
             allowedHeaders: "*"
-            exposedHeaders: "Authorization,Content-Type"
+            exposedHeaders: "Authorization,Content-Type,X-Trace-Id,X-RateLimit-Limit,X-RateLimit-Remaining,X-RateLimit-Reset,Retry-After"
             maxAge: 3600
   data:
     redis:
@@ -132,6 +132,9 @@ management:
 aicoding:
   jwt-secret: ${AICODING_JWT_SECRET:aicoding-local-jwt-secret-please-change-in-production-32chars}
   gateway:
-    auth-enabled: ${AUTH_ENABLED:false}
+    auth-enabled: ${AUTH_ENABLED:true}
+    rate-limit:
+      replenish-rate: ${AICODING_RATE_LIMIT_REPLENISH:600}
+      burst-capacity: ${AICODING_RATE_LIMIT_BURST:1200}
   nacos:
     group: aicoding
