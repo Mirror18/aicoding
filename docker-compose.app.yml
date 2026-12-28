@@ -20,6 +20,9 @@ x-common-env: &common-env
   AICODING_JWT_SECRET: ${AICODING_JWT_SECRET:-aicoding-local-jwt-secret-please-change-in-production-32chars}
   AICODING_L1_ADMIN_TOKEN: ${AICODING_L1_ADMIN_TOKEN:-local-l1-admin-token}
   AICODING_AUTH_ISSUER: ${AICODING_AUTH_ISSUER:-http://127.0.0.1:18088/auth}
+  AICODING_INIT_ADMIN_USER: ${AICODING_INIT_ADMIN_USER:-admin}
+  AICODING_INIT_ADMIN_PASSWORD: ${AICODING_INIT_ADMIN_PASSWORD:-admin123456}
+  AICODING_INIT_ADMIN_TENANT: ${AICODING_INIT_ADMIN_TENANT:-default}
 
 x-java-env: &java-env
   <<: *common-env

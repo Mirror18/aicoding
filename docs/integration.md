@@ -243,6 +243,7 @@ export AICODING_GATEWAY_KEY=sk-aic-...   # 也可由 up.sh 自动签发
 
 ### 10.6 容器化与产物/审计接入（Phase G–I）
 
+- **首次运行初始化数据**：Flyway 首次迁移写入默认租户/权限/钱包/Prompt/评测套件；`auth-service` 首次启动在 `auth.users` 为空时创建初始管理员（Nacos `auth.yaml` `initial-admin.*`）；`l1-gateway` 首次启动在 `l1.api_keys` 为空时写入初始 Key（Nacos `l1.yaml` `initial-key`）；`up.sh` 在 `l1.backends` 为空时写入 L0 初始后端。均为空表触发、幂等、不覆盖后续管理面修改。
 - **容器**：`deploy/dockerfiles/{l1-gateway,l2-agent,l3-workflow,l4-app,l5-eval}.Dockerfile`（仓库根 build context，共用 `platform_bridge/`，镜像不烘焙业务配置，微服务配置启动时从 Nacos 拉取；L1 `gateway.toml` 与 L2 `agent.toml` 仅作 standalone 兜底/静态 MCP 清单挂载）；由 `docker-compose.app.yml` 一键编排（含 ops/admin），L0 不部署。Python 实例由 `scripts/nacos-register.sh` 注册到 Nacos（compose-up 等健康后执行；compose-down 注销）。
 - **运行形态与中间件验收**：dev-local（中间件 Docker + 应用本地进程，`scripts/dev-up.sh`）/ compose（全容器，`scripts/compose-up.sh`）/ standalone（`scripts/up.sh`）；中间件收口与功能级验收见 [`plans/2026-12-29-中间件与基础设施收口设计.md`](plans/2026-12-29-中间件与基础设施收口设计.md)。
 - **网关路由**：`/api/l1/**`…`/api/l5/**` 用 `RewritePath` 去掉 `/api/lN` 前缀后按服务名（静态容器 DNS）转发；平台 Java 服务走 `lb://` + Nacos Discovery。

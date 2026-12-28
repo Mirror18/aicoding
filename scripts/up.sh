@@ -31,6 +31,9 @@ export SEAWEEDFS_S3_KEY="${SEAWEEDFS_S3_KEY:-aicoding}"
 export SEAWEEDFS_S3_SECRET="${SEAWEEDFS_S3_SECRET:-aicoding-s3-secret}"
 export AICODING_JWT_SECRET="${AICODING_JWT_SECRET:-aicoding-local-jwt-secret-please-change-in-production-32chars}"
 export AICODING_L1_ADMIN_TOKEN="${AICODING_L1_ADMIN_TOKEN:-local-l1-admin-token}"
+export AICODING_INIT_ADMIN_USER="${AICODING_INIT_ADMIN_USER:-${AICODING_TEST_ADMIN_USER:-admin}}"
+export AICODING_INIT_ADMIN_PASSWORD="${AICODING_INIT_ADMIN_PASSWORD:-${AICODING_TEST_ADMIN_PASSWORD:-admin123456}}"
+export AICODING_INIT_ADMIN_TENANT="${AICODING_INIT_ADMIN_TENANT:-default}"
 
 # Nacos 托管键：dev-local 形态不注入默认值并清除继承覆盖，确保与 compose 同一条配置路径
 NACOS_MANAGED_KEYS=(
@@ -128,7 +131,22 @@ if [ ! -f "$ROOT/L1-model-gateway/gateway.toml" ]; then
   echo "  已生成 L1 gateway.toml（默认无启用后端，由本脚本按需启用）"
 fi
 export AICODING_GATEWAY_CONFIG="${AICODING_GATEWAY_CONFIG:-$ROOT/L1-model-gateway/gateway.toml}"
-# seed_backends 已有同名记录时保留数据库值，因此通过 CLI 显式替换以应用 L0 端点
+
+# 首次运行的 L1 初始 Key：优先 env；否则复用/生成持久化在 .run/gateway_key（由 L1 首次启动写入 DB）
+if [ -z "${AICODING_GATEWAY_KEY:-}" ]; then
+  if [ -s "$RUN_DIR/gateway_key" ]; then
+    AICODING_GATEWAY_KEY="$(cat "$RUN_DIR/gateway_key")"
+  else
+    AICODING_GATEWAY_KEY="sk-aic-$(python3 -c 'import secrets; print(secrets.token_hex(16))')"
+    printf '%s' "$AICODING_GATEWAY_KEY" >"$RUN_DIR/gateway_key"
+    chmod 600 "$RUN_DIR/gateway_key"
+  fi
+  export AICODING_GATEWAY_KEY
+fi
+
+# 首次运行初始化 L1 初始后端（仅 l1.backends 为空时执行，后续不覆盖管理面修改）
+BACKEND_CNT="$(docker exec aicoding-postgres psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tAc "SELECT COUNT(*) FROM l1.backends" 2>/dev/null | tr -d ' \r\n' || true)"
+if [ "${BACKEND_CNT:-0}" = "0" ]; then
 # dev-local：模型名/上下文窗口从 Nacos l4.yaml 读取（配置单一来源）；standalone：读本地 env/默认
 L0_BACKEND_JSON="$RUN_DIR/l0_backend.json"
 "$ROOT/L3-workflow-orchestration/.venv/bin/python" - "$L0_BACKEND_JSON" "$ROOT" "${AICODING_DEV_LOCAL:-0}" "${AICODING_L0_URL}" <<'PY'
@@ -160,21 +178,13 @@ json.dump([{
 }], open(out_path, "w", encoding="utf-8"), ensure_ascii=False)
 PY
 ( cd "$ROOT/L1-model-gateway" && .venv/bin/python -m gateway backends set "$L0_BACKEND_JSON" ) >/dev/null
+echo "  L1 初始后端已写入（first_run=true）"
+else
+  echo "  L1 初始后端已存在（$BACKEND_CNT），跳过首次初始化"
+fi
 start_layer l1 8100 L1-model-gateway \
   .venv/bin/python -m gateway serve --host "$BIND_HOST"
 wait_health L1 http://127.0.0.1:8100 30
-
-# 首次联调没有 Key 时，自动用 L1 CLI 签发一个本地 Key
-if [ -z "${AICODING_GATEWAY_KEY:-}" ]; then
-  echo "==> AICODING_GATEWAY_KEY 未设置，自动签发本地 Key"
-  AICODING_GATEWAY_KEY="$(
-    cd "$ROOT/L1-model-gateway" && .venv/bin/python -m gateway keys create --tenant local --name smoke 2>/dev/null \
-      | python3 -c "import json,sys; print(json.load(sys.stdin)['key'])"
-  )"
-  export AICODING_GATEWAY_KEY
-  echo "  key=${AICODING_GATEWAY_KEY:0:14}...（本次进程与会话有效，可 export 复用）"
-fi
-echo "$AICODING_GATEWAY_KEY" >"$RUN_DIR/gateway_key"
 
 # L2 首次运行需要 agent.toml（示例配置已启用 calc MCP Server）
 if [ ! -f "$ROOT/L2-agent-runtime/agent.toml" ]; then
@@ -219,6 +229,7 @@ ENV_FILE_KEYS=(
   AICODING_TRACE_DIR AICODING_GATEWAY_CONFIG AICODING_GATEWAY_KEY
   AICODING_NACOS_SERVER AICODING_NACOS_GROUP AICODING_TRACE_BACKEND
   AICODING_L1_ADMIN_TOKEN AICODING_JWT_SECRET AICODING_AUTH_ISSUER
+  AICODING_INIT_ADMIN_USER AICODING_INIT_ADMIN_PASSWORD AICODING_INIT_ADMIN_TENANT
   AICODING_CORS_STANDALONE AICODING_ADMIN_TOKEN
   POSTGRES_USER POSTGRES_PASSWORD POSTGRES_DB
   REDIS_PASSWORD RABBITMQ_USER RABBITMQ_PASSWORD

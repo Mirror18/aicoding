@@ -12,5 +12,9 @@ spring:
 aicoding:
   auth:
     issuer: ${AICODING_AUTH_ISSUER:http://auth-service:8180}
+    initial-admin:
+      username: ${AICODING_INIT_ADMIN_USER:admin}
+      password: ${AICODING_INIT_ADMIN_PASSWORD:admin123456}
+      tenant-id: ${AICODING_INIT_ADMIN_TENANT:default}
   nacos:
     group: aicoding

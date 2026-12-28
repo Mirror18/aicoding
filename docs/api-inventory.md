@@ -33,15 +33,27 @@
 | standalone 兜底 / 静态声明 | 层 TOML / `agent.toml`（仅无 Nacos 时生效） | 单测与独立运行本地默认；**L2 MCP Server 声明清单唯一来源为 `L2-agent-runtime/agent.toml`**（命令/参数/挂载/沙箱开关，部署期静态文件） | 微服务运行时的地址/开关 |
 | L0 推理引擎 | CLI 参数 / 本地环境（不接 Nacos） | 模型路径、监听地址等启动参数 | 平台业务配置 |
 
-### 2.2 Nacos dataId 清单
+### 2.2 首次运行初始化数据（仅首次，幂等）
+
+首次运行（空表）时自动写入，后续启动/初始化不会覆盖：
+
+| 数据 | 写入时机 | 来源 |
+|---|---|---|
+| 默认租户、基础权限点、admin 角色权限、租户钱包、Prompt 模板、评测套件 | Flyway 迁移首次执行（`platform-services/migrations/V3–V5`） | 迁移 SQL |
+| 初始管理员用户/角色/租户成员 | `auth-service` 启动时 `auth.users` 为空 → `InitialDataInitializer` | Nacos `auth.yaml` `initial-admin.*`（env `AICODING_INIT_ADMIN_USER/PASSWORD/TENANT`） |
+| L1 初始 API Key | `l1-gateway` 启动时 `l1.api_keys` 为空 → `ensure_initial_key` | Nacos `l1.yaml` `initial-key`（env `AICODING_GATEWAY_KEY`） |
+| L1 初始 L0 后端（dev-local/standalone） | `scripts/up.sh` 检测 `l1.backends` 为空时写入 | Nacos `l4-app` 模型配置 / standalone 本地默认 |
+| Nacos 配置 | 每次 `import.sh` 幂等覆盖（配置清单见下） | `deploy/nacos/configs.yml` |
+
+### 2.3 Nacos dataId 清单
 
 | dataId | 归属 | 内容 |
 |---|---|---|
 | `common.yaml` | 平台公共 | `aicoding.database.url/async-url`、`aicoding.redis.url`、`aicoding.rabbitmq.url/exchange`、Trace/Storage/Audit 后端开关与地址（含 trace-ingest/query-url） |
 | `gateway.yaml` | `api-gateway` | 协议豁免、JWT、网关限流/CORS、归一化/幂等、`ops-uri`（路由唯一来源为 `GatewayNormalizationConfig` 编程式 RouteLocator） |
-| `auth.yaml` | `auth-service` | issuer、jwt-secret、access/refresh TTL、bcrypt strength |
+| `auth.yaml` | `auth-service` | issuer、jwt-secret、access/refresh TTL、bcrypt strength、`initial-admin`（首次运行管理员，凭据 placeholder 引 env） |
 | `trace.yaml` / `storage.yaml` / `audit.yaml` | 平台横切服务 | Trace/Audit 保留期（含每日定时清理）、S3 endpoint/bucket/public-endpoint（凭据 placeholder 引 env） |
-| `l1.yaml` … `l5.yaml` | 各层 | 层作用域运行配置（模型网关/Agent/工作流/知识空间/评测端点、schema、超时等） |
+| `l1.yaml` … `l5.yaml` | 各层 | 层作用域运行配置（模型网关/Agent/工作流/知识空间/评测端点、schema、超时等；`l1.yaml` 含首次运行 `initial-key`） |
 
 - dev-local 与 compose 使用同一份 `deploy/nacos/configs.yml`；`import.sh --local` 仅做容器名 → 宿主机端点替换，不改变配置键。
 - 禁止硬编码内部地址、静态令牌与业务开关；仅 Nacos 引导信息、密钥 env、standalone 兜底与 L2 MCP 静态清单为例外。

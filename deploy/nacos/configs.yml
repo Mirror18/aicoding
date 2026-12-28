@@ -90,6 +90,11 @@ auth.yaml: |
       access-token-ttl-seconds: 18000
       refresh-token-ttl-seconds: 604800
       bcrypt-strength: 10
+      # 首次运行（auth.users 为空）初始化的管理员；后续修改密码/新增用户走管理 API，不会覆盖
+      initial-admin:
+        username: ${AICODING_INIT_ADMIN_USER:admin}
+        password: ${AICODING_INIT_ADMIN_PASSWORD:admin123456}
+        tenant-id: ${AICODING_INIT_ADMIN_TENANT:default}
 trace.yaml: |
   server:
     port: 8600
@@ -121,6 +126,8 @@ l1.yaml: |
       db-schema: l1
     admin-token: ${AICODING_L1_ADMIN_TOKEN:local-l1-admin-token}
     jwt-secret: ${AICODING_JWT_SECRET:aicoding-local-jwt-secret-please-change-in-production-32chars}
+    # 首次运行（l1.api_keys 为空）初始化的 API Key；后续在 L1 管理面签发/吊销，不再覆盖
+    initial-key: ${AICODING_GATEWAY_KEY:}
     routing:
       allowed-fails: 3
       fail-window-s: 60

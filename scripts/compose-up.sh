@@ -47,11 +47,7 @@ wait_http l4-app http://127.0.0.1:8400/healthz
 wait_http l5-eval http://127.0.0.1:8500/healthz
 wait_http ops http://127.0.0.1:8090/healthz
 
-echo "==> 初始化首个管理员账号（幂等）"
-AUTH_STATUS="$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:18088/auth/api/register \
-  -H 'Content-Type: application/json' \
-  -d "{\"username\":\"${AICODING_TEST_ADMIN_USER:-admin}\",\"password\":\"${AICODING_TEST_ADMIN_PASSWORD:-admin123456}\"}" || true)"
-[ "$AUTH_STATUS" = "201" ] && echo "  admin 用户已创建" || echo "  admin 用户已存在或注册未开放 ($AUTH_STATUS)"
+echo "==> 首次运行初始化数据：由 auth-service / l1-gateway 启动时检测空表自动写入（仅首次，幂等）"
 
 echo "==> 注册 Python 业务层实例到 Nacos"
 ./scripts/nacos-register.sh
