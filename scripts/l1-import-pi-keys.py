@@ -14,8 +14,9 @@
     api_key_env 引用环境变量，见 L1 gateway/config.py resolved_api_key）。
   - chinacpa 走宿主 SSH 隧道，容器经 ops/tcp-forward.py (0.0.0.0:18319)
     访问宿主 127.0.0.1:18318。
-  - opencode-go（Anthropic 协议）上游有 Cloudflare 指纹校验，服务端不可
-    直连，不导入。
+  - opencode-go（Anthropic 协议）需 x-opencode-session/client 头（经
+    L1 backends.extra_headers 落库）；litellm-paid 走宿主 SSH 隧道
+    （ops/tcp-forward.py 0.0.0.0:14000 → 127.0.0.1:4000）。
 """
 from __future__ import annotations
 
@@ -92,6 +93,28 @@ def main() -> None:
         "priority": 40,
         # 上游凭据需网页滑块验证时置 false；恢复后置 true
         "enabled": os.environ.get("CHINACPA_ENABLED", "false").lower() == "true",
+    })
+    upsert("opencode-go", {
+        "name": "opencode-go", "type": "anthropic",
+        "base_url": "https://opencode.ai/inference/go/anthropic",
+        "api_key": auth["opencode-go"]["key"], "api_key_env": "",
+        "models": ["claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5"],
+        "priority": 35,
+        # opencode 网关要求会话/客户端归属头（pi 同款）
+        "extra_headers": {
+            "x-opencode-session": "aicoding-l1",
+            "x-opencode-client": "pi",
+            "User-Agent": "pi/1.12.0",
+        },
+        "enabled": True,
+    })
+    upsert("litellm-paid", {
+        "name": "litellm-paid", "type": "openai_compat",
+        "base_url": os.environ.get("LITELLM_BASE", "http://172.25.0.1:14000/v1"),
+        "api_key": "sk-local", "api_key_env": "",
+        "models": ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash", "gemini-3.1-pro-preview"],
+        "priority": 25,
+        "enabled": True,
     })
     for dead in ("anthropic", "gemini", "openai"):
         try:
