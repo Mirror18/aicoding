@@ -26,3 +26,4 @@ flyway_migrate l1 L1-model-gateway
 flyway_migrate l2 L2-agent-runtime
 flyway_migrate l3 L3-workflow-orchestration
 flyway_migrate l4 L4-application-knowledge
+flyway_migrate platform platform-services

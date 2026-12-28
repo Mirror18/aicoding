@@ -33,10 +33,10 @@ import java.util.zip.GZIPOutputStream;
  * - 429/503 补 Retry-After，统一 Cache-Control。
  */
 @Component
-public class GatewayResponseFilter extends AbstractGatewayFilterFactory<GatewayResponseFilter.Config> {
+public class GatewayResponseGatewayFilterFactory extends AbstractGatewayFilterFactory<GatewayResponseGatewayFilterFactory.Config> {
     private final boolean normalizationEnabled;
 
-    public GatewayResponseFilter(
+    public GatewayResponseGatewayFilterFactory(
             @Value("${aicoding.gateway.normalization.enabled:true}") boolean normalizationEnabled) {
         super(Config.class);
         this.normalizationEnabled = normalizationEnabled;
