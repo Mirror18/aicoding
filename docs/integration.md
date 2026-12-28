@@ -202,3 +202,65 @@ export AICODING_GATEWAY_KEY=sk-aic-...   # 也可由 up.sh 自动签发
 | L3 | 可用 mock 步骤（不依赖 L2 就绪） |
 | L4 | `AICODING_ORCHESTRATOR_MODE=local` + `AICODING_LLM_MODE=mock` 可完全脱离 L1/L2/L3 独立运行；编排层为通用端口 `TaskOrchestrator`，`l3`/`local`/自定义适配层可自由替换 |
 | L5 | 可评测任意 OpenAI 兼容 endpoint / L2（`MockTarget` 可完全离线） |
+
+---
+
+## 10. 微服务平台与 Trace/日志契约（2026-12-28）
+
+### 10.1 平台服务与端口
+
+| 服务 | 端口 | 说明 |
+|---|---|---|
+| PostgreSQL(pgvector) | `127.0.0.1:55432` | 唯一业务数据库；含 `l1`–`l4`、`auth`、`audit`、`traces`、`storage`、`platform` schema；另建 `nacos` 库供 Nacos 外部存储 |
+| Redis | `127.0.0.1:6379` | 限流（网关 + L1） |
+| RabbitMQ | `127.0.0.1:5672 / 15672` | 事件总线（Outbox / `audit.events`） |
+| Nacos | `127.0.0.1:8848/9848/9849` | 注册 + 配置中心（外部 PG `nacos` 库；启动读取 + 重启生效） |
+| SeaweedFS | `127.0.0.1:8333(S3)/9333/8888` | 对象存储文件本体 |
+| Loki + Promtail | `127.0.0.1:3100` | 日志中心（日志不进 PG） |
+| Prometheus + Grafana | `127.0.0.1:9090 / 3000` | 指标与面板 |
+| api-gateway | `127.0.0.1:18088`（网关默认 8088，本机 8088 被 SSH 隧道占用时映射 18088） | Spring Cloud Gateway，统一入口 |
+| auth-service | `127.0.0.1:8180` | OIDC 授权码 + PKCE、用户/角色/登录审计（**不含 API Key**） |
+| trace-service | `127.0.0.1:8600` | Trace 查询/Tree/导出/保留期（读 PG `traces.spans`） |
+| storage-service | `127.0.0.1:8650` | SeaweedFS S3 封装 + PG `storage.objects` 元数据 |
+| audit-service | `127.0.0.1:8660` | 审计日志查询/导出（append-only `audit.logs`） |
+
+**网关路由**：`/auth/**`→auth-service、`/v1/**`→l1-gateway、`/api/l1..l5/**`→各层、`/api/traces/**`→trace-service、
+`/api/storage/**`→storage-service、`/api/audit/**`→audit-service。网关验 JWT（边缘），去除外部伪造的
+`X-User-Id`/`X-Tenant-Id`/`X-Roles` 后按 JWT 重新注入；业务层不做 JWT 中间件、不做服务间 Tokens。L1 API Key 保留在 L1。
+
+### 10.2 Trace 双模式（取消 JSONL 双写）
+
+- `AICODING_TRACE_BACKEND=file|db`：**默认 `file`**（JSONL 仅离线/单测兜底）；Compose/总控设 `db` 时各层直写 PG `traces.spans`，**不再写 JSONL**。
+- `AICODING_TRACE_DB_URL` 默认 `postgresql://aicoding:aicoding@127.0.0.1:55432/aicoding`。
+- Span 字段：`trace_id/span_id/parent_id/layer/kind/name/status/ts/duration_ms/attrs(jsonb)`，其余契约字段合入 `attrs`。
+- 写入失败打印结构化 `event=degrade component=trace_db reason=insert_failed fallback=none trace_id=...`，不中断业务。
+- `trace-service` 提供 `/api/traces`、`/api/traces/{id}`、`/api/traces/{id}/tree`、`/api/traces/{id}/export`、POST `/api/traces/retention?days=30`。
+- L1 `trace_query.py`、L5 归因、admin 瀑布流在 db 模式下应查询 trace-service（JSONL 仅作导出/降级）。
+
+### 10.3 日志 trace_id 注入（Phase F）
+
+- 各层 FastAPI 入口挂 `platform_bridge.log_config.install_fastapi_trace_middleware`：读/生成 `X-Trace-Id` → contextvar → 透传下游 + 响应回写；
+  `logging.Filter` 注入 `trace_id/span_id/service/layer`，统一 JSON 日志格式；uvicorn.access 也经 ASGI bridge 写入 `trace_id`。
+- 平台 Java 服务用 `TraceIdFilter`（MDC）+ JSON logback 输出同名字段。
+- 日志字段：`ts/level/service/layer/trace_id/span_id/logger/msg`；结构化降级日志含 `event/component/reason/fallback`。
+- Promtail 采集 `.run/logs/*.log` → Loki，可按 `trace_id` 检索并与 `traces.spans` 对齐；日志不进 PG。
+
+### 10.4 对象存储契约
+
+- `storage-service` 上传 `/api/storage/objects?tenant=...`（multipart），下载 `/api/storage/objects/{key}`，
+  列表 `/api/storage/objects`，预签名 `/api/storage/presign?key=&method=GET|PUT&expiresSeconds=`。
+- 文件本体在 SeaweedFS，PG `storage.objects` 只保存 bucket/object_key/tenant_id/content_type/size_bytes/s3_url 元数据。
+- `AICODING_STORAGE_BACKEND=local|service` 默认 `local`（离线兜底）。
+
+### 10.5 启动与验收
+
+- 平台服务：`docker compose -f docker-compose.infra.yml -f docker-compose.app.yml up -d`
+- 平台冒烟：`./scripts/smoke-platform.sh`（登录→网关→Nacos 注册→Trace Tree→Storage 上传下载预签名→Audit）
+- 全链路冒烟（Trace 直写 PG）：`AICODING_TRACE_BACKEND=db ./scripts/up.sh && AICODING_TRACE_BACKEND=db ./scripts/smoke.sh`
+
+### 10.6 容器化与产物/审计接入（Phase G–I）
+
+- **容器**：`deploy/dockerfiles/{l1-gateway,l2-agent,l3-workflow,l4-app,l5-eval}.Dockerfile`（仓库根 build context，共用 `platform_bridge/`）；由 `docker-compose.app.yml` 一键编排，L0 不部署。Python 实例由 `scripts/nacos-register.sh` 注册到 Nacos（容器重启后重跑）。
+- **网关路由**：`/api/l1/**`…`/api/l5/**` 用 `RewritePath` 去掉 `/api/lN` 前缀后按服务名（静态容器 DNS）转发；平台 Java 服务走 `lb://` + Nacos Discovery。
+- **对象存储**：`platform_bridge/storage_client.py`（`AICODING_STORAGE_BACKEND=service`）；L4 研究报告 `default/{task_id}/research/report.md`、Coding 补丁 `default/{task_id}/coding/patches.json`、L3 导出 `default/{run_id}/workflow/export.json`、L5 报告 `default/eval/{report_dir}/report.json|report.md|failed_cases.json`；失败 `event=degrade` 告警并保留本地结果。
+- **审计**：`platform_bridge/audit_client.py`（`AICODING_AUDIT_ENABLED=true`），异步 best-effort 写 `audit.logs`；已埋点 L1 Key 创建/吊销、L3 审批提交、L4 Coding 任务创建/审批。

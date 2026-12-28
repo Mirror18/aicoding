@@ -1,0 +1,63 @@
+# Nacos 配置中心导出（启动读取 + 重启生效）
+# 命名空间：public；Group：aicoding
+# 导入：curl -X POST 'http://127.0.0.1:8848/nacos/v1/cs/configs?dataId=<id>&group=aicoding&tenant=&content=<urlencoded>'
+
+common.yaml: |
+  aicoding:
+    env: local
+    postgres:
+      url: jdbc:postgresql://postgres:5432/aicoding
+      user: aicoding
+      password: aicoding
+    redis:
+      url: redis://redis:6379/0
+    rabbitmq:
+      url: amqp://aicoding:aicoding@rabbitmq:5672/
+    nacos:
+      server: http://nacos:8848
+      group: aicoding
+    seaweedfs:
+      s3-endpoint: http://seaweedfs:8333
+      bucket: aicoding
+      access-key: aicoding
+      secret-key: aicoding-s3-secret
+
+gateway.yaml: |
+  server:
+    port: 8088
+  aicoding:
+    gateway:
+      jwk-set-uri: http://auth-service:8180/oauth2/jwks
+      issuer-uri: http://auth-service:8180
+      rate-limit-per-minute: 600
+
+auth.yaml: |
+  server:
+    port: 8180
+  aicoding:
+    auth:
+      issuer: http://auth-service:8180
+      admin-username: admin
+      admin-password: aicoding
+
+trace.yaml: |
+  server:
+    port: 8600
+  aicoding:
+    trace:
+      retention-days: 30
+
+storage.yaml: |
+  server:
+    port: 8650
+  aicoding:
+    storage:
+      bucket: aicoding
+      max-object-size-mb: 256
+
+audit.yaml: |
+  server:
+    port: 8660
+  aicoding:
+    audit:
+      retention-days: 365

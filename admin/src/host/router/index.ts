@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from "vue-router";
 import { RouteNames } from "./routes.config";
+import { loadAuth } from "@/shared/auth";
 import workspaceRoutes from "@/modules/workspace/routes";
 import l0Routes from "@/modules/l0-inference/routes";
 import l1Routes from "@/modules/l1-gateway/routes";
@@ -12,6 +13,12 @@ export const hostRouter = createRouter({
   history: createWebHistory(),
   scrollBehavior: () => ({ top: 0 }),
   routes: [
+    {
+      path: "/login",
+      name: "LOGIN",
+      component: () => import("../views/LoginView.vue"),
+      meta: { title: "登录" },
+    },
     {
       path: "/",
       name: RouteNames.ROOT,
@@ -33,6 +40,12 @@ export const hostRouter = createRouter({
         ...workspaceRoutes,
       ],
       meta: { title: "AI 业务工作台" },
+    },
+    {
+      path: "/audit",
+      name: "AUDIT",
+      component: () => import("../views/AuditView.vue"),
+      meta: { title: "审计日志" },
     },
     {
       path: "/traces",
@@ -97,3 +110,13 @@ export const hostRouter = createRouter({
     { path: "/:pathMatch(.*)*", redirect: "/" },
   ],
 });
+
+// 平台鉴权开启时（默认按 VITE_AUTH_ENABLED 控制），未登录重定向至登录页；
+// 独立直连模式（VITE_STANDALONE_LAYER）不受影响。
+if (import.meta.env.VITE_AUTH_ENABLED === "true") {
+  hostRouter.beforeEach((to) => {
+    if (to.path === "/login") return true;
+    if (!loadAuth()) return { path: "/login", query: { redirect: to.fullPath } };
+    return true;
+  });
+}

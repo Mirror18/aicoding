@@ -176,16 +176,24 @@ done < <(py -c "import json; r=json.load(open('$TMP_DIR/l5-report/report.json'))
 
 step "7. 全链路 Trace：同一 trace_id 串成调用链"
 py - "$AICODING_TRACE_DIR" "$TID_L1" "$TID_L2" "$TID_L3" "${L5_TIDS[@]}" <<'PY'
-import collections, json, pathlib, sys
+import collections, json, os, pathlib, sys
 trace_dir = pathlib.Path(sys.argv[1])
 tids = [a for a in sys.argv[2:] if a]
 rows = []
-path = trace_dir / "trace.jsonl"
-for line in path.read_text(encoding="utf-8").splitlines():
-    try:
-        rows.append(json.loads(line))
-    except json.JSONDecodeError:
-        continue
+if os.environ.get("AICODING_TRACE_BACKEND", "file").lower() == "db":
+    import subprocess
+    sql = "SELECT trace_id, layer FROM traces.spans ORDER BY ts ASC;"
+    out = subprocess.check_output(['docker','exec','-i','aicoding-postgres','psql','-U','aicoding','-d','aicoding','-A','-F','|','-t','-c',sql], text=True)
+    for line in out.splitlines():
+        parts = line.split('|')
+        if len(parts) == 2: rows.append({'trace_id': parts[0], 'layer': parts[1]})
+else:
+    path = trace_dir / "trace.jsonl"
+    for line in path.read_text(encoding="utf-8").splitlines():
+        try:
+            rows.append(json.loads(line))
+        except json.JSONDecodeError:
+            continue
 by = collections.defaultdict(set)
 for row in rows:
     by[row.get("trace_id")].add(row.get("layer"))

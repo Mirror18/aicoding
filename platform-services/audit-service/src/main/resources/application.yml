@@ -1,0 +1,21 @@
+server:
+  port: 8660
+spring:
+  application:
+    name: audit-service
+  datasource:
+    url: jdbc:postgresql://127.0.0.1:55432/aicoding
+    username: aicoding
+    password: aicoding
+  cloud:
+    nacos:
+      discovery:
+        server-addr: 127.0.0.1:8848
+        enabled: ${NACOS_ENABLED:false}
+        username: nacos
+        password: nacos
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus

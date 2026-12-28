@@ -1,0 +1,26 @@
+server:
+  port: 8180
+spring:
+  application:
+    name: auth-service
+  datasource:
+    url: jdbc:postgresql://127.0.0.1:55432/aicoding
+    username: aicoding
+    password: aicoding
+  cloud:
+    nacos:
+      discovery:
+        server-addr: 127.0.0.1:8848
+        enabled: ${NACOS_ENABLED:false}
+        username: nacos
+        password: nacos
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+aicoding:
+  auth:
+    issuer: http://127.0.0.1:8180
+  nacos:
+    group: aicoding

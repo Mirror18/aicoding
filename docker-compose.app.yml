@@ -1,0 +1,252 @@
+# aicoding 应用与平台服务（与 docker-compose.infra.yml 联合使用）
+#   docker compose -f docker-compose.infra.yml -f docker-compose.app.yml up -d
+# 只暴露网关 :8088 与前端 :8080，业务层仅内网可达。
+name: aicoding
+
+services:
+  # ---- 平台微服务 ----
+  auth-service:
+    build:
+      context: ./platform-services
+      dockerfile: auth-service/Dockerfile
+    container_name: aicoding-auth-service
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://aicoding-postgres:5432/aicoding
+      SPRING_DATASOURCE_USERNAME: aicoding
+      SPRING_DATASOURCE_PASSWORD: aicoding
+      SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: aicoding-nacos:8848
+      SPRING_CLOUD_NACOS_DISCOVERY_ENABLED: "true"
+      SPRING_CLOUD_NACOS_DISCOVERY_USERNAME: nacos
+      SPRING_CLOUD_NACOS_DISCOVERY_PASSWORD: nacos
+      AICODING_AUTH_ISSUER: http://127.0.0.1:8088/auth
+    ports: ["127.0.0.1:8180:8180"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8180/healthz || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+
+  trace-service:
+    build:
+      context: ./platform-services
+      dockerfile: trace-service/Dockerfile
+    container_name: aicoding-trace-service
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://aicoding-postgres:5432/aicoding
+      SPRING_DATASOURCE_USERNAME: aicoding
+      SPRING_DATASOURCE_PASSWORD: aicoding
+      SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: aicoding-nacos:8848
+      SPRING_CLOUD_NACOS_DISCOVERY_ENABLED: "true"
+      SPRING_CLOUD_NACOS_DISCOVERY_USERNAME: nacos
+      SPRING_CLOUD_NACOS_DISCOVERY_PASSWORD: nacos
+    ports: ["127.0.0.1:8600:8600"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8600/api/healthz || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+
+  storage-service:
+    build:
+      context: ./platform-services
+      dockerfile: storage-service/Dockerfile
+    container_name: aicoding-storage-service
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://aicoding-postgres:5432/aicoding
+      SPRING_DATASOURCE_USERNAME: aicoding
+      SPRING_DATASOURCE_PASSWORD: aicoding
+      SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: aicoding-nacos:8848
+      SPRING_CLOUD_NACOS_DISCOVERY_ENABLED: "true"
+      SPRING_CLOUD_NACOS_DISCOVERY_USERNAME: nacos
+      SPRING_CLOUD_NACOS_DISCOVERY_PASSWORD: nacos
+      AICODING_STORAGE_S3_ENDPOINT: http://aicoding-seaweedfs:8333
+      AICODING_STORAGE_BUCKET: aicoding
+      AICODING_STORAGE_ACCESS_KEY: aicoding
+      AICODING_STORAGE_SECRET_KEY: aicoding-s3-secret
+      AICODING_STORAGE_LOCAL_DIR: /tmp/storage
+    ports: ["127.0.0.1:8650:8650"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      seaweedfs:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8650/api/storage/healthz || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+
+  audit-service:
+    build:
+      context: ./platform-services
+      dockerfile: audit-service/Dockerfile
+    container_name: aicoding-audit-service
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://aicoding-postgres:5432/aicoding
+      SPRING_DATASOURCE_USERNAME: aicoding
+      SPRING_DATASOURCE_PASSWORD: aicoding
+      SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: aicoding-nacos:8848
+      SPRING_CLOUD_NACOS_DISCOVERY_ENABLED: "true"
+      SPRING_CLOUD_NACOS_DISCOVERY_USERNAME: nacos
+      SPRING_CLOUD_NACOS_DISCOVERY_PASSWORD: nacos
+    ports: ["127.0.0.1:8660:8660"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8660/api/audit/healthz || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+
+  api-gateway:
+    build:
+      context: ./platform-services
+      dockerfile: api-gateway/Dockerfile
+    container_name: aicoding-api-gateway
+    environment:
+      SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: aicoding-nacos:8848
+      SPRING_CLOUD_NACOS_DISCOVERY_ENABLED: "true"
+      SPRING_CLOUD_NACOS_DISCOVERY_USERNAME: nacos
+      SPRING_CLOUD_NACOS_DISCOVERY_PASSWORD: nacos
+      SPRING_DATA_REDIS_HOST: aicoding-redis
+      AICODING_JWT_SECRET: aicoding-local-jwt-secret-please-change-in-production-32chars
+      AUTH_ENABLED: "true"
+    ports: ["127.0.0.1:18088:8088"]
+    depends_on:
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8088/actuator/health | grep -q UP || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+
+  # ---- L1–L5 业务层（共用仓库根 build context；L0 本轮不部署） ----
+  l1-gateway:
+    build:
+      context: .
+      dockerfile: deploy/dockerfiles/l1-gateway.Dockerfile
+    container_name: aicoding-l1-gateway
+    environment:
+      AICODING_L1_DATABASE_URL: postgresql://aicoding:aicoding@aicoding-postgres:5432/aicoding
+      AICODING_L1_DB_SCHEMA: l1
+      AICODING_REDIS_URL: redis://aicoding-redis:6379/0
+      AICODING_GATEWAY_CONFIG: /workspace/L1-model-gateway/gateway.toml
+    volumes:
+      - ./L1-model-gateway/gateway.toml:/workspace/L1-model-gateway/gateway.toml:ro
+    ports: ["127.0.0.1:8100:8100"]
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8100/healthz || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+
+  l2-agent:
+    build:
+      context: .
+      dockerfile: deploy/dockerfiles/l2-agent.Dockerfile
+    container_name: aicoding-l2-agent
+    environment:
+      AICODING_L2_DATABASE_URL: postgresql://aicoding:aicoding@aicoding-postgres:5432/aicoding
+      AICODING_L2_DB_SCHEMA: l2
+      AICODING_RABBITMQ_URL: amqp://aicoding:aicoding@aicoding-rabbitmq:5672/
+      AICODING_GATEWAY_URL: http://l1-gateway:8100/v1
+      AICODING_GATEWAY_KEY: ${AICODING_GATEWAY_KEY:-sk-aic-local-dev-key}
+    volumes:
+      - ./L2-agent-runtime/agent.toml:/workspace/L2-agent-runtime/agent.toml:ro
+    ports: ["127.0.0.1:8200:8200"]
+    depends_on:
+      postgres: { condition: service_healthy }
+      l1-gateway: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8200/healthz || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+
+  l3-workflow:
+    build:
+      context: .
+      dockerfile: deploy/dockerfiles/l3-workflow.Dockerfile
+    container_name: aicoding-l3-workflow
+    environment:
+      AICODING_L3_DATABASE_URL: postgresql://aicoding:aicoding@aicoding-postgres:5432/aicoding
+      AICODING_L3_DB_SCHEMA: l3
+      AICODING_RABBITMQ_URL: amqp://aicoding:aicoding@aicoding-rabbitmq:5672/
+      AICODING_GATEWAY_URL: http://l1-gateway:8100/v1
+      AICODING_GATEWAY_KEY: ${AICODING_GATEWAY_KEY:-sk-aic-local-dev-key}
+      AICODING_AGENT_URL: http://l2-agent:8200
+    ports: ["127.0.0.1:8300:8300"]
+    depends_on:
+      postgres: { condition: service_healthy }
+      l2-agent: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8300/healthz || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+
+  l4-app:
+    build:
+      context: .
+      dockerfile: deploy/dockerfiles/l4-app.Dockerfile
+    container_name: aicoding-l4-app
+    environment:
+      AICODING_L4_DATABASE_URL: postgresql+asyncpg://aicoding:aicoding@aicoding-postgres:5432/aicoding
+      AICODING_L4_DB_SCHEMA: l4
+      AICODING_RABBITMQ_URL: amqp://aicoding:aicoding@aicoding-rabbitmq:5672/
+      AICODING_GATEWAY_URL: http://l1-gateway:8100/v1
+      AICODING_GATEWAY_KEY: ${AICODING_GATEWAY_KEY:-sk-aic-local-dev-key}
+      AICODING_AGENT_URL: http://l2-agent:8200
+      AICODING_WORKFLOW_URL: http://l3-workflow:8300
+      AICODING_L4_CALLBACK_URL: http://l4-app:8400
+    ports: ["127.0.0.1:8400:8400"]
+    depends_on:
+      postgres: { condition: service_healthy }
+      l3-workflow: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8400/healthz || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+
+  l5-eval:
+    build:
+      context: .
+      dockerfile: deploy/dockerfiles/l5-eval.Dockerfile
+    container_name: aicoding-l5-eval
+    environment:
+      AICODING_GATEWAY_URL: http://l1-gateway:8100/v1
+      AICODING_GATEWAY_KEY: ${AICODING_GATEWAY_KEY:-sk-aic-local-dev-key}
+      AICODING_AGENT_URL: http://l2-agent:8200
+      AICODING_WORKFLOW_URL: http://l3-workflow:8300
+    ports: ["127.0.0.1:8500:8500"]
+    depends_on:
+      l2-agent: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8500/healthz || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped

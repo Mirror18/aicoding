@@ -2,9 +2,9 @@
 #   docker compose -f docker-compose.infra.yml up -d
 #   ./scripts/db-migrate.sh
 #
-# 一个 PostgreSQL 实例、一个 aicoding 数据库，L1-L4 各用独立 schema（l1/l2/l3/l4）。
-# 迁移由 Flyway 按层执行（每层 migrations/ 目录），history 表落在各自 schema 的 schema_history。
-name: aicoding-infra
+# 一个 PostgreSQL 实例（pgvector）、Redis、RabbitMQ；Nacos 使用外部 PG（nacos 库）；
+# SeaweedFS 存文件本体；Loki/Promtail + Prometheus/Grafana 做日志与指标（日志不进 PG）。
+name: aicoding
 
 services:
   postgres:
@@ -58,6 +58,113 @@ services:
       interval: 5s
       timeout: 5s
       retries: 30
+    restart: unless-stopped
+
+  # ---- Nacos：注册中心 + 配置中心，存储落到外部 PG 的 nacos 库 ----
+  nacos:
+    image: nacos/nacos-server:v3.3.1
+    container_name: aicoding-nacos
+    environment:
+      MODE: standalone
+      SPRING_DATASOURCE_PLATFORM: postgresql
+      MYSQL_SERVICE_DB_NAME: nacos
+      MYSQL_DATABASE_NUM: 1
+      NACOS_DEPLOYMENT_TYPE: merged
+      JVM_XMS: 512m
+      JVM_XMX: 512m
+      NACOS_AUTH_TOKEN: YWljb2RpbmctbG9jYWwtbmFjb3MtYXV0aC10b2tlbi1wbGVhc2UtY2hhbmdlLWluLXByb2QtMzJjaGFycw==
+      NACOS_AUTH_IDENTITY_KEY: aicoding
+      NACOS_AUTH_IDENTITY_VALUE: aicoding
+    volumes:
+      - ./deploy/nacos/application.properties:/home/nacos/conf/application.properties:ro
+    ports:
+      - "127.0.0.1:8848:8848"
+      - "127.0.0.1:9848:9848"
+      - "127.0.0.1:9849:9849"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8848/nacos/actuator/health | grep -q UP || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 40
+      start_period: 20s
+    restart: unless-stopped
+
+  # ---- SeaweedFS：对象存储（文件本体），PG storage schema 只存元数据/地址 ----
+  seaweedfs:
+    image: chrislusf/seaweedfs:latest
+    container_name: aicoding-seaweedfs
+    command: "server -s3 -s3.port=8333 -filer -filer.port=8888 -master.port=9333 -volume.port=8080 -dir=/data"
+    ports:
+      - "127.0.0.1:8333:8333"   # S3 API
+      - "127.0.0.1:9333:9333"   # master
+      - "127.0.0.1:8888:8888"   # filer
+    volumes:
+      - aicoding_seaweedfs:/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:9333/cluster/status || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    restart: unless-stopped
+
+  # ---- 日志（不进 PG）：Loki + Promtail ----
+  loki:
+    image: grafana/loki:3.0.0
+    container_name: aicoding-loki
+    command: ["-config.file=/etc/loki/local-config.yaml"]
+    ports:
+      - "127.0.0.1:3100:3100"
+    volumes:
+      - aicoding_loki:/loki
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O- http://127.0.0.1:3100/ready | grep -q ready || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    restart: unless-stopped
+
+  promtail:
+    image: grafana/promtail:3.0.0
+    container_name: aicoding-promtail
+    command: ["-config.file=/etc/promtail/config.yml"]
+    volumes:
+      - ./deploy/observability/promtail.yml:/etc/promtail/config.yml:ro
+      - .:/var/log/aicoding:ro
+    depends_on:
+      loki:
+        condition: service_healthy
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:v2.54.1
+    container_name: aicoding-prometheus
+    command: ["--config.file=/etc/prometheus/prometheus.yml"]
+    ports:
+      - "127.0.0.1:9090:9090"
+    volumes:
+      - ./deploy/observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - aicoding_prometheus:/prometheus
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:11.2.0
+    container_name: aicoding-grafana
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: aicoding
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - aicoding_grafana:/var/lib/grafana
+      - ./deploy/observability/grafana-datasources.yml:/etc/grafana/provisioning/datasources/datasources.yml:ro
+    depends_on:
+      loki:
+        condition: service_healthy
     restart: unless-stopped
 
   # ---- Flyway：每层一个迁移节点，独立 schema、独立 migration 目录/历史表 ----
@@ -145,3 +252,7 @@ volumes:
   aicoding_pg:
   aicoding_redis:
   aicoding_rabbitmq:
+  aicoding_seaweedfs:
+  aicoding_loki:
+  aicoding_prometheus:
+  aicoding_grafana:

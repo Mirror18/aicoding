@@ -40,3 +40,6 @@ benchmark-results/*.json
 # 联调运行态产物
 /traces/
 /.run/
+
+# Maven 构建产物
+platform-services/*/target/

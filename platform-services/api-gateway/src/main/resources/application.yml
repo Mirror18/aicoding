@@ -1,0 +1,102 @@
+server:
+  port: 8088
+spring:
+  application:
+    name: api-gateway
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration
+      - org.springframework.boot.autoconfigure.jdbc.DataSourceHealthContributorAutoConfiguration
+  cloud:
+    nacos:
+      discovery:
+        server-addr: 127.0.0.1:8848
+        enabled: ${NACOS_ENABLED:false}
+        username: nacos
+        password: nacos
+    gateway:
+      discovery:
+        locator:
+          enabled: false
+          lower-case-service-id: true
+      routes:
+        - id: auth
+          uri: lb://auth-service
+          predicates:
+            - Path=/auth/**,/oauth2/**,/userinfo,/.well-known/**
+          filters:
+            - StripPrefix=1
+            - RemoveRequestHeader=Cookie
+        - id: l1
+          uri: http://l1-gateway:8100
+          predicates:
+            - Path=/v1/**
+        - id: l4
+          uri: http://l4-app:8400
+          predicates:
+            - Path=/api/l4/**
+          filters:
+            - RewritePath=/api/l4/(?<segment>.*), /$\{segment}
+        - id: l3
+          uri: http://l3-workflow:8300
+          predicates:
+            - Path=/api/l3/**
+          filters:
+            - RewritePath=/api/l3/(?<segment>.*), /$\{segment}
+        - id: l2
+          uri: http://l2-agent:8200
+          predicates:
+            - Path=/api/l2/**
+          filters:
+            - RewritePath=/api/l2/(?<segment>.*), /$\{segment}
+        - id: l5
+          uri: http://l5-eval:8500
+          predicates:
+            - Path=/api/l5/**
+          filters:
+            - RewritePath=/api/l5/(?<segment>.*), /$\{segment}
+        - id: l1-admin
+          uri: http://l1-gateway:8100
+          predicates:
+            - Path=/api/l1/**
+          filters:
+            - RewritePath=/api/l1/(?<segment>.*), /$\{segment}
+        - id: trace
+          uri: lb://trace-service
+          predicates:
+            - Path=/api/traces/**
+        - id: storage
+          uri: lb://storage-service
+          predicates:
+            - Path=/api/storage/**
+        - id: audit
+          uri: lb://audit-service
+          predicates:
+            - Path=/api/audit/**
+      default-filters:
+        - name: RequestRateLimiter
+          args:
+            redis-rate-limiter.replenishRate: 600
+            redis-rate-limiter.burstCapacity: 1200
+            key-resolver: "#{@ipKeyResolver}"
+      httpclient:
+        response-timeout: 30m
+        connect-timeout: 5000
+  data:
+    redis:
+      host: 127.0.0.1
+      port: 6379
+management:
+  health:
+    jdbc:
+      enabled: false
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+aicoding:
+  jwt-secret: ${AICODING_JWT_SECRET:aicoding-local-jwt-secret-please-change-in-production-32chars}
+  gateway:
+    auth-enabled: ${AUTH_ENABLED:false}
+  nacos:
+    group: aicoding
