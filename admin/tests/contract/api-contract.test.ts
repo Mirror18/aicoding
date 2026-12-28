@@ -1,15 +1,15 @@
-/** 契约测试：前端端点清单 vs 后端 OpenAPI 快照 + 架构边界 AST 校验 + 质量门禁。 */
+/** 契约测试：前端端点 ↔ 网关 OpenAPI 真相源 + 架构边界 AST 校验。 */
 import { describe, it, expect } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
 
 const ADMIN = process.cwd();
 const ROOT = path.resolve(ADMIN, "..");
-const DOCS = path.join(ROOT, "docs/frontend");
+const DOCS = path.join(ROOT, "docs");
 const SRC = path.join(ADMIN, "src");
 
-const inventory = JSON.parse(fs.readFileSync(path.join(DOCS, "frontend-api-inventory.json"), "utf8"));
-const snapshot = JSON.parse(fs.readFileSync(path.join(DOCS, "openapi-snapshot.json"), "utf8"));
+const inventory = JSON.parse(fs.readFileSync(path.join(DOCS, "frontend/frontend-api-inventory.json"), "utf8"));
+const gateway = JSON.parse(fs.readFileSync(path.join(DOCS, "openapi/gateway.json"), "utf8"));
 
 function walk(dir) {
   if (!fs.existsSync(dir)) return [];
@@ -20,32 +20,16 @@ function walk(dir) {
 }
 const rel = (p) => path.relative(ADMIN, p).replace(/\\/g, "/");
 const read = (p) => fs.readFileSync(p, "utf8");
+const normPath = (p) => p.replace(/\{[^}]+\}/g, "{}");
 
-/** 将 OpenAPI 路径模板转为与前端清单一致的归一化格式。 */
-function normPath(p) {
-  return p.replace(/\{[^}]+\}/g, "{}");
+function matchesPath(a, b) {
+  const left = a.split("/"), right = b.split("/");
+  return left.length === right.length && left.every((seg, i) => seg === "{}" || seg === right[i]);
 }
 
-/** 前端清单中的 `{}` 可匹配后端任意单段（含动态动作枚举 activate/pause/fire）。 */
-function matchesPath(frontendPath, backendPath) {
-  const a = frontendPath.split("/");
-  const b = backendPath.split("/");
-  if (a.length !== b.length) return false;
-  return a.every((seg, i) => seg === "{}" || seg === b[i]);
-}
-
-function matchEntry(method, frontendPath, paths) {
-  for (const [key, backendPath] of paths) {
-    if (key.startsWith(`${method} `) && matchesPath(frontendPath, backendPath)) return backendPath;
-  }
-  return null;
-}
-
-function openapiPaths(layer) {
-  const doc = snapshot.services?.[layer];
-  if (!doc?.paths) return null;
+function ops(doc) {
   const out = new Map();
-  for (const [p, methods] of Object.entries(doc.paths)) {
+  for (const [p, methods] of Object.entries(doc.paths || {})) {
     for (const m of Object.keys(methods)) {
       if (["get", "post", "put", "patch", "delete"].includes(m)) {
         out.set(`${m.toUpperCase()} ${normPath(p)}`, p);
@@ -55,18 +39,29 @@ function openapiPaths(layer) {
   return out;
 }
 
-describe("前端 API 端点 ↔ 后端 OpenAPI 契约", () => {
-  const layers = ["l1", "l2", "l3", "l4"];
-  for (const layer of layers) {
-    it(`${layer} 前端端点均在后端 OpenAPI 中声明`, () => {
-      const paths = openapiPaths(layer);
-      expect(paths, `${layer} 缺少 OpenAPI 快照，请运行 node scripts/discover.mjs --snapshot`).toBeTruthy();
-      const decls = inventory.endpoints.filter((e) => e.layer === layer);
-      expect(decls.length, `${layer} 未提取到前端端点`).toBeGreaterThan(0);
-      const missing = decls.filter((e) => !matchEntry(e.method, e.path, paths));
-      expect(missing, `${layer} 存在契约漂移：\n${missing.map((m) => `${m.method} ${m.path} (${m.file})`).join("\n")}`).toEqual([]);
+describe("前端端点 ↔ 网关外部契约（docs/openapi/gateway.json）", () => {
+  const gatewayOps = ops(gateway);
+
+  it("网关契约包含全部平台路径与统一包络 schema", () => {
+    expect(gatewayOps.size).toBeGreaterThan(50);
+    const schemas = gateway.components?.schemas || {};
+    for (const name of ["SuccessEnvelope", "ErrorEnvelope", "PageData", "ErrorDetail"]) {
+      expect(schemas[name], `gateway.json 缺少 ${name}`).toBeTruthy();
+    }
+  });
+
+  it("前端声明的平台端点均在网关 OpenAPI 中声明", () => {
+    const decls = inventory.endpoints.filter((e) => ["l1", "l2", "l3", "l4"].includes(e.layer));
+    expect(decls.length).toBeGreaterThan(0);
+    const missing = decls.filter((e) => {
+      const key = `${e.method.toUpperCase()} /api/${e.layer}${e.path.startsWith("/") ? e.path : "/" + e.path}`;
+      for (const [k, p] of gatewayOps) {
+        if (k.startsWith(`${e.method.toUpperCase()} `) && matchesPath(key.split(" ")[1], p)) return false;
+      }
+      return true;
     });
-  }
+    expect(missing, `契约漂移：\n${missing.map((m) => `${m.method} ${m.path}`).join("\n")}`).toEqual([]);
+  });
 
   it("能力清单覆盖全部路由且无重复路径", () => {
     const paths = inventory.pages.map((p) => p.path);
@@ -76,47 +71,43 @@ describe("前端 API 端点 ↔ 后端 OpenAPI 契约", () => {
 });
 
 describe("统一响应契约（docs/api-conventions.md）", () => {
-  it("前端 client.ts 实现包络解包与协议原生豁免", () => {
+  it("前端 client.ts 实现包络解包与服务+路径豁免", () => {
     const client = read(path.join(SRC, "shared/api/client.ts"));
     expect(client).toMatch(/isEnvelope/);
-    expect(client).toMatch(/isProtocolNativePath/);
+    expect(client).toMatch(/PROTOCOL_NATIVE_SERVICES/);
     expect(client).toMatch(/bizCode/);
     expect(client).toMatch(/traceId/);
+    expect(client).toMatch(/event === "error"/);
   });
 
-  it("后端公共包络模块存在且声明协议原生路径", () => {
-    const envelope = read(path.join(ROOT, "platform_bridge/envelope.py"));
-    expect(envelope).toMatch(/PROTOCOL_NATIVE_PREFIXES/);
-    expect(envelope).toMatch(/def success_envelope/);
-    expect(envelope).toMatch(/def error_envelope/);
-  });
-
-  it("前端与后端协议原生路径清单一致", () => {
+  it("前端豁免清单与 Nacos gateway.yaml 同源一致", () => {
     const client = read(path.join(SRC, "shared/api/client.ts"));
-    const envelope = read(path.join(ROOT, "platform_bridge/envelope.py"));
-    const nativePaths = ["/v1/chat/completions", "/v1/models", "/v1/embeddings", "/v1/count_tokens", "/v1/rerank"];
-    for (const p of nativePaths) {
-      expect(client, `client 缺少 ${p}`).toContain(p);
-      expect(envelope, `envelope 缺少 ${p}`).toContain(p);
+    const nacos = read(path.join(ROOT, "deploy/nacos/configs.yml"));
+    for (const p of ["/v1/chat/completions", "/v1/models", "/v1/embeddings", "/v1/count_tokens", "/v1/rerank"]) {
+      expect(client).toContain(p);
+      expect(nacos).toContain(p);
     }
+    expect(nacos).toContain("/api/l1");
+    expect(nacos).toContain("/api/l0");
   });
 
-  it("OpenAPI 快照包含请求/响应 schema（非仅路径）", () => {
-    for (const layer of ["l1", "l2", "l3", "l4"]) {
-      const doc = snapshot.services?.[layer];
-      expect(doc?.components?.schemas, `${layer} 缺少 components.schemas`).toBeTruthy();
-      expect(Object.keys(doc.components.schemas).length, `${layer} schema 为空`).toBeGreaterThan(0);
-    }
+  it("网关 Java 契约实现包络、37 项错误码与持久化幂等", () => {
+    const contract = read(path.join(ROOT, "platform-services/api-gateway/src/main/java/com/aicoding/gateway/GatewayContract.java"));
+    const idem = read(path.join(ROOT, "platform-services/api-gateway/src/main/java/com/aicoding/gateway/GatewayIdempotencyService.java"));
+    expect(contract).toMatch(/ERROR_CODES/);
+    expect(contract).toMatch(/normalizeEnvelope/);
+    expect(contract).toMatch(/PROTOCOL_NATIVE/);
+    expect(idem).toMatch(/IDEMPOTENCY_CONFLICT/);
   });
 
-  it("错误码表与后端枚举一致", () => {
-    const codes = read(path.join(ROOT, "docs/api-error-codes.md"));
-    const pyEnvelope = read(path.join(ROOT, "platform_bridge/envelope.py"));
-    const javaEnvelope = read(path.join(ROOT, "platform-services/common/src/main/java/com/aicoding/platform/common/ApiErrorResponse.java"));
+  it("错误码表与网关/Java 公共库一致", () => {
+    const codes = read(path.join(DOCS, "api-error-codes.md"));
+    const java = read(path.join(ROOT, "platform-services/common/src/main/java/com/aicoding/platform/common/ApiErrorResponse.java"));
+    const gw = read(path.join(ROOT, "platform-services/api-gateway/src/main/java/com/aicoding/gateway/GatewayContract.java"));
     for (const code of ["INVALID_ARGUMENT", "UNAUTHENTICATED", "TENANT_MISMATCH", "NOT_FOUND", "USERNAME_EXISTS", "INTERNAL_ERROR"]) {
       expect(codes).toContain(code);
-      expect(pyEnvelope).toContain(code);
-      expect(javaEnvelope).toContain(code);
+      expect(java).toContain(code);
+      expect(gw).toContain(code);
     }
   });
 });
@@ -138,27 +129,16 @@ describe("架构边界（MCA-Vue3 四层依赖铁律，覆盖 modules + host）"
       }
     }
     if (isView) {
-      if (/\b(apiRequest|fetch|streamSSE|streamText|authFetch)\s*\(/.test(src)) {
-        violations.push(`${r}: view 层禁止直接网络调用`);
-      }
-      if (/from\s+["']@\/shared\/api\//.test(src)) {
-        violations.push(`${r}: view 层禁止 import shared/api`);
-      }
+      if (/\b(apiRequest|fetch|streamSSE|streamText|authFetch)\s*\(/.test(src)) violations.push(`${r}: view 层禁止直接网络调用`);
+      if (/from\s+["']@\/shared\/api\//.test(src)) violations.push(`${r}: view 层禁止 import shared/api`);
     }
     if (isComposable && /from\s+["']@\/shared\/api\/client["']/.test(src)) {
       violations.push(`${r}: composable 层禁止直接使用 client（须经 api/ 端口）`);
     }
-    if (r.startsWith("src/modules/") && /from\s+["']@\/host\//.test(src)) {
-      violations.push(`${r}: 模块禁止依赖 host 层`);
-    }
+    if (r.startsWith("src/modules/") && /from\s+["']@\/host\//.test(src)) violations.push(`${r}: 模块禁止依赖 host 层`);
     const hardRoutes = src.match(/router\.push\(\s*["'`]\/(workspace|l[0-5])\b/g);
     if (hardRoutes) violations.push(`${r}: 存在硬编码路由 ${hardRoutes.join(", ")}`);
   }
-
-  it("列出全部架构违规（用于生成问题报告）", () => {
-    // 不直接 fail，交由架构门禁脚本汇总到 issues 报告
-    expect(Array.isArray(violations)).toBe(true);
-  });
 
   it("零架构违规（当前基线）", () => {
     expect(violations, `架构违规 ${violations.length} 处：\n${violations.join("\n")}`).toEqual([]);

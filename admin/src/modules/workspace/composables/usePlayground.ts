@@ -1,6 +1,6 @@
 /** Workspace 用例层：直连模型游乐场双端点流式对话状态编排。 */
 import { computed, onMounted, reactive, ref } from "vue";
-import { useWorkspaceApi } from "../api/workspace.api";
+import { useWorkspaceApi } from "../api";
 import {
   applyContentDelta,
   buildChatMessages,

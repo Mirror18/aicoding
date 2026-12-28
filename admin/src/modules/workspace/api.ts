@@ -307,3 +307,22 @@ export function subscribeTaskEvents(
 
   return cleanup;
 }
+
+/** 模型游乐场双端点 API（统一由 createModuleApi 走网关或 standalone 直连）。 */
+import { createModuleApi } from "@/shared/api/createModuleApi";
+import { errorMessage as sharedErrorMessage } from "@/shared/api/client";
+
+export function useWorkspaceApi() {
+  const targetClient = (target: "l0" | "l1") => createModuleApi(target);
+  return {
+    listModels: (target: "l0" | "l1") => targetClient(target).get("/v1/models"),
+    streamChat: (
+      target: "l0" | "l1",
+      body: unknown,
+      handlers: import("@/shared/api/client").SSEHandlers,
+      signal?: AbortSignal,
+    ) => targetClient(target).client.sse("/v1/chat/completions", body, handlers, { signal }),
+    baseUrl: (target: "l0" | "l1") => useEndpointsStore().endpoints[target] || "",
+    errorMessage: sharedErrorMessage,
+  };
+}

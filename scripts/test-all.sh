@@ -1,7 +1,5 @@
 #!/usr/bin/env bash
-# 全层测试入口：确保基础设施（PG/pgvector/Redis/RabbitMQ + Flyway）就绪后依次跑 L0–L5 测试。
-# 注：L0 测试需要 models/Qwen3-0.6B 与 CUDA/Triton 环境；其余层使用测试 schema（l1_test..l4_test），session 结束自动删除。
-# 每层测试使用独立测试 schema（l1_test..l4_test），session 结束自动删除，不污染业务 schema。
+# 全栈测试入口：基础设施 + L0–L5 + Java 平台服务 + admin 前端 + OpenAPI 契约门禁。
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 "$ROOT/scripts/infra-up.sh"
@@ -13,3 +11,12 @@ for layer in L0-inference-engine L1-model-gateway L2-agent-runtime L3-workflow-o
   echo "==> $layer tests"
   ( cd "$ROOT/$layer" && .venv/bin/python -m pytest -q "$@" )
 done
+
+echo "==> platform-services tests"
+mvn -f "$ROOT/platform-services/pom.xml" -q test
+
+echo "==> admin frontend tests & build"
+( cd "$ROOT/admin" && npm run test && npm run build )
+
+echo "==> OpenAPI contract gate"
+python3 "$ROOT/scripts/check-api-contracts.py"

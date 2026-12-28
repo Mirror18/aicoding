@@ -16,6 +16,9 @@ describe("统一响应契约 — 前端 client.ts", () => {
     expect(isProtocolNativePath("/v1/models?foo=1")).toBe(true);
     expect(isProtocolNativePath("/v1/runs")).toBe(false);
     expect(isProtocolNativePath("/api/traces")).toBe(false);
+    expect(isProtocolNativePath("/api/l1/v1/chat/completions")).toBe(true);
+    expect(isProtocolNativePath("/api/l2/v1/models")).toBe(false);
+    expect(isProtocolNativePath("/api/l4/v1/chat/completions")).toBe(false);
   });
 
   it("ApiError 保留整数业务码与 error.code 字符串", () => {

@@ -2,10 +2,10 @@ name: Unified API Contract Gate
 
 on:
   pull_request:
-    paths: ["docs/openapi/**", "docs/api-conventions.md", "docs/api-error-codes.md", "platform-services/**", "platform_bridge/**", "scripts/check-api-contracts.py"]
+    paths: ["admin/**", "docs/openapi/**", "docs/api-conventions.md", "docs/api-error-codes.md", "docs/api-inventory.md", "deploy/nacos/**", "platform-services/**", "platform_bridge/**", "scripts/check-api-contracts.py"]
   push:
     branches: [main]
-    paths: ["docs/openapi/**", "docs/api-conventions.md", "docs/api-error-codes.md", "platform-services/**", "platform_bridge/**", "scripts/check-api-contracts.py"]
+    paths: ["admin/**", "docs/openapi/**", "docs/api-conventions.md", "docs/api-error-codes.md", "docs/api-inventory.md", "deploy/nacos/**", "platform-services/**", "platform_bridge/**", "scripts/check-api-contracts.py"]
   workflow_dispatch:
 
 concurrency:

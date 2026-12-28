@@ -6,7 +6,13 @@
  * - 协议兼容层（OpenAI 入口）：保持协议原生，不解包。
  */
 
-/** OpenAI 协议兼容入口（与 platform_bridge.envelope.PROTOCOL_NATIVE_PREFIXES 一致）。 */
+/** 协议兼容豁免（服务 + 路径，与 deploy/nacos/configs.yml 中 gateway.yaml 同源）。
+ *  仅 L0/L1 的 OpenAI 入口豁免包络；业务层同名路径不豁免。 */
+const PROTOCOL_NATIVE_SERVICES: Record<string, string[]> = {
+  "/api/l0": ["/v1/chat/completions", "/v1/models", "/v1/embeddings", "/v1/count_tokens", "/v1/rerank"],
+  "/api/l1": ["/v1/chat/completions", "/v1/models", "/v1/embeddings", "/v1/count_tokens", "/v1/rerank"],
+  "/v1": ["/v1/chat/completions", "/v1/models", "/v1/embeddings", "/v1/count_tokens", "/v1/rerank"],
+};
 const PROTOCOL_NATIVE_PREFIXES = [
   "/v1/chat/completions",
   "/v1/models",
@@ -16,8 +22,13 @@ const PROTOCOL_NATIVE_PREFIXES = [
 ];
 
 export function isProtocolNativePath(path: string): boolean {
-  const normalized = path.split("?")[0];
-  return PROTOCOL_NATIVE_PREFIXES.some((p) => normalized === p || normalized.startsWith(`${p}/`));
+  const normalized = path.split("?")[0].replace(/^https?:\/\/[^/]+/, "");
+  for (const [service, paths] of Object.entries(PROTOCOL_NATIVE_SERVICES)) {
+    if (!normalized.startsWith(service)) continue;
+    const tail = service === "/v1" ? normalized : normalized.slice(service.length);
+    if (paths.some((p) => tail === p || tail.startsWith(`${p}/`))) return true;
+  }
+  return false;
 }
 
 /** 判断是否为统一包络响应。 */
@@ -258,8 +269,17 @@ export async function streamSSE(
         return;
       }
       try {
-        handlers.onEvent(JSON.parse(data));
-      } catch {
+        const parsed = JSON.parse(data);
+        // 网关统一错误事件帧：{"event":"error","error":{...}} 或统一错误包络
+        if (parsed?.event === "error" || (parsed?.code && parsed?.code !== 0 && parsed?.error)) {
+          const errData = parsed.error || parsed;
+          throw new ApiError(200, errData.message || "流式业务错误", errData.code || "stream_error", parsed,
+            typeof errData.bizCode === "number" ? errData.bizCode : typeof parsed.code === "number" ? parsed.code : 0,
+            errData.traceId || parsed.trace_id || "");
+        }
+        handlers.onEvent(isEnvelope(parsed) && parsed.code === 0 ? parsed.data : parsed);
+      } catch (err) {
+        if (err instanceof ApiError) throw err;
         handlers.onRaw?.(data);
       }
     };
