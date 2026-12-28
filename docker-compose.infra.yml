@@ -56,6 +56,7 @@ services:
       - "127.0.0.1:15672:15672"
     volumes:
       - aicoding_rabbitmq:/var/lib/rabbitmq
+      - ./deploy/rabbitmq/rabbitmq.conf:/etc/rabbitmq/rabbitmq.conf:ro
     healthcheck:
       test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
       interval: 5s
@@ -70,16 +71,30 @@ services:
     environment:
       MODE: standalone
       SPRING_DATASOURCE_PLATFORM: postgresql
-      MYSQL_SERVICE_DB_NAME: nacos
+      MYSQL_SERVICE_DB_NAME: ${NACOS_DB:-nacos}
       MYSQL_DATABASE_NUM: 1
       NACOS_DEPLOYMENT_TYPE: merged
       JVM_XMS: 512m
       JVM_XMX: 512m
-      NACOS_AUTH_TOKEN: YWljb2RpbmctbG9jYWwtbmFjb3MtYXV0aC10b2tlbi1wbGVhc2UtY2hhbmdlLWluLXByb2QtMzJjaGFycw==
-      NACOS_AUTH_IDENTITY_KEY: aicoding
-      NACOS_AUTH_IDENTITY_VALUE: aicoding
+      POSTGRES_USER: ${POSTGRES_USER:-aicoding}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-aicoding}
+      NACOS_DB: ${NACOS_DB:-nacos}
+      NACOS_AUTH_TOKEN: ${NACOS_AUTH_TOKEN:-YWljb2RpbmctbG9jYWwtbmFjb3MtYXV0aC10b2tlbi1wbGVhc2UtY2hhbmdlLWluLXByb2QtMzJjaGFycw==}
+      NACOS_AUTH_IDENTITY_KEY: ${NACOS_AUTH_IDENTITY_KEY:-aicoding}
+      NACOS_AUTH_IDENTITY_VALUE: ${NACOS_AUTH_IDENTITY_VALUE:-aicoding}
+    # 启动时按 env 渲染 application.properties（凭据/token 不进仓库静态文件）
+    entrypoint: ["bash", "-c"]
+    command:
+      - |
+        sed -e "s|__NACOS_DB__|$${NACOS_DB}|g" \
+            -e "s|__POSTGRES_USER__|$${POSTGRES_USER}|g" \
+            -e "s|__POSTGRES_PASSWORD__|$${POSTGRES_PASSWORD}|g" \
+            -e "s|__NACOS_AUTH_IDENTITY_KEY__|$${NACOS_AUTH_IDENTITY_KEY}|g" \
+            -e "s|__NACOS_AUTH_IDENTITY_VALUE__|$${NACOS_AUTH_IDENTITY_VALUE}|g" \
+            -e "s|__NACOS_AUTH_TOKEN__|$${NACOS_AUTH_TOKEN}|g" \
+            /etc/nacos/application.properties.tpl > /home/nacos/conf/application.properties && exec bash bin/docker-startup.sh
     volumes:
-      - ./deploy/nacos/application.properties:/home/nacos/conf/application.properties:ro
+      - ./deploy/nacos/application.properties.tpl:/etc/nacos/application.properties.tpl:ro
     ports:
       - "127.0.0.1:8848:8848"   # Nacos Server OpenAPI / SDK 注册发现
       - "127.0.0.1:8858:8080"   # Nacos Console Web 控制台 (Nacos 3.x 拆分自 8080)
@@ -144,9 +159,10 @@ services:
     container_name: aicoding-promtail
     command: ["-config.file=/etc/promtail/config.yml"]
     volumes:
-      - ./deploy/observability/promtail.yml:/etc/promtail/config.yml:ro
+      - ./deploy/observability/${PROMTAIL_CONFIG:-promtail-compose.yml}:/etc/promtail/config.yml:ro
       - .:/var/log/aicoding:ro
       - /var/run/docker.sock:/var/run/docker.sock:ro
+      - aicoding_promtail:/var/lib/promtail
     depends_on:
       loki:
         condition: service_healthy
@@ -158,6 +174,9 @@ services:
     command: ["--config.file=/etc/prometheus/prometheus.yml", "--web.enable-lifecycle"]
     ports:
       - "127.0.0.1:9090:9090"
+    depends_on:
+      - alertmanager
+      - blackbox-exporter
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:
@@ -171,8 +190,8 @@ services:
     image: grafana/grafana:11.2.0
     container_name: aicoding-grafana
     environment:
-      GF_SECURITY_ADMIN_USER: admin
-      GF_SECURITY_ADMIN_PASSWORD: aicoding
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-aicoding}
       GF_AUTH_ANONYMOUS_ENABLED: "true"
       GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
     ports:
@@ -185,6 +204,26 @@ services:
     depends_on:
       loki:
         condition: service_healthy
+    restart: unless-stopped
+
+  alertmanager:
+    image: prom/alertmanager:v0.27.0
+    container_name: aicoding-alertmanager
+    command: ["--config.file=/etc/alertmanager/alertmanager.yml"]
+    ports:
+      - "127.0.0.1:9093:9093"
+    volumes:
+      - ./deploy/observability/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+    restart: unless-stopped
+
+  blackbox-exporter:
+    image: prom/blackbox-exporter:v0.25.0
+    container_name: aicoding-blackbox-exporter
+    command: ["--config.file=/etc/blackbox_exporter/config.yml"]
+    ports:
+      - "127.0.0.1:9115:9115"
+    volumes:
+      - ./deploy/observability/blackbox.yml:/etc/blackbox_exporter/config.yml:ro
     restart: unless-stopped
 
   # ---- 中间件指标 exporters ----
@@ -217,3 +256,4 @@ volumes:
   aicoding_loki:
   aicoding_prometheus:
   aicoding_grafana:
+  aicoding_promtail:

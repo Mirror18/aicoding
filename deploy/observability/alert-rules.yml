@@ -14,7 +14,14 @@ groups:
         labels:
           severity: warning
         annotations:
-          summary: "HTTP 5xx rate > 0.05/s"
+          summary: "Java HTTP 5xx rate > 0.05/s"
+      - alert: PythonHttp5xxRateHigh
+        expr: sum(rate(aicoding_http_requests_total{status=~"5.."}[5m])) > 0.05
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Python HTTP 5xx rate > 0.05/s"
       - alert: RabbitMQQueueBacklog
         expr: sum(rabbitmq_queue_messages) > 1000
         for: 5m
@@ -22,6 +29,13 @@ groups:
           severity: warning
         annotations:
           summary: "RabbitMQ queue backlog > 1000"
+      - alert: RabbitMQDLQNotEmpty
+        expr: sum(rabbitmq_queue_messages{queue=~".*dlq"}) > 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "RabbitMQ dead-letter queue has {{ $value }} messages"
       - alert: RedisExporterDown
         expr: up{job="aicoding-middleware", instance=~"redis-exporter.*"} == 0
         for: 2m

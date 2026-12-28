@@ -2,30 +2,10 @@ server:
   http_listen_port: 9080
   grpc_listen_port: 0
 positions:
-  filename: /tmp/positions.yaml
+  filename: /var/lib/promtail/positions.yaml
 clients:
   - url: http://loki:3100/loki/api/v1/push
 scrape_configs:
-  # dev-local：本地脚本启动的进程日志（.run/logs/*.log，JSON 行）
-  - job_name: aicoding-files
-    static_configs:
-      - targets: [localhost]
-        labels:
-          job: aicoding
-          source: file
-          __path__: /var/log/aicoding/.run/logs/*.log
-    pipeline_stages:
-      - json:
-          expressions:
-            service:
-            layer:
-            level:
-            trace_id:
-      - labels:
-          service:
-          layer:
-          level:
-
   # compose：统一采集容器 stdout（JSON 行，logback / platform_bridge 输出）
   - job_name: aicoding-docker
     docker_sd_configs:
@@ -55,9 +35,9 @@ scrape_configs:
       - labels:
           layer:
           level:
-      # 容器名推导的 service 作为兜底（若日志 JSON 中缺 service）
+      # 容器名推导的 service 优先；JSON service 仅作兜底（避免 Java 旧格式 platform 覆盖容器名）
       - template:
           source: service
-          template: '{{ or .svc .service }}'
+          template: '{{ if .svc }}{{ .svc }}{{ else }}{{ .service }}{{ end }}'
       - labels:
           service:

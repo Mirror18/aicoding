@@ -17,6 +17,7 @@ import java.util.*;
 @RestController
 @RequestMapping("/api")
 public class TraceController {
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(TraceController.class);
     private final JdbcTemplate jdbc;
     @Value("${aicoding.trace.retention-days:30}") private int defaultRetentionDays;
 
@@ -47,6 +48,81 @@ public class TraceController {
             safe.add(item);
         }
         return ApiResponse.ok(PageData.of(safe, (long) safe.size(), effectiveLimit, null, false));
+    }
+
+    /** 扁平事件列表（供 L1 管理端 Trace 查询走统一 PG 后端；支持与 JSONL 查询一致的过滤/分页字段）。 */
+    @GetMapping("/traces/events")
+    public ApiResponse<Map<String, Object>> events(
+            @RequestParam(name = "limit", defaultValue = "50") @Min(1) @Max(1000) int limit,
+            @RequestParam(name = "offset", defaultValue = "0") @Min(0) int offset,
+            @RequestParam(name = "trace_id", required = false) String traceId,
+            @RequestParam(name = "layer", required = false) String layer,
+            @RequestParam(name = "status", required = false) String status,
+            @RequestParam(name = "kind", required = false) String kind) {
+        if (RequestContext.userId() != null || !RequestContext.roles().isEmpty()) {
+            RequestContext.requireRole("admin", "operator");
+        }
+        int effectiveLimit = Math.min(limit, 1000);
+        StringBuilder where = new StringBuilder(" WHERE 1=1");
+        List<Object> args = new ArrayList<>();
+        if (traceId != null && !traceId.isBlank()) { where.append(" AND trace_id = ?"); args.add(traceId); }
+        if (layer != null && !layer.isBlank()) { where.append(" AND UPPER(layer) = UPPER(?)"); args.add(layer); }
+        if (status != null && !status.isBlank()) { where.append(" AND status = ?"); args.add(status); }
+        if (kind != null && !kind.isBlank()) { where.append(" AND kind = ?"); args.add(kind); }
+        List<Object> pageArgs = new ArrayList<>(args);
+        pageArgs.add(effectiveLimit + 1);
+        pageArgs.add(offset);
+        var rows = jdbc.queryForList(
+                "SELECT trace_id, span_id, parent_id, layer, service, kind, name, status, ts, duration_ms "
+                        + "FROM traces.spans" + where + " ORDER BY ts DESC, id DESC LIMIT ? OFFSET ?",
+                pageArgs.toArray());
+        boolean hasMore = rows.size() > effectiveLimit;
+        if (hasMore) rows = new ArrayList<>(rows.subList(0, effectiveLimit));
+        Map<String, Map<String, Map<String, String>>> attrCache = new HashMap<>();
+        List<Map<String, Object>> items = new ArrayList<>();
+        for (var row : rows) {
+            String tid = String.valueOf(row.get("trace_id"));
+            String sid = String.valueOf(row.get("span_id"));
+            var attrs = attrCache.computeIfAbsent(tid, this::loadSpanAttributes).getOrDefault(sid, Map.of());
+            Map<String, Object> item = new LinkedHashMap<>();
+            Object ts = row.get("ts");
+            item.put("ts", ts instanceof java.sql.Timestamp t ? t.toInstant().toString() : ts);
+            item.put("trace_id", tid);
+            item.put("span_id", sid);
+            item.put("parent_id", row.get("parent_id"));
+            item.put("layer", row.get("layer"));
+            item.put("service", row.get("service"));
+            item.put("kind", row.get("kind"));
+            item.put("name", row.get("name"));
+            item.put("status", row.get("status"));
+            item.put("latency_ms", row.get("duration_ms"));
+            for (String key : List.of("model", "input_tokens", "output_tokens", "cost_usd", "error")) {
+                if (attrs.containsKey(key)) item.put(key, coerceAttr(key, attrs.get(key)));
+            }
+            item.put("attrs", attrs);
+            items.add(item);
+        }
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("items", items);
+        out.put("limit", effectiveLimit);
+        out.put("offset", offset);
+        out.put("returned", items.size());
+        out.put("has_more", hasMore);
+        out.put("files", List.of());
+        return ApiResponse.ok(out);
+    }
+
+    private static Object coerceAttr(String key, String value) {
+        if (value == null) return null;
+        try {
+            return switch (key) {
+                case "input_tokens", "output_tokens" -> Long.parseLong(value);
+                case "cost_usd" -> Double.parseDouble(value);
+                default -> value;
+            };
+        } catch (Exception e) {
+            return value;
+        }
     }
 
     @GetMapping("/traces/{traceId}")
@@ -112,6 +188,22 @@ public class TraceController {
         }
         int deleted = jdbc.update("DELETE FROM traces.spans WHERE ts < NOW() - (? * INTERVAL '1 day')", effective);
         return ApiResponse.ok(Map.of("deleted", deleted, "retention_days", effective));
+    }
+
+    /** 每日定时清理超过 retention-days 的 span 及孤立属性。 */
+    @org.springframework.scheduling.annotation.Scheduled(cron = "${aicoding.trace.cleanup-cron:0 30 3 * * *}")
+    public void scheduledCleanup() {
+        try {
+            int deleted = jdbc.update("DELETE FROM traces.spans WHERE ts < NOW() - (? * INTERVAL '1 day')", defaultRetentionDays);
+            int orphanAttrs = jdbc.update(
+                    "DELETE FROM traces.span_attributes a WHERE NOT EXISTS ("
+                            + "SELECT 1 FROM traces.spans s WHERE s.trace_id = a.trace_id AND s.span_id = a.span_id)");
+            if (deleted > 0 || orphanAttrs > 0) {
+                log.info("trace retention cleanup: spans={}, orphan_attrs={}, retention_days={}", deleted, orphanAttrs, defaultRetentionDays);
+            }
+        } catch (Exception e) {
+            log.warn("event=degrade component=trace_retention reason=cleanup_failed error={}", e.getMessage());
+        }
     }
 
     /** 内部 span 直写入口：供 Java 平台服务（TraceSpanFilter）批量写入 traces.spans。 */

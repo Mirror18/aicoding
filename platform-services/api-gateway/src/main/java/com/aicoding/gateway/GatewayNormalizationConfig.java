@@ -35,7 +35,7 @@ public class GatewayNormalizationConfig {
         this.opsUri = opsUri;
     }
     private final String opsUri;
-    @Value("${AICODING_L1_ADMIN_TOKEN:local-l1-admin-token}") private String l1AdminToken;
+    @Value("${aicoding.l1-admin-token:${AICODING_L1_ADMIN_TOKEN:local-l1-admin-token}}") private String l1AdminToken;
 
     /** 以官方 RewriteFunction 对下游响应体做统一包络；作为 route 级 default filter 注入。 */
     public org.springframework.cloud.gateway.filter.GatewayFilter normalizationFilter() {

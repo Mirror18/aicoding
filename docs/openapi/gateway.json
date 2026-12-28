@@ -4578,6 +4578,26 @@
           }
         }
       }
+    },
+    "/api/traces/events": {
+      "get": {
+        "summary": "Trace 扁平事件列表（db 模式，支持过滤与分页）",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        }
+      }
+    },
+    "/api/traces/spans": {
+      "post": {
+        "summary": "内部 Span 上报入口（平台服务异步写入）",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        }
+      }
     }
   },
   "components": {

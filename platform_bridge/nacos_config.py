@@ -161,17 +161,17 @@ def _http_get_config(server: str, data_id: str, group: str, namespace: str, toke
 def _parse_config(text: str) -> dict:
     try:
         import yaml  # type: ignore
-
+    except ImportError as exc:
+        raise NacosConfigError(
+            "解析 Nacos YAML 配置缺少 PyYAML（请在运行环境安装 pyyaml>=6.0）"
+        ) from exc
+    try:
         data = yaml.safe_load(text) or {}
-        return data if isinstance(data, dict) else {}
-    except ImportError:
-        try:
-            data = json.loads(text)
-            return data if isinstance(data, dict) else {}
-        except Exception:  # noqa: BLE001
-            return {}
-    except Exception:  # noqa: BLE001
-        return {}
+    except Exception as exc:  # noqa: BLE001 - 解析失败硬失败，禁止静默返回空配置
+        raise NacosConfigError(f"Nacos 配置 YAML 解析失败: {exc}") from exc
+    if not isinstance(data, dict):
+        raise NacosConfigError("Nacos 配置顶层必须是 YAML mapping")
+    return data
 
 
 def fetch_config(data_id: str) -> dict:
@@ -280,10 +280,17 @@ def load(service: str | None = None) -> dict:
 
 
 def get(key: str, default: str = "", *, service: str | None = None) -> str:
-    """读取配置项：显式环境变量 > Nacos 配置 > default。"""
-    env_key = "AICODING_" + key.replace(".", "_").replace("-", "_").upper()
-    if env_key in os.environ:
-        return os.environ[env_key]
+    """读取配置项：非空环境变量 > Nacos 配置 > default。
+
+    环境变量名由去掉 `aicoding.` 前缀后的 key 转换而来：
+    `aicoding.trace-backend` -> `AICODING_TRACE_BACKEND`。
+    空字符串环境变量不覆盖 Nacos/默认值（避免启动脚本导出的空值造成静默覆盖）。
+    """
+    env_base = key[len("aicoding."):] if key.startswith("aicoding.") else key
+    env_key = "AICODING_" + env_base.replace(".", "_").replace("-", "_").upper()
+    env_value = os.environ.get(env_key)
+    if env_value not in (None, ""):
+        return env_value
     cfg = load(service)
     if not cfg:
         return default

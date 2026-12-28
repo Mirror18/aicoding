@@ -7,6 +7,7 @@
 # Nacos 3.3.1 使用 /v3/auth/user/login + Bearer token + /v3/admin/cs/config
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+[ -f "$ROOT/scripts/load-env.sh" ] && source "$ROOT/scripts/load-env.sh"
 NACOS_URL="${NACOS_URL:-http://127.0.0.1:8848}"
 GROUP="${NACOS_GROUP:-aicoding}"
 LOCAL=0
@@ -18,7 +19,7 @@ for arg in "$@"; do
   esac
 done
 USERNAME="${NACOS_USER:-nacos}"
-PASSWORD="${NACOS_PASS:-nacos}"
+PASSWORD="${NACOS_PASSWORD:-${NACOS_PASS:-nacos}}"
 CONFIGS="$ROOT/deploy/nacos/configs.yml"
 
 python3 - "$CONFIGS" "$NACOS_URL" "$GROUP" "$USERNAME" "$PASSWORD" "$LOCAL" <<'PY'
@@ -71,5 +72,21 @@ for block in blocks:
         sys.exit(1)
     imported += 1
     print(f"  {data_id}: ok")
+# 清理已从 configs.yml 移除的废弃 dataId（避免历史死配置残留）
+obsolete = ("l0.yaml", "ops.yaml", "mcp-servers.yaml")
+for data_id in obsolete:
+    try:
+        body = urllib.parse.urlencode({
+            "dataId": data_id, "groupName": group, "namespaceId": "public",
+        }).encode()
+        req = urllib.request.Request(
+            f"{base}/nacos/v3/admin/cs/config?{body.decode()}",
+            headers={"Authorization": headers["Authorization"]}, method="DELETE",
+        )
+        with urllib.request.urlopen(req, timeout=10) as r:
+            pass
+        print(f"  removed obsolete {data_id}")
+    except Exception:
+        pass
 print(f"imported {imported} configs -> group={group}")
 PY

@@ -4,6 +4,7 @@
 #   - 与 compose 形态走同一条功能路径（trace=db / storage=service / audit=on / metrics / logs），仅地址不同
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+[ -f "$ROOT/scripts/load-env.sh" ] && source "$ROOT/scripts/load-env.sh"
 LOG_DIR="$ROOT/.run/logs"
 PID_DIR="$ROOT/.run/pids"
 mkdir -p "$LOG_DIR" "$PID_DIR"
@@ -44,14 +45,13 @@ export AICODING_LOCAL_GATEWAY_PORT="${AICODING_LOCAL_GATEWAY_PORT:-18088}"
 export AICODING_AUTH_ISSUER="${AICODING_AUTH_ISSUER:-http://127.0.0.1:${AICODING_LOCAL_GATEWAY_PORT}/auth}"
 export AICODING_OPS_URI="${AICODING_OPS_URI:-http://127.0.0.1:8090}"
 export AICODING_TRACE_DIR="$ROOT/traces"
-export AICODING_STORAGE_LOCAL_DIR="$ROOT/.run/storage"
 export AICODING_S3_ENDPOINT="${AICODING_S3_ENDPOINT:-http://127.0.0.1:8333}"
 export AICODING_S3_BUCKET="${AICODING_S3_BUCKET:-aicoding}"
 export AICODING_S3_KEY="${AICODING_S3_KEY:-$SEAWEEDFS_S3_KEY}"
 export AICODING_S3_SECRET="${AICODING_S3_SECRET:-$SEAWEEDFS_S3_SECRET}"
+export AICODING_S3_PUBLIC_ENDPOINT="${AICODING_S3_PUBLIC_ENDPOINT:-http://127.0.0.1:8333}"
 export AICODING_CORS_STANDALONE=true
 export SPRING_PROFILES_ACTIVE=cloud
-export AICODING_PG_PASSWORD="$POSTGRES_PASSWORD"
 # 宿主机在 docker 网络里的网关 IP：Nacos 容器健康检查与本地网关都可达
 DOCKER_GATEWAY_IP="$(docker network inspect aicoding_default -f '{{(index .IPAM.Config 0).Gateway}}' 2>/dev/null || true)"
 [ -n "$DOCKER_GATEWAY_IP" ] || DOCKER_GATEWAY_IP="127.0.0.1"

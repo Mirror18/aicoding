@@ -12,6 +12,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+[ -f "$ROOT/scripts/load-env.sh" ] && source "$ROOT/scripts/load-env.sh"
 RUN_DIR="$ROOT/.run"
 LOG_DIR="$RUN_DIR/logs"
 PID_DIR="$RUN_DIR/pids"
@@ -25,20 +26,21 @@ if [ "${AICODING_DEV_LOCAL:-0}" = "1" ]; then
   # dev-local 需要让容器内 Prometheus/Nacos 健康检查可达（宿主机桥接 IP 或 0.0.0.0 监听）
   export AICODING_OPS_HOST="${AICODING_OPS_HOST:-0.0.0.0}"
   export AICODING_HOST="${AICODING_HOST:-0.0.0.0}"
+  export PROMTAIL_CONFIG="${PROMTAIL_CONFIG:-promtail-local.yml}"
 else
   # standalone 形态：不接平台横切服务，JSONL trace 兜底
   export AICODING_TRACE_BACKEND="${AICODING_TRACE_BACKEND:-file}"
 fi
-export AICODING_L1_DATABASE_URL="${AICODING_L1_DATABASE_URL:-postgresql://aicoding:aicoding@127.0.0.1:55432/aicoding}"
+export AICODING_L1_DATABASE_URL="${AICODING_L1_DATABASE_URL:-postgresql://${POSTGRES_USER:-aicoding}:${POSTGRES_PASSWORD:-aicoding}@127.0.0.1:55432/${POSTGRES_DB:-aicoding}}"
 export AICODING_L1_DB_SCHEMA="${AICODING_L1_DB_SCHEMA:-l1}"
-export AICODING_L2_DATABASE_URL="${AICODING_L2_DATABASE_URL:-postgresql://aicoding:aicoding@127.0.0.1:55432/aicoding}"
+export AICODING_L2_DATABASE_URL="${AICODING_L2_DATABASE_URL:-postgresql://${POSTGRES_USER:-aicoding}:${POSTGRES_PASSWORD:-aicoding}@127.0.0.1:55432/${POSTGRES_DB:-aicoding}}"
 export AICODING_L2_DB_SCHEMA="${AICODING_L2_DB_SCHEMA:-l2}"
-export AICODING_L3_DATABASE_URL="${AICODING_L3_DATABASE_URL:-postgresql://aicoding:aicoding@127.0.0.1:55432/aicoding}"
+export AICODING_L3_DATABASE_URL="${AICODING_L3_DATABASE_URL:-postgresql://${POSTGRES_USER:-aicoding}:${POSTGRES_PASSWORD:-aicoding}@127.0.0.1:55432/${POSTGRES_DB:-aicoding}}"
 export AICODING_L3_DB_SCHEMA="${AICODING_L3_DB_SCHEMA:-l3}"
-export AICODING_L4_DATABASE_URL="${AICODING_L4_DATABASE_URL:-postgresql+asyncpg://aicoding:aicoding@127.0.0.1:55432/aicoding}"
+export AICODING_L4_DATABASE_URL="${AICODING_L4_DATABASE_URL:-postgresql+asyncpg://${POSTGRES_USER:-aicoding}:${POSTGRES_PASSWORD:-aicoding}@127.0.0.1:55432/${POSTGRES_DB:-aicoding}}"
 export AICODING_L4_DB_SCHEMA="${AICODING_L4_DB_SCHEMA:-l4}"
 export AICODING_REDIS_URL="${AICODING_REDIS_URL:-redis://:${REDIS_PASSWORD:-aicoding-redis}@127.0.0.1:6379/0}"
-export AICODING_RABBITMQ_URL="${AICODING_RABBITMQ_URL:-amqp://aicoding:aicoding@127.0.0.1:5672/}"
+export AICODING_RABBITMQ_URL="${AICODING_RABBITMQ_URL:-amqp://${RABBITMQ_USER:-aicoding}:${RABBITMQ_PASSWORD:-aicoding}@127.0.0.1:5672/}"
 export AICODING_GATEWAY_URL="${AICODING_GATEWAY_URL:-http://127.0.0.1:8100/v1}"
 export AICODING_AGENT_URL="${AICODING_AGENT_URL:-http://127.0.0.1:8200}"
 export AICODING_WORKFLOW_URL="${AICODING_WORKFLOW_URL:-http://127.0.0.1:8300}"
@@ -179,7 +181,6 @@ done
 
 cat >"$RUN_DIR/env.sh" <<EOF
 export AICODING_TRACE_DIR='$AICODING_TRACE_DIR'
-export AICODING_TRACE_BACKEND='${AICODING_TRACE_BACKEND:-}'
 export AICODING_GATEWAY_URL='$AICODING_GATEWAY_URL'
 export AICODING_GATEWAY_KEY='$AICODING_GATEWAY_KEY'
 export AICODING_AGENT_URL='$AICODING_AGENT_URL'
@@ -206,6 +207,10 @@ export AICODING_RERANK_ENABLED='${AICODING_RERANK_ENABLED:-true}'
 export AICODING_VERIFY_MODE='${AICODING_VERIFY_MODE:-nli}'
 export AICODING_MODEL_CONTEXT_WINDOW='${AICODING_MODEL_CONTEXT_WINDOW:-12288}'
 EOF
+if [ -n "${AICODING_TRACE_BACKEND:-}" ]; then
+  echo "export AICODING_TRACE_BACKEND='$AICODING_TRACE_BACKEND'" >>"$RUN_DIR/env.sh"
+  echo "AICODING_TRACE_BACKEND=$AICODING_TRACE_BACKEND" >>"$RUN_DIR/env"
+fi
 # 同时写一份 dotenv 形式（供 VS Code envFile / 其他工具读取）
 cat >"$RUN_DIR/env" <<EOF
 AICODING_TRACE_DIR=$AICODING_TRACE_DIR

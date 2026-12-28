@@ -140,6 +140,18 @@ public class AuditController {
     }
 
     @Value("${aicoding.audit.retention-days:365}") private int retentionDays;
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(AuditController.class);
+
+    /** 每日定时清理超过 retention-days 的审计日志。 */
+    @org.springframework.scheduling.annotation.Scheduled(cron = "${aicoding.audit.cleanup-cron:0 45 3 * * *}")
+    public void scheduledCleanup() {
+        try {
+            int deleted = jdbc.update("DELETE FROM audit.logs WHERE ts < NOW() - (? * INTERVAL '1 day')", retentionDays);
+            if (deleted > 0) log.info("audit retention cleanup: deleted={}, retention_days={}", deleted, retentionDays);
+        } catch (Exception e) {
+            log.warn("event=degrade component=audit_retention reason=cleanup_failed error={}", e.getMessage());
+        }
+    }
 
     @GetMapping("/healthz") public ApiResponse<Map<String, Object>> healthz() {
         return ApiResponse.ok(Map.of("status", "ok", "retention_days", retentionDays));

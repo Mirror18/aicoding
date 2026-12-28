@@ -1,0 +1,8 @@
+# 本地 Alertmanager 配置：默认路由到 null receiver（仅 UI/API 展示告警）。
+# 生产接入通知渠道时替换 receiver（webhook/email/slack），并在 .env / 部署层注入敏感配置。
+route:
+  receiver: "null"
+  group_by: ["alertname", "severity"]
+  repeat_interval: 4h
+receivers:
+  - name: "null"

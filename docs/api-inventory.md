@@ -26,11 +26,11 @@
 
 | dataId | 归属 | 内容 |
 |---|---|---|
-| `common.yaml` | 平台公共 | 基础设施服务发现、Trace/Storage/Audit 后端开关与地址、公共限流与 CORS |
-| `gateway.yaml` | `api-gateway` | 路由表、协议豁免、白名单、JWT、限流、归一化与幂等开关 |
-| `auth.yaml` | `auth-service` | issuer、初始管理员、测试账号（仅 dev） |
-| `trace.yaml` / `storage.yaml` / `audit.yaml` | 平台横切服务 | 保留期、桶/最大对象、导出上限 |
-| `l1.yaml` … `l5.yaml` | 各层 | 层作用域原生配置（模型后端、MCP、工作流、知识空间、评测套件等） |
+| `common.yaml` | 平台公共 | Redis/RabbitMQ 连接、Trace/Storage/Audit 后端开关与地址（含 trace-ingest/query-url） |
+| `gateway.yaml` | `api-gateway` | 协议豁免、JWT、网关限流/CORS、归一化与幂等开关（路由唯一来源为 `GatewayNormalizationConfig` 编程式 RouteLocator） |
+| `auth.yaml` | `auth-service` | issuer、jwt-secret、access/refresh TTL、bcrypt strength |
+| `trace.yaml` / `storage.yaml` / `audit.yaml` | 平台横切服务 | Trace/Audit 保留期（含每日定时清理）、S3 endpoint/bucket/凭据/public-endpoint |
+| `l1.yaml` … `l5.yaml` | 各层 | 层作用域运行配置（模型网关/Agent/工作流/知识空间/评测端点与超时等） |
 
 禁止硬编码内部地址、静态令牌与后端配置；仅 Nacos 入口本身与独立运行模式允许本地默认值。
 

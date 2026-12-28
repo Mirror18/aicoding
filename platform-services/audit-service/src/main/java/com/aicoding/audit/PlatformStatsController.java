@@ -12,8 +12,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 平台健康统计（供 admin 运维页展示）：Outbox 积压、死信队列、审计与 Trace 体量。
- * 只读查询 platform / audit / traces schema，不做任何写入。
+ * 平台健康统计（供 admin 运维页展示）：审计与 Trace 体量等。
+ * 只读查询 audit / traces / auth schema，不做任何写入。
  */
 @RestController
 @RequestMapping("/api/platform")
@@ -26,31 +26,24 @@ public class PlatformStatsController {
     public ApiResponse<Map<String, Object>> stats() {
         RequestContext.requireRole("admin", "operator");
         Map<String, Object> resp = new LinkedHashMap<>();
-        resp.put("outbox", outboxStats());
-        resp.put("dead_letter", deadLetterStats());
+        // Outbox/DeadLetter 链路已移除（V7 删除物理表）；保留兼容字段供存量前端展示
+        Map<String, Object> outbox = new LinkedHashMap<>();
+        outbox.put("pending", 0);
+        outbox.put("published", 0);
+        outbox.put("failed", 0);
+        outbox.put("oldest_pending_ts", null);
+        outbox.put("deprecated", true);
+        resp.put("outbox", outbox);
+        Map<String, Object> deadLetter = new LinkedHashMap<>();
+        deadLetter.put("total", 0);
+        deadLetter.put("recent", List.of());
+        deadLetter.put("deprecated", true);
+        resp.put("dead_letter", deadLetter);
         resp.put("audit_count", countSafe("SELECT COUNT(*) FROM audit.logs"));
         resp.put("audit_failures", countSafe("SELECT COUNT(*) FROM audit.logs WHERE result <> 'success'"));
         resp.put("trace_spans", countSafe("SELECT COUNT(*) FROM traces.spans"));
         resp.put("users", countSafe("SELECT COUNT(*) FROM auth.users WHERE enabled"));
         return ApiResponse.ok(resp);
-    }
-
-    private Map<String, Object> outboxStats() {
-        Map<String, Object> m = new LinkedHashMap<>();
-        m.put("pending", countSafe("SELECT COUNT(*) FROM platform.outbox WHERE status = 'PENDING'"));
-        m.put("published", countSafe("SELECT COUNT(*) FROM platform.outbox WHERE status = 'PUBLISHED'"));
-        m.put("failed", countSafe("SELECT COUNT(*) FROM platform.outbox WHERE status <> 'PENDING' AND status <> 'PUBLISHED'"));
-        m.put("oldest_pending_ts", queryOne(
-                "SELECT MIN(created_at) FROM platform.outbox WHERE status = 'PENDING'"));
-        return m;
-    }
-
-    private Map<String, Object> deadLetterStats() {
-        Map<String, Object> m = new LinkedHashMap<>();
-        m.put("total", countSafe("SELECT COUNT(*) FROM platform.dead_letter"));
-        m.put("recent", jdbc.queryForList(
-                "SELECT id, event_type, error, created_at FROM platform.dead_letter ORDER BY id DESC LIMIT 10"));
-        return m;
     }
 
     private long countSafe(String sql) {
@@ -62,12 +55,4 @@ public class PlatformStatsController {
         }
     }
 
-    private Object queryOne(String sql) {
-        try {
-            List<Map<String, Object>> rows = jdbc.queryForList(sql);
-            return rows.isEmpty() ? null : rows.get(0).values().iterator().next();
-        } catch (Exception e) {
-            return null;
-        }
-    }
 }

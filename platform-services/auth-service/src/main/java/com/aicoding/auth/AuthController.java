@@ -30,10 +30,14 @@ import java.util.*;
 public class AuthController {
     /** refresh token 在 Redis 的命名空间（短期状态唯一下沉处，不做 PG 兜底）。 */
     private static final String REFRESH_PREFIX = "aicoding:auth:refresh:";
-    private static final long REFRESH_TTL_SECONDS = 7L * 24 * 3600;
+
+    @org.springframework.beans.factory.annotation.Value("${aicoding.auth.access-token-ttl-seconds:18000}")
+    private long accessTtlSeconds;
+    @org.springframework.beans.factory.annotation.Value("${aicoding.auth.refresh-token-ttl-seconds:604800}")
+    private long refreshTtlSeconds;
 
     private final JdbcTemplate jdbc;
-    private final BCryptPasswordEncoder encoder = new BCryptPasswordEncoder();
+    private final BCryptPasswordEncoder encoder;
     private final JwtEncoder jwtEncoder;
     private final AuthorizationServerSettings settings;
     private final JwtDecoder jwtDecoder;
@@ -42,8 +46,10 @@ public class AuthController {
     public AuthController(JdbcTemplate jdbc, JwtEncoder jwtEncoder, JwtDecoder jwtDecoder,
                           AuthorizationServerSettings settings,
                           org.springframework.security.oauth2.server.authorization.client.RegisteredClientRepository clientRepo,
-                          StringRedisTemplate redis) {
+                          StringRedisTemplate redis,
+                          BCryptPasswordEncoder encoder) {
         this.jdbc = jdbc;
+        this.encoder = encoder;
         this.jwtEncoder = jwtEncoder;
         this.jwtDecoder = jwtDecoder;
         this.settings = settings;
@@ -111,7 +117,7 @@ public class AuthController {
         String tenant = (String) rows.get(0).get("tenant_id");
         List<String> roles = jdbc.query("SELECT role FROM auth.roles WHERE username = ?",
                 (rs, i) -> rs.getString("role"), body.username());
-        return ResponseEntity.ok(ApiResponse.ok(tokenPayload(body.username(), tenant, roles, 3600)));
+        return ResponseEntity.ok(ApiResponse.ok(tokenPayload(body.username(), tenant, roles, accessTtlSeconds)));
     }
 
     /** 刷新令牌：Redis GETDEL 原子消费旧 refresh（防并发重复刷新），Redis 不可用直接 503。 */
@@ -139,7 +145,7 @@ public class AuthController {
         }
         List<String> roles = jdbc.query("SELECT role FROM auth.roles WHERE username = ?",
                 (rs, i) -> rs.getString("role"), username);
-        return ApiResponse.ok(tokenPayload(username, tenant, roles, 3600));
+        return ApiResponse.ok(tokenPayload(username, tenant, roles, accessTtlSeconds));
     }
 
     /** 登出：吊销该 refresh token。 */
@@ -167,7 +173,7 @@ public class AuthController {
             redis.opsForValue().set(
                     REFRESH_PREFIX + sha256(refresh),
                     username + "|" + tenant,
-                    java.time.Duration.ofSeconds(REFRESH_TTL_SECONDS));
+                    java.time.Duration.ofSeconds(refreshTtlSeconds > 0 ? refreshTtlSeconds : 604800));
         } catch (Exception e) {
             org.slf4j.LoggerFactory.getLogger(AuthController.class).error(
                     "event=degrade component=auth_refresh reason=redis_unavailable action=hard_fail");

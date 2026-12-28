@@ -59,17 +59,61 @@ def _to_ts(value: Any) -> Any:
         return datetime.now(timezone.utc)
 
 
+_LAYER_SERVICE = {
+    "L0": "l0-inference",
+    "L1": "l1-gateway",
+    "L2": "l2-agent",
+    "L3": "l3-workflow",
+    "L4": "l4-app",
+    "L5": "l5-eval",
+    "PLATFORM": "platform",
+}
+
+_BASE_FIELDS = {
+    "ts", "trace_id", "span_id", "parent_id", "layer", "service", "kind", "name",
+    "status", "attrs", "latency_ms", "duration_ms",
+}
+
+
+def _event_service(event: dict[str, Any]) -> str:
+    explicit = event.get("service")
+    if explicit:
+        return str(explicit)
+    return _LAYER_SERVICE.get(str(event.get("layer") or "").upper(), "unknown")
+
+
+def _event_attrs(event: dict[str, Any]) -> dict[str, str]:
+    raw = event.get("attrs")
+    attrs: dict[str, Any] = dict(raw) if isinstance(raw, dict) else ({"value": raw} if raw else {})
+    for key, value in event.items():
+        if key in _BASE_FIELDS or value is None:
+            continue
+        attrs[key] = value
+    out: dict[str, str] = {}
+    for key, value in attrs.items():
+        if value is None:
+            continue
+        if isinstance(value, str):
+            out[str(key)] = value
+        elif isinstance(value, (dict, list)):
+            out[str(key)] = json.dumps(value, ensure_ascii=False)
+        else:
+            out[str(key)] = str(value)
+    return out
+
+
 def write_event(event: dict[str, Any], *, trace_dir: str | Path | None = None) -> dict[str, Any]:
-    """写一条 Trace 事件：db 模式直写 PG；否则追加 JSONL。"""
+    """写一条 Trace 事件：db 模式写 PG traces.spans/span_attributes；失败告警并回退 JSONL。"""
     if backend() == "db":
         try:
             _write_db(event)
             return event
         except Exception as exc:  # noqa: BLE001 - 不中断业务
             logger.warning(
-                "event=degrade component=trace_db reason=insert_failed fallback=none trace_id=%s error=%s",
+                "event=degrade component=trace_db reason=insert_failed fallback=jsonl trace_id=%s error=%s",
                 event.get("trace_id"), exc,
             )
+            _write_file(event, trace_dir)
             return event
     _write_file(event, trace_dir)
     return event
@@ -83,62 +127,80 @@ def _write_file(event: dict[str, Any], trace_dir: str | Path | None = None) -> N
         target.parent.mkdir(parents=True, exist_ok=True)
         with _WRITE_LOCK:
             with open(target, "a", encoding="utf-8") as fh:
-                fh.write(json.dumps(event, ensure_ascii=False) + "\n")
+                fh.write(json.dumps(event, ensure_ascii=False, default=str) + "\n")
     except Exception as exc:  # noqa: BLE001
         logger.warning("event=degrade component=trace_file reason=write_failed fallback=none error=%s", exc)
 
 
+def _span_params(event: dict[str, Any]) -> tuple:
+    trace_id = str(event.get("trace_id") or new_trace_id())
+    span_id = str(event.get("span_id") or new_span_id())
+    parent_id = event.get("parent_id")
+    layer = str(event.get("layer") or "L1")
+    service = _event_service(event)
+    kind = str(event.get("kind") or "llm")
+    name = str(event.get("name") or "unknown")
+    status = str(event.get("status") or "ok")
+    ts = _to_ts(event.get("ts"))
+    duration = event.get("duration_ms")
+    if duration is None:
+        duration = event.get("latency_ms")
+    try:
+        duration = float(duration) if duration is not None else None
+    except (TypeError, ValueError):
+        duration = None
+    return trace_id, span_id, parent_id, layer, service, kind, name, status, ts, duration
+
+
 def _write_db(event: dict[str, Any]) -> None:
-    """优先用各层 venv 的 psycopg；否则回退系统 python3 的 psycopg 或 docker exec psql。"""
-    import json
+    """写 PG：traces.spans + traces.span_attributes（与 Flyway 当前关系表一致）。"""
+    trace_id, span_id, parent_id, layer, service, kind, name, status, ts, duration = _span_params(event)
+    attrs = _event_attrs(event)
+    sql_span = (
+        "INSERT INTO traces.spans(trace_id, span_id, parent_id, layer, service, kind, name, status, ts, duration_ms) "
+        "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s) ON CONFLICT (trace_id, span_id) DO NOTHING"
+    )
+    sql_attr = (
+        "INSERT INTO traces.span_attributes(trace_id, span_id, attr_key, attr_value) "
+        "VALUES (%s, %s, %s, %s) ON CONFLICT (trace_id, span_id, attr_key) "
+        "DO UPDATE SET attr_value = EXCLUDED.attr_value"
+    )
     try:
         import psycopg
     except ImportError:
-        # 系统 python3（启动脚本使用）未装 psycopg 时，调用宿主 psql 容器
+        # 开发期宿主 venv 未装 psycopg 时，走本机 docker postgres 的 psql（仅支持本地开发库）
         import subprocess
-        attrs = event.get("attrs") or {}
-        if not isinstance(attrs, dict):
-            attrs = {"value": attrs}
-        extra = {k: v for k, v in event.items()
-                 if k not in {"ts", "trace_id", "span_id", "parent_id", "layer", "kind", "name", "status", "attrs"}
-                 and v is not None}
-        if extra:
-            attrs = {**attrs, **extra}
-        sql = ("INSERT INTO traces.spans(trace_id, span_id, parent_id, layer, kind, name, status, ts, duration_ms, attrs) "
-               "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s::jsonb) ON CONFLICT DO NOTHING;")
-        args = [str(event.get("trace_id") or new_trace_id()), str(event.get("span_id") or new_span_id()),
-                event.get("parent_id"), str(event.get("layer") or "L1"), str(event.get("kind") or "llm"),
-                str(event.get("name") or "unknown"), str(event.get("status") or "ok"),
-                _to_ts(event.get("ts")).isoformat(), event.get("latency_ms"), json.dumps(attrs, ensure_ascii=False)]
-        quoted = ["'" + str(a).replace("'", "''") + "'" for a in args]
-        statement = sql % tuple(quoted)
-        subprocess.run(["docker", "exec", "-i", "aicoding-postgres", "psql", "-U", "aicoding", "-d", "aicoding"],
-                       input=statement.encode(), check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+        from urllib.parse import urlparse
+        parsed = urlparse(db_url())
+        db_name = parsed.path.lstrip("/") or "aicoding"
+        db_user = parsed.username or "aicoding"
+        def lit(v):
+            if v is None:
+                return "NULL"
+            if isinstance(v, (int, float)):
+                return str(v)
+            return "'" + str(v).replace("'", "''") + "'"
+        stmts = [
+            "INSERT INTO traces.spans(trace_id, span_id, parent_id, layer, service, kind, name, status, ts, duration_ms) "
+            f"VALUES ({lit(trace_id)}, {lit(span_id)}, {lit(parent_id)}, {lit(layer)}, {lit(service)}, {lit(kind)}, "
+            f"{lit(name)}, {lit(status)}, {lit(ts.isoformat())}, {lit(duration)}) ON CONFLICT (trace_id, span_id) DO NOTHING;"
+        ]
+        for key, value in attrs.items():
+            stmts.append(
+                "INSERT INTO traces.span_attributes(trace_id, span_id, attr_key, attr_value) "
+                f"VALUES ({lit(trace_id)}, {lit(span_id)}, {lit(key)}, {lit(value)}) "
+                "ON CONFLICT (trace_id, span_id, attr_key) DO UPDATE SET attr_value = EXCLUDED.attr_value;"
+            )
+        subprocess.run(
+            ["docker", "exec", "-i", "aicoding-postgres", "psql", "-v", "ON_ERROR_STOP=1",
+             "-U", db_user, "-d", db_name],
+            input="\n".join(stmts).encode("utf-8"),
+            check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
+        )
         return
 
-    attrs = event.get("attrs") or {}
-    if not isinstance(attrs, dict):
-        attrs = {"value": attrs}
-    extra = {k: v for k, v in event.items()
-             if k not in {"ts", "trace_id", "span_id", "parent_id", "layer", "kind", "name", "status", "attrs"}
-             and v is not None}
-    if extra:
-        attrs = {**attrs, **extra}
     with psycopg.connect(db_url(), autocommit=True) as conn:
-        conn.execute(
-            "INSERT INTO traces.spans(trace_id, span_id, parent_id, layer, kind, name, status, ts, duration_ms, attrs) "
-            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s::jsonb) "
-            "ON CONFLICT (trace_id, span_id) DO NOTHING",
-            (
-                str(event.get("trace_id") or new_trace_id()),
-                str(event.get("span_id") or new_span_id()),
-                event.get("parent_id"),
-                str(event.get("layer") or "L1"),
-                str(event.get("kind") or "llm"),
-                str(event.get("name") or "unknown"),
-                str(event.get("status") or "ok"),
-                _to_ts(event.get("ts")),
-                event.get("latency_ms"),
-                json.dumps(attrs, ensure_ascii=False),
-            ),
-        )
+        with conn.cursor() as cur:
+            cur.execute(sql_span, (trace_id, span_id, parent_id, layer, service, kind, name, status, ts, duration))
+            for key, value in attrs.items():
+                cur.execute(sql_attr, (trace_id, span_id, key, value))

@@ -5,11 +5,13 @@
 #   3) Flyway 迁移 l1 / l2 / l3 / l4 / platform（唯一 Flyway 入口）
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+[ -f "$ROOT/scripts/load-env.sh" ] && source "$ROOT/scripts/load-env.sh"
 PG_CONTAINER="${PG_CONTAINER:-aicoding-postgres}"
 PG_USER="${POSTGRES_USER:-aicoding}"
 PG_PASSWORD="${POSTGRES_PASSWORD:-aicoding}"
 PG_DB="${POSTGRES_DB:-aicoding}"
 FLYWAY_IMAGE="${FLYWAY_IMAGE:-flyway/flyway:11}"
+NACOS_DB="${NACOS_DB:-nacos}"
 
 echo "==> 等待 PostgreSQL 就绪（$PG_CONTAINER）"
 for _ in $(seq 1 60); do
@@ -27,14 +29,14 @@ CREATE SCHEMA IF NOT EXISTS traces;
 CREATE SCHEMA IF NOT EXISTS storage;
 CREATE SCHEMA IF NOT EXISTS platform;
 SQL
-if ! docker exec "$PG_CONTAINER" psql -U "$PG_USER" -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname='nacos'" | grep -q 1; then
-  docker exec "$PG_CONTAINER" psql -v ON_ERROR_STOP=1 -U "$PG_USER" -d postgres -c "CREATE DATABASE nacos"
+if ! docker exec "$PG_CONTAINER" psql -U "$PG_USER" -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname='${NACOS_DB}'" | grep -q 1; then
+  docker exec "$PG_CONTAINER" psql -v ON_ERROR_STOP=1 -U "$PG_USER" -d postgres -c "CREATE DATABASE \"${NACOS_DB}\""
 fi
 
 echo "==> Nacos schema（幂等：仅缺表时导入）"
-HAS_NACOS_SCHEMA="$(docker exec "$PG_CONTAINER" psql -U "$PG_USER" -d nacos -tAc "SELECT to_regclass('public.config_info')")"
+HAS_NACOS_SCHEMA="$(docker exec "$PG_CONTAINER" psql -U "$PG_USER" -d "${NACOS_DB}" -tAc "SELECT to_regclass('public.config_info')")"
 if [ -z "$HAS_NACOS_SCHEMA" ] || [ "$HAS_NACOS_SCHEMA" = "" ]; then
-  docker exec -i "$PG_CONTAINER" psql -v ON_ERROR_STOP=1 -U "$PG_USER" -d nacos < "$ROOT/deploy/nacos/pg-schema.sql" >/dev/null
+  docker exec -i "$PG_CONTAINER" psql -v ON_ERROR_STOP=1 -U "$PG_USER" -d "${NACOS_DB}" < "$ROOT/deploy/nacos/pg-schema.sql" >/dev/null
   echo "  nacos schema imported from deploy/nacos/pg-schema.sql"
 else
   echo "  nacos schema already present"

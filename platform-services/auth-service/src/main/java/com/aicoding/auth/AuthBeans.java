@@ -19,13 +19,19 @@ import java.util.UUID;
 @Configuration
 public class AuthBeans {
     @Bean
-    public BCryptPasswordEncoder passwordEncoder() { return new BCryptPasswordEncoder(); }
+    public BCryptPasswordEncoder passwordEncoder(
+            @org.springframework.beans.factory.annotation.Value("${aicoding.auth.bcrypt-strength:10}") int strength) {
+        int effective = Math.max(4, Math.min(strength, 16));
+        return new BCryptPasswordEncoder(effective);
+    }
 
     @Bean
     public UserDetailsService userDetailsService(JdbcTemplate jdbc) { return AuthController.userDetails(jdbc); }
 
     @Bean
-    public RegisteredClientRepository registeredClientRepository() {
+    public RegisteredClientRepository registeredClientRepository(
+            @org.springframework.beans.factory.annotation.Value("${aicoding.auth.access-token-ttl-seconds:18000}") long accessTtlSeconds) {
+        long accessTtl = accessTtlSeconds > 0 ? accessTtlSeconds : 18000L;
         RegisteredClient web = RegisteredClient.withId(UUID.randomUUID().toString())
                 .clientId("admin-web")
                 .clientAuthenticationMethod(ClientAuthenticationMethod.NONE) // PKCE public client
@@ -36,7 +42,7 @@ public class AuthBeans {
                 .redirectUri("http://127.0.0.1:8088/callback")
                 .scope("openid").scope("profile").scope("roles")
                 .clientSettings(ClientSettings.builder().requireProofKey(true).build())
-                .tokenSettings(TokenSettings.builder().accessTokenTimeToLive(Duration.ofHours(1)).build())
+                .tokenSettings(TokenSettings.builder().accessTokenTimeToLive(Duration.ofSeconds(accessTtl)).build())
                 .build();
         RegisteredClient gw = RegisteredClient.withId(UUID.randomUUID().toString())
                 .clientId("gateway")

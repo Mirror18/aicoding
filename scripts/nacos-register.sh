@@ -4,14 +4,17 @@
 # 每次注册会清理同服务的其它 IP 残留实例（避免容器重建/形态切换后 lb:// 命中失效 IP）。
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+[ -f "$ROOT/scripts/load-env.sh" ] && source "$ROOT/scripts/load-env.sh"
 NACOS="${NACOS_URL:-http://127.0.0.1:8848}"
 LOCAL=0
 for arg in "$@"; do
   [ "$arg" = "--local" ] && LOCAL=1
 done
+NACOS_USER="${NACOS_USER:-nacos}"
+NACOS_PASSWORD="${NACOS_PASSWORD:-nacos}"
 TOKEN="$(curl -fsS -m 10 -X POST "$NACOS/nacos/v3/auth/user/login" \
   -H 'Content-Type: application/x-www-form-urlencoded' \
-  -d 'username=nacos&password=nacos&tenant=public' | python3 -c 'import json,sys;print(json.load(sys.stdin)["accessToken"])')"
+  --data-urlencode "username=$NACOS_USER" --data-urlencode "password=$NACOS_PASSWORD" --data-urlencode "tenant=public" | python3 -c 'import json,sys;print(json.load(sys.stdin)["accessToken"])')"
 
 # compose 形态：l0 不部署
 SERVICES="l1-gateway:8100 l2-agent:8200 l3-workflow:8300 l4-app:8400 l5-eval:8500"

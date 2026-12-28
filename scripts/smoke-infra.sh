@@ -9,6 +9,7 @@
 #   local：dev-local 形态（Nacos group aicoding-local，应用在宿主机进程）
 set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+[ -f "$ROOT/scripts/load-env.sh" ] && source "$ROOT/scripts/load-env.sh"
 MODE="compose"
 for arg in "$@"; do
   case "$arg" in compose|local) MODE="$arg" ;; esac
@@ -20,6 +21,10 @@ PROM_URL="${PROM_URL:-http://127.0.0.1:9090}"
 GRAFANA_URL="${GRAFANA_URL:-http://127.0.0.1:3000}"
 GW_URL="${AICODING_PLATFORM_GATEWAY:-http://127.0.0.1:18088}"
 REDIS_PASSWORD="${REDIS_PASSWORD:-aicoding-redis}"
+PG_U="${POSTGRES_USER:-aicoding}"; PG_D="${POSTGRES_DB:-aicoding}"
+NACOS_USER="${NACOS_USER:-nacos}"; NACOS_PASSWORD="${NACOS_PASSWORD:-nacos}"
+RABBITMQ_USER="${RABBITMQ_USER:-aicoding}"; RABBITMQ_PASSWORD="${RABBITMQ_PASSWORD:-aicoding}"
+GRAFANA_USER="${GRAFANA_ADMIN_USER:-admin}"; GRAFANA_PASSWORD="${GRAFANA_ADMIN_PASSWORD:-aicoding}"
 PASS=0; FAIL=0
 ok()   { PASS=$((PASS+1)); echo "  ✅ $1"; }
 fail() { FAIL=$((FAIL+1)); echo "  ❌ $1" >&2; }
@@ -32,7 +37,6 @@ for c in aicoding-postgres aicoding-redis aicoding-rabbitmq aicoding-nacos aicod
 done
 
 step "1. PostgreSQL：schema / Flyway / Nacos schema / traces 写入查询"
-PG_U="${POSTGRES_USER:-aicoding}"; PG_D="${POSTGRES_DB:-aicoding}"
 q() { docker exec aicoding-postgres psql -U "$PG_U" -d "$1" -tAc "$2" 2>/dev/null | tr -d ' \r\n'; }
 SCHEMA_CNT="$(q "$PG_D" "SELECT count(*) FROM information_schema.schemata WHERE schema_name IN ('l1','l2','l3','l4','auth','audit','traces','storage','platform')")"
 [ "$SCHEMA_CNT" = "9" ] && ok "9 个业务/平台 schema 就绪" || fail "schema 数量=$SCHEMA_CNT（期望 9）"
@@ -97,9 +101,44 @@ PY
 echo "$NACOS_OUT" | grep -q "trace_backend= db" && echo "$NACOS_OUT" | grep -q "storage_backend= service" \
   && ok "Python nacos_config v3 读取 $NACOS_GROUP 成功（trace=db / storage=service）" \
   || fail "Nacos 配置读取失败: $(echo "$NACOS_OUT" | tr '\n' ' ' | head -c 200)"
+for layer_spec in "L1-model-gateway:l1-gateway" "L2-agent-runtime:l2-agent" "L3-workflow-orchestration:l3-workflow"; do
+  layer_dir="${layer_spec%%:*}"; layer_svc="${layer_spec##*:}"
+  OUT="$(cd "$ROOT/$layer_dir" && AICODING_NACOS_SERVER="$NACOS_URL" AICODING_NACOS_GROUP="$NACOS_GROUP" \
+    .venv/bin/python - "$ROOT" "$layer_svc" <<'PY' 2>&1
+import sys
+sys.path.insert(0, sys.argv[1])
+from platform_bridge import nacos_config as n
+try:
+    n.clear_cache()
+    flat = n.load(sys.argv[2])
+    print("keys=", len(flat), "gateway=", bool(flat.get("aicoding.gateway-url")))
+except Exception as exc:
+    print("ERROR", exc)
+PY
+)"
+  echo "$OUT" | grep -q "keys= [1-9]" && ok "$layer_dir Nacos YAML 解析生效（$OUT）" || fail "$layer_dir Nacos 配置为空/失败: $OUT"
+done
+# Python Trace 真写 PG（经 platform_bridge.trace_client -> traces.spans + span_attributes）
+TRACE_PROBE_ID="tr_py_probe_$(date +%s)"
+TRACE_OUT="$(cd "$ROOT/L3-workflow-orchestration" && AICODING_NACOS_SERVER="$NACOS_URL" AICODING_NACOS_GROUP="$NACOS_GROUP" \
+  AICODING_TRACE_DB_URL="postgresql://${PG_U}:${POSTGRES_PASSWORD:-aicoding}@127.0.0.1:55432/${PG_D}" \
+  AICODING_TRACE_BACKEND=db .venv/bin/python - "$ROOT" "$TRACE_PROBE_ID" <<'PY' 2>&1
+import sys
+sys.path.insert(0, sys.argv[1])
+from platform_bridge import trace_client
+trace_client.write_event({"trace_id": sys.argv[2], "span_id": "sp_probe", "layer": "L3", "kind": "workflow_run",
+                          "name": "python_trace_probe", "status": "ok", "model": "probe-model", "attrs": {"probe": "1"}})
+print("written")
+PY
+)"
+sleep 0.5
+TREE_P="$(curl -fsS -m 5 "http://127.0.0.1:8600/api/traces/$TRACE_PROBE_ID/tree" -H 'X-User-Id: smoke' -H 'X-Tenant-Id: default' -H 'X-Roles: admin' 2>/dev/null || true)"
+echo "$TREE_P" | python3 -c 'import json,sys;d=json.load(sys.stdin)["data"]["tree"][0];assert d["name"]=="python_trace_probe" and d["attrs"].get("probe")=="1"' 2>/dev/null \
+  && ok "Python Trace 经 platform_bridge 写入 PG 且属性可查（$TRACE_PROBE_ID）" \
+  || fail "Python Trace 未落 PG: ${TRACE_OUT} ${TREE_P:0:160}"
 TOKEN="$(curl -s -m 10 -X POST "$NACOS_URL/nacos/v3/auth/user/login" \
   -H 'Content-Type: application/x-www-form-urlencoded' \
-  -d 'username=nacos&password=nacos&tenant=public' | python3 -c 'import json,sys;print(json.load(sys.stdin).get("accessToken",""))' 2>/dev/null)"
+  --data-urlencode "username=$NACOS_USER" --data-urlencode "password=$NACOS_PASSWORD" --data-urlencode "tenant=public" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("accessToken",""))' 2>/dev/null)"
 if [ -n "$TOKEN" ]; then
   CFG_CNT="$(curl -s -m 5 "$NACOS_URL/nacos/v3/admin/cs/config/list?pageNo=1&pageSize=50&namespaceId=public&groupName=$NACOS_GROUP" \
     -H "Authorization: Bearer $TOKEN" | python3 -c 'import json,sys;print(len((json.load(sys.stdin).get("data") or {}).get("pageItems") or []))' 2>/dev/null)"
@@ -118,11 +157,11 @@ else
 fi
 
 step "4. RabbitMQ：发布-消费 roundtrip + 队列消费者 + 事件可达"
-MQ_OUT="$(cd "$ROOT/L3-workflow-orchestration" && .venv/bin/python - <<'PY' 2>&1
-import asyncio, json, uuid
+MQ_OUT="$(cd "$ROOT/L3-workflow-orchestration" && RABBITMQ_URL="amqp://${RABBITMQ_USER}:${RABBITMQ_PASSWORD}@127.0.0.1:5672/" .venv/bin/python - <<'PY' 2>&1
+import asyncio, json, os, uuid
 import aio_pika
 
-URL = "amqp://aicoding:aicoding@127.0.0.1:5672/"
+URL = os.environ.get("RABBITMQ_URL", "amqp://aicoding:aicoding@127.0.0.1:5672/")
 async def main():
     conn = await aio_pika.connect_robust(URL)
     ch = await conn.channel()
@@ -148,7 +187,7 @@ asyncio.run(main())
 PY
 )"
 echo "$MQ_OUT" | grep -q "roundtrip_ok {'probe': 1}" && ok "RabbitMQ 发布-消费 roundtrip 成功" || fail "RabbitMQ roundtrip 失败: $MQ_OUT"
-QUEUES="$(curl -s -m 5 -u aicoding:aicoding http://127.0.0.1:15672/api/queues 2>/dev/null | python3 -c 'import json,sys
+QUEUES="$(curl -s -m 5 -u "${RABBITMQ_USER}:${RABBITMQ_PASSWORD}" http://127.0.0.1:15672/api/queues 2>/dev/null | python3 -c 'import json,sys
 items=json.load(sys.stdin)
 print(";".join(str(q["name"])+"|"+str(q.get("consumers",0)) for q in items))' 2>/dev/null || true)"
 echo "$QUEUES" | grep -qE '(^|;)l3\.workflow\.schedule\|1(;|$)' && ok "l3.workflow.schedule consumer=1" || fail "l3.workflow.schedule 无消费者: $QUEUES"
@@ -172,7 +211,11 @@ if [ -n "$KEY" ]; then
   echo "$DL" | grep -q "infra smoke" && ok "下载内容一致" || fail "下载内容不一致"
   PRE="$(curl -s -m 5 "http://127.0.0.1:8650/api/storage/presign?key=$KEY" -H 'X-Tenant-Id: default' -H 'X-Roles: admin' \
     | python3 -c 'import json,sys;print((json.load(sys.stdin).get("data") or {}).get("url",""))' 2>/dev/null)"
-  echo "$PRE" | grep -q "X-Amz-Signature" && ok "S3 预签名 URL 有效" || fail "预签名失败: $PRE"
+  echo "$PRE" | grep -q "X-Amz-Signature" && ok "S3 预签名 URL 签发成功" || fail "预签名失败: $PRE"
+  if [ -n "$PRE" ]; then
+    PRE_BODY="$(curl -s -m 5 "$PRE" 2>/dev/null || true)"
+    echo "$PRE_BODY" | grep -q "infra smoke" && ok "S3 预签名 URL 可从宿主机实际下载（对外端点可达）" || fail "预签名 URL 宿主机不可达: ${PRE:0:120}"
+  fi
   curl -s -m 5 -X DELETE "http://127.0.0.1:8650/api/storage/objects/$KEY" -H 'X-Tenant-Id: default' -H 'X-Roles: admin' >/dev/null
   DEL_CODE="$(curl -s -o /dev/null -w '%{http_code}' -m 5 "http://127.0.0.1:8650/api/storage/objects/$KEY" -H 'X-Tenant-Id: default')"
   [ "$DEL_CODE" = "404" ] && ok "删除后对象不可达（404）" || fail "删除后仍可访问 code=$DEL_CODE"
@@ -233,7 +276,9 @@ echo "$MET_BODY" | grep -q "aicoding_http_requests_total" && ok "l3 /metrics 含
 RULES="$(curl -s -m 5 "$PROM_URL/api/v1/rules" 2>/dev/null)"
 echo "$RULES" | python3 -c 'import json,sys;d=json.load(sys.stdin);assert d["status"]=="success" and len(d["data"]["groups"])>=1' 2>/dev/null \
   && ok "Prometheus alert rules 已加载" || fail "Prometheus alert rules 未加载"
-DASH="$(curl -s -m 5 -u admin:aicoding "$GRAFANA_URL/api/search" 2>/dev/null)"
+curl -fsS -m 5 http://127.0.0.1:9093/-/ready >/dev/null 2>&1 \
+  && ok "Alertmanager 已就绪" || fail "Alertmanager 未就绪"
+DASH="$(curl -s -m 5 -u "${GRAFANA_USER}:${GRAFANA_PASSWORD}" "$GRAFANA_URL/api/search" 2>/dev/null)"
 echo "$DASH" | python3 -c 'import json,sys;d=json.load(sys.stdin);assert len(d)>=2' 2>/dev/null \
   && ok "Grafana provisioning dashboards >= 2" || fail "Grafana dashboard 缺失: ${DASH:0:120}"
 

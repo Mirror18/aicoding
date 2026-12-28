@@ -6,6 +6,7 @@ import org.springframework.cloud.client.discovery.EnableDiscoveryClient;
 
 @SpringBootApplication
 @EnableDiscoveryClient
+@org.springframework.scheduling.annotation.EnableScheduling
 public class TraceServiceApplication {
     public static void main(String[] args) { SpringApplication.run(TraceServiceApplication.class, args); }
 }

@@ -14,14 +14,14 @@ import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.StandardOpenOption;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
@@ -29,13 +29,14 @@ import java.util.UUID;
 /**
  * Java 平台服务 Trace span 上报 + API 指标采集。
  * - span 经内部 ingest 接口写入 PG traces.spans（trace-service POST /api/traces/spans，best-effort）；
- *   ingest 不可用时回退 $AICODING_TRACE_DIR/trace.jsonl（仅本地兜底）；
+ *   ingest 不可用时以 event=degrade 结构化日志显式降级（不再写无人消费的本地 JSONL）；
  * - 指标注册到 Micrometer（/actuator/prometheus）：aicoding_platform_http_requests_total /
  *   aicoding_platform_http_errors_total / aicoding_platform_http_latency_seconds。
  */
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE + 25)
 public class PlatformTraceSpanFilter extends OncePerRequestFilter {
+    private static final Logger log = LoggerFactory.getLogger(PlatformTraceSpanFilter.class);
     private static final HttpClient HTTP = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(2)).build();
 
@@ -113,30 +114,25 @@ public class PlatformTraceSpanFilter extends OncePerRequestFilter {
                 HTTP.sendAsync(httpRequest, HttpResponse.BodyHandlers.discarding())
                         .whenComplete((resp, err) -> {
                             if (err != null || resp == null || resp.statusCode() >= 400) {
-                                writeFallback(json);
+                                degrade(traceId, spanId, err == null && resp != null ? "http_" + resp.statusCode() : String.valueOf(err));
                             }
                         });
                 return;
             } catch (Exception e) {
-                writeFallback(json);
+                degrade(traceId, spanId, e.getMessage());
                 return;
             }
         }
-        writeFallback(json);
+        log.warn("event=degrade component=platform_trace reason=ingest_url_missing action=drop service={} trace_id={}",
+                service, traceId);
+    }
+
+    private static void degrade(String traceId, String spanId, String error) {
+        log.warn("event=degrade component=platform_trace reason=ingest_failed action=drop trace_id={} span_id={} error={}",
+                traceId, spanId, error);
     }
 
     private static String esc(String value) {
         return value == null ? "" : value.replace("\\", "\\\\").replace("\"", "\\\"");
-    }
-
-    private void writeFallback(String json) {
-        String dir = System.getenv().getOrDefault("AICODING_TRACE_DIR", "./traces");
-        try {
-            Path path = Path.of(dir, "trace.jsonl");
-            Files.createDirectories(path.getParent());
-            Files.writeString(path, json + "\n", StandardOpenOption.CREATE, StandardOpenOption.APPEND);
-        } catch (Exception ignored) {
-            // Trace 写入失败不中断业务
-        }
     }
 }

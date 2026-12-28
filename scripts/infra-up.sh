@@ -7,6 +7,7 @@
 #   ./scripts/infra-up.sh --minimal   # standalone/单测形态：仅 PostgreSQL / Redis / RabbitMQ + 迁移
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+[ -f "$ROOT/scripts/load-env.sh" ] && source "$ROOT/scripts/load-env.sh"
 MODE="local"
 MINIMAL=0
 for arg in "$@"; do
@@ -16,7 +17,12 @@ for arg in "$@"; do
   esac
 done
 NacosGroup="aicoding-local"
-[ "$MODE" = "compose" ] && NacosGroup="aicoding"
+if [ "$MODE" = "compose" ]; then
+  NacosGroup="aicoding"
+  export PROMTAIL_CONFIG="${PROMTAIL_CONFIG:-promtail-compose.yml}"
+else
+  export PROMTAIL_CONFIG="${PROMTAIL_CONFIG:-promtail-local.yml}"
+fi
 
 wait_healthy() {
   local name="$1"

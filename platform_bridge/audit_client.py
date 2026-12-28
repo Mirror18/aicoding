@@ -36,8 +36,15 @@ def emit(action: str, *, actor: str = "anonymous", actor_type: str = "user",
         "trace_id": trace_id, "detail": detail or {},
     }
     data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
-    req = urllib.request.Request(f"{base_url()}/events", data=data, method="POST",
-                                 headers={"Content-Type": "application/json"})
+    headers = {
+        "Content-Type": "application/json",
+        "X-User-Id": actor,
+        "X-Tenant-Id": tenant,
+        "X-Roles": "service",
+    }
+    if trace_id:
+        headers["X-Trace-Id"] = trace_id
+    req = urllib.request.Request(f"{base_url()}/events", data=data, method="POST", headers=headers)
     def send():
         try:
             with urllib.request.urlopen(req, timeout=5):

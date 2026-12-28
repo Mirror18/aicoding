@@ -212,11 +212,11 @@ export AICODING_GATEWAY_KEY=sk-aic-...   # 也可由 up.sh 自动签发
 
 ### 10.2 Trace 双模式（取消 JSONL 双写）
 
-- `AICODING_TRACE_BACKEND=file|db`：**默认 `file`**（JSONL 仅独立运行/单测兜底）；微服务模式由 Nacos `common.yaml` 下发 `db`，各层直写 PG `traces.spans`，**不再写 JSONL**。
+- `AICODING_TRACE_BACKEND=file|db`：**默认 `file`**（JSONL 仅独立运行/单测兜底）；微服务模式由 Nacos `common.yaml` 下发 `db`，各层统一走 `platform_bridge.trace_client`（Nacos/env 优先级）直写 PG `traces.spans` + `traces.span_attributes`；db 失败显式告警并回退 JSONL。
 - `AICODING_TRACE_DB_URL` 由 Nacos `common.yaml` 下发（独立运行可用本地默认值）。
 - Span 字段：`trace_id/span_id/parent_id/layer/kind/name/status/ts/duration_ms/attrs(jsonb)`，其余契约字段合入 `attrs`。
 - 写入失败打印结构化 `event=degrade component=trace_db reason=insert_failed fallback=none trace_id=...`，不中断业务。
-- `trace-service` 提供 `/api/traces`、`/api/traces/{id}`、`/api/traces/{id}/tree`、`/api/traces/{id}/export`、POST `/api/traces/retention?days=30`。
+- `trace-service` 提供 `/api/traces`、`/api/traces/events`（扁平事件，db 模式供 L1 管理端统一查询）、`/api/traces/{id}`、`/api/traces/{id}/tree`、`/api/traces/{id}/export`、POST `/api/traces/retention?days=30`、内部 `POST /api/traces/spans`（平台服务 span 上报）。
 - L1 `trace_query.py`、L5 归因、admin 瀑布流在 db 模式下应查询 trace-service（JSONL 仅作导出/降级）。
 
 ### 10.3 日志 trace_id 注入（Phase F）
@@ -225,7 +225,7 @@ export AICODING_GATEWAY_KEY=sk-aic-...   # 也可由 up.sh 自动签发
   `logging.Filter` 注入 `trace_id/span_id/service/layer`，统一 JSON 日志格式；uvicorn.access 也经 ASGI bridge 写入 `trace_id`。
 - 平台 Java 服务用 `TraceIdFilter`（MDC）+ JSON logback 输出同名字段。
 - 日志字段：`ts/level/service/layer/trace_id/span_id/logger/msg`；结构化降级日志含 `event/component/reason/fallback`。
-- Promtail 双路径采集 → Loki：容器形态用 docker_sd 采 stdout（JSON 解析 `service/layer/level` label），本地进程形态采 `.run/logs/*.log`；可按 `trace_id` 检索并与 `traces.spans` 对齐；日志不进 PG（Loki 7 天 retention）。
+- Promtail 按形态采集 → Loki：compose 用 `promtail-compose.yml`（docker_sd 采 stdout），dev-local 用 `promtail-local.yml`（采 `.run/logs/*.log`）；positions 落在持久卷 `/var/lib/promtail`；JSON 解析 `service/layer/level` label；日志不进 PG（Loki 7 天 retention）。
 
 ### 10.4 对象存储契约
 

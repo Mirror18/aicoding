@@ -25,16 +25,11 @@ common.yaml: |
     trace-backend: db
     trace-db-url: postgresql://${POSTGRES_USER:aicoding}:${POSTGRES_PASSWORD:aicoding}@postgres:5432/aicoding
     trace-ingest-url: http://trace-service:8600/api/traces/spans
+    trace-query-url: http://trace-service:8600/api/traces
     storage-backend: service
     storage-url: http://storage-service:8650/api/storage
     audit-enabled: true
     audit-url: http://audit-service:8660/api/audit
-    tenant-id: default
-    cors-origins: "http://localhost:*,http://127.0.0.1:*"
-    logging:
-      level:
-        root: INFO
-        com.aicoding: DEBUG
 gateway.yaml: |
   server:
     port: 8088
@@ -75,25 +70,16 @@ gateway.yaml: |
       idempotency:
         enabled: true
         ttl-seconds: 3600
-      rate-limit:
-        replenish-rate: 600
-        burst-capacity: 1200
-      cors-origins: "http://localhost:*,http://127.0.0.1:*"
 auth.yaml: |
   server:
     port: 8180
   aicoding:
     auth:
-      issuer: ${AICODING_AUTH_ISSUER:http://127.0.0.1:8088/auth}
+      issuer: ${AICODING_AUTH_ISSUER:http://127.0.0.1:18088/auth}
       jwt-secret: ${AICODING_JWT_SECRET:aicoding-local-jwt-secret-please-change-in-production-32chars}
-      admin-username: ${AICODING_TEST_ADMIN_USER:admin}
-      admin-password: ${AICODING_TEST_ADMIN_PASSWORD:admin123456}
       access-token-ttl-seconds: 18000
       refresh-token-ttl-seconds: 604800
       bcrypt-strength: 10
-      max-login-attempts: 5
-      lockout-duration-minutes: 15
-      env: dev
 trace.yaml: |
   server:
     port: 8600
@@ -106,6 +92,8 @@ storage.yaml: |
   aicoding:
     storage:
       s3-endpoint: ${AICODING_S3_ENDPOINT:http://seaweedfs:8333}
+      # 浏览器/客户端可达的对外端点（用于 presign URL 与 s3_url；与内部 SDK endpoint 解耦）
+      public-endpoint: ${AICODING_S3_PUBLIC_ENDPOINT:http://127.0.0.1:8333}
       bucket: ${AICODING_S3_BUCKET:aicoding}
       access-key: ${AICODING_S3_KEY:aicoding}
       secret-key: ${AICODING_S3_SECRET:aicoding-s3-secret}
@@ -207,67 +195,3 @@ l5.yaml: |
     eval:
       max-concurrency: 4
       eval-timeout-seconds: 180.0
-l0.yaml: |
-  aicoding:
-    layer: L0
-    service: l0-inference
-    server:
-      port: 8000
-    engine:
-      model-path: models/Qwen3-0.6B
-      torch-dtype: bfloat16
-      block-size: 16
-      num-blocks: 768
-      max-num-batched-tokens: 2048
-      max-num-seqs: 16
-      max-position-embeddings: 12288
-      gpu-memory-utilization: 0.90
-    sampling:
-      temperature: 0.7
-      top-p: 0.9
-
-ops.yaml: |
-  aicoding:
-    layer: OPS
-    service: ops-proxy
-    server:
-      port: 8090
-    diagnostics:
-      log-tail-lines: 200
-      smoke-timeout-seconds: 120
-      smoke-script: ./scripts/smoke.sh
-
-mcp-servers.yaml: |
-  aicoding:
-    mcp:
-      enabled: true
-      default-sandbox:
-        image: python:3.12-slim
-        memory: 256m
-        cpus: 0.5
-        pids-limit: 64
-        network: false
-        read-only: true
-        startup-timeout-s: 60.0
-      servers:
-        - name: test-runner
-          transport: stdio
-          enabled: true
-          command: python3
-          args: ["-m", "agent_runtime.mcp.test_runner"]
-          sandbox: true
-          memory: 512m
-          cpus: 1.0
-          mounts:
-            - "./traces:/data/traces:ro"
-        - name: filesystem-tools
-          transport: stdio
-          enabled: true
-          command: python3
-          args: ["-m", "agent_runtime.mcp.filesystem"]
-          sandbox: false
-        - name: code-analyzer
-          transport: http
-          enabled: false
-          url: "http://127.0.0.1:8210/mcp"
-          timeout-s: 15.0

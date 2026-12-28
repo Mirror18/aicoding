@@ -28,7 +28,7 @@ import java.net.URI;
 import java.time.Duration;
 import java.util.*;
 
-/** 对象存储：文件本体存 SeaweedFS(S3)，PG storage.objects 只存元数据与对象地址；本地目录兜底。 */
+/** 对象存储：文件本体存 SeaweedFS(S3)，PG storage.objects 只存元数据与对象地址。 */
 @RestController
 @RequestMapping("/api/storage")
 public class StorageController {
@@ -41,6 +41,8 @@ public class StorageController {
     @Value("${aicoding.storage.bucket}") private String bucket;
     @Value("${aicoding.storage.access-key}") private String accessKey;
     @Value("${aicoding.storage.secret-key}") private String secretKey;
+    /** 客户端/浏览器可达的对外端点（presign 与 s3_url 使用；SDK 仍走内部 endpoint） */
+    @Value("${aicoding.storage.public-endpoint:${AICODING_S3_PUBLIC_ENDPOINT:http://127.0.0.1:8333}}") private String publicEndpoint;
     private S3Client s3;
     private S3Presigner presigner;
 
@@ -49,6 +51,7 @@ public class StorageController {
     @PostConstruct
     public void init() {
         try {
+            if (publicEndpoint == null || publicEndpoint.isBlank()) publicEndpoint = endpoint;
             var creds = StaticCredentialsProvider.create(AwsBasicCredentials.create(accessKey, secretKey));
             s3 = S3Client.builder()
                     .endpointOverride(URI.create(endpoint))
@@ -56,7 +59,8 @@ public class StorageController {
                     .credentialsProvider(creds)
                     .serviceConfiguration(S3Configuration.builder().pathStyleAccessEnabled(true).build())
                     .build();
-            presigner = S3Presigner.builder().endpointOverride(URI.create(endpoint))
+            // 预签名 URL 必须由对外可达端点签发（Host 参与 SigV4 签名）；presigner 不发起网络连接
+            presigner = S3Presigner.builder().endpointOverride(URI.create(publicEndpoint))
                     .region(Region.US_EAST_1).credentialsProvider(creds)
                     .serviceConfiguration(S3Configuration.builder().pathStyleAccessEnabled(true).build()).build();
             if (!s3.listBuckets().buckets().stream().anyMatch(b -> b.name().equals(bucket))) {
@@ -177,7 +181,8 @@ public class StorageController {
         } catch (Exception e) {
             throw new ApiException(502, "upstream_error", "UPSTREAM_UNAVAILABLE", "对象存储写入失败: " + e.getMessage());
         }
-        return endpoint + "/" + bucket + "/" + key;
+        String base = publicEndpoint == null ? "" : publicEndpoint.replaceAll("/+$", "");
+        return base + "/" + bucket + "/" + key;
     }
 
     private byte[] getObject(String key) {

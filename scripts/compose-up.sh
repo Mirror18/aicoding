@@ -5,9 +5,21 @@
 #   3) 等应用健康后把 Python 层实例注册到 Nacos
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+[ -f "$ROOT/scripts/load-env.sh" ] && source "$ROOT/scripts/load-env.sh"
 cd "$ROOT"
 
+export PROMTAIL_CONFIG="promtail-compose.yml"
 ./scripts/infra-up.sh --compose
+
+# 首次全新 clone 的挂载文件兜底生成（与 dev-local 同源模板）
+if [ ! -f "$ROOT/L1-model-gateway/gateway.toml" ]; then
+  cp "$ROOT/L1-model-gateway/docs/config.example.toml" "$ROOT/L1-model-gateway/gateway.toml"
+  echo "  已生成 L1 gateway.toml"
+fi
+if [ ! -f "$ROOT/L2-agent-runtime/agent.toml" ]; then
+  cp "$ROOT/L2-agent-runtime/docs/config.example.toml" "$ROOT/L2-agent-runtime/agent.toml"
+  echo "  已生成 L2 agent.toml"
+fi
 
 echo "==> 构建并启动应用服务"
 docker compose -f docker-compose.infra.yml -f docker-compose.app.yml up -d --build
@@ -33,6 +45,7 @@ wait_http l2-agent http://127.0.0.1:8200/healthz
 wait_http l3-workflow http://127.0.0.1:8300/healthz
 wait_http l4-app http://127.0.0.1:8400/healthz
 wait_http l5-eval http://127.0.0.1:8500/healthz
+wait_http ops http://127.0.0.1:8090/healthz
 
 echo "==> 初始化首个管理员账号（幂等）"
 AUTH_STATUS="$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:18088/auth/api/register \
