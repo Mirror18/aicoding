@@ -100,6 +100,7 @@ spring:
           args:
             strategy: RETAIN_FIRST
             names: "Access-Control-Allow-Origin,Access-Control-Allow-Credentials,Access-Control-Allow-Methods,Access-Control-Allow-Headers,Access-Control-Expose-Headers"
+        - name: GatewayResponseFilter
         - name: RequestRateLimiter
           args:
             redis-rate-limiter.replenishRate: ${AICODING_RATE_LIMIT_REPLENISH:600}
@@ -115,7 +116,7 @@ spring:
             allowedOriginPatterns: ${AICODING_CORS_ORIGINS:http://localhost:*,http://127.0.0.1:*}
             allowedMethods: "*"
             allowedHeaders: "*"
-            exposedHeaders: "Authorization,Content-Type,X-Trace-Id,X-RateLimit-Limit,X-RateLimit-Remaining,X-RateLimit-Reset,Retry-After"
+            exposedHeaders: "Authorization,Content-Type,X-Trace-Id,X-Request-Id,traceparent,X-RateLimit-Limit,X-RateLimit-Remaining,X-RateLimit-Reset,Retry-After,ETag,Deprecation,Sunset,X-Idempotent-Replay"
             maxAge: 3600
   data:
     redis:
@@ -133,6 +134,10 @@ aicoding:
   jwt-secret: ${AICODING_JWT_SECRET:aicoding-local-jwt-secret-please-change-in-production-32chars}
   gateway:
     auth-enabled: ${AUTH_ENABLED:true}
+    normalization:
+      enabled: ${AICODING_NORMALIZATION_ENABLED:true}
+    idempotency:
+      enabled: ${AICODING_IDEMPOTENCY_ENABLED:true}
     rate-limit:
       replenish-rate: ${AICODING_RATE_LIMIT_REPLENISH:600}
       burst-capacity: ${AICODING_RATE_LIMIT_BURST:1200}
