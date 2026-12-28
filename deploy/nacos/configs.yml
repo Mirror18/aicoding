@@ -1,44 +1,90 @@
 # Nacos 配置中心导出（启动读取 + 重启生效）
 # 命名空间：public；Group：aicoding
-# 导入：curl -X POST 'http://127.0.0.1:8848/nacos/v1/cs/configs?dataId=<id>&group=aicoding&tenant=&content=<urlencoded>'
+# 导入：deploy/nacos/import.sh
+# 唯一配置真相源：微服务模式下所有服务地址、凭据、后端开关、协议豁免清单均在此处，禁止硬链接与硬配置。
 
 common.yaml: |
   aicoding:
     env: local
+    nacos:
+      server: ${NACOS_SERVER:nacos:8848}
+      group: aicoding
     postgres:
       url: jdbc:postgresql://postgres:5432/aicoding
       user: aicoding
-      password: aicoding
+      password: ${AICODING_PG_PASSWORD:aicoding}
     redis:
       url: redis://redis:6379/0
+      host: redis
+      port: 6379
     rabbitmq:
       url: amqp://aicoding:aicoding@rabbitmq:5672/
-    nacos:
-      server: http://nacos:8848
-      group: aicoding
     seaweedfs:
       s3-endpoint: http://seaweedfs:8333
       bucket: aicoding
       access-key: aicoding
-      secret-key: aicoding-s3-secret
+      secret-key: ${AICODING_S3_SECRET:aicoding-s3-secret}
+    # Trace / 存储 / 审计后端开关（微服务模式统一开启，独立运行可覆写为 file/local/false）
+    trace-backend: db
+    trace-db-url: postgresql://aicoding:aicoding@postgres:5432/aicoding
+    storage-backend: service
+    storage-url: http://storage-service:8650/api/storage
+    audit-enabled: true
+    audit-url: http://audit-service:8660/api/audit
+    tenant-id: default
+    cors-origins: "http://localhost:*,http://127.0.0.1:*"
 
 gateway.yaml: |
   server:
     port: 8088
+  spring:
+    cloud:
+      gateway:
+        discovery:
+          locator:
+            enabled: false
+        routes:
+          - { id: auth, uri: "lb://auth-service", predicates: ["Path=/auth/**,/oauth2/**,/userinfo,/.well-known/**"] }
+          - { id: trace, uri: "lb://trace-service", predicates: ["Path=/api/traces/**"] }
+          - { id: storage, uri: "lb://storage-service", predicates: ["Path=/api/storage/**"] }
+          - { id: audit, uri: "lb://audit-service", predicates: ["Path=/api/audit/**,/api/platform/**"] }
+          - { id: ops, uri: "${AICODING_OPS_URI:http://ops:8090}", predicates: ["Path=/api/ops/**"] }
+          - { id: l1-admin, uri: "lb://l1-gateway", predicates: ["Path=/api/l1/admin/**"] }
+          - { id: l1-data, uri: "lb://l1-gateway", predicates: ["Path=/api/l1/**,/v1/**"] }
+          - { id: l2, uri: "lb://l2-agent", predicates: ["Path=/api/l2/**"] }
+          - { id: l3, uri: "lb://l3-workflow", predicates: ["Path=/api/l3/**"] }
+          - { id: l4, uri: "lb://l4-app", predicates: ["Path=/api/l4/**"] }
+          - { id: l5, uri: "lb://l5-eval", predicates: ["Path=/api/l5/**"] }
+          # L0 按需注册到 Nacos 后通过 lb://l0-inference 接入，禁止硬编码占位地址
+          - { id: l0, uri: "lb://l0-inference", predicates: ["Path=/api/l0/**"] }
   aicoding:
+    jwt-secret: ${AICODING_JWT_SECRET:}
+    l1-admin-token: ${AICODING_L1_ADMIN_TOKEN:}
     gateway:
-      jwk-set-uri: http://auth-service:8180/oauth2/jwks
-      issuer-uri: http://auth-service:8180
-      rate-limit-per-minute: 600
+      auth-enabled: true
+      normalization:
+        enabled: true
+        # 协议兼容豁免（服务 + 路径，与 admin/src/shared/api/client.ts 同源）
+        protocol-native:
+          /api/l0: ["/v1/chat/completions", "/v1/models", "/v1/embeddings", "/v1/count_tokens", "/v1/rerank"]
+          /api/l1: ["/v1/chat/completions", "/v1/models", "/v1/embeddings", "/v1/count_tokens", "/v1/rerank"]
+          /v1: ["/v1/chat/completions", "/v1/models", "/v1/embeddings", "/v1/count_tokens", "/v1/rerank"]
+      idempotency:
+        enabled: true
+      rate-limit:
+        replenish-rate: 600
+        burst-capacity: 1200
+      cors-origins: "http://localhost:*,http://127.0.0.1:*"
 
 auth.yaml: |
   server:
     port: 8180
   aicoding:
     auth:
-      issuer: http://auth-service:8180
-      admin-username: admin
-      admin-password: aicoding
+      issuer: ${AICODING_AUTH_ISSUER:http://auth-service:8180}
+      admin-username: ${AICODING_TEST_ADMIN_USER:admin}
+      admin-password: ${AICODING_TEST_ADMIN_PASSWORD:admin123456}
+      env: dev
 
 trace.yaml: |
   server:
@@ -54,6 +100,7 @@ storage.yaml: |
     storage:
       bucket: aicoding
       max-object-size-mb: 256
+      backend: service
 
 audit.yaml: |
   server:
@@ -61,3 +108,45 @@ audit.yaml: |
   aicoding:
     audit:
       retention-days: 365
+
+l1.yaml: |
+  aicoding:
+    layer: L1
+    service: l1-gateway
+    admin-token: ${AICODING_L1_ADMIN_TOKEN:}
+    jwt-secret: ${AICODING_JWT_SECRET:}
+    # 模型后端渠道与 Key 资产从 l1 schema 读取，不在配置文件硬编码
+
+l2.yaml: |
+  aicoding:
+    layer: L2
+    service: l2-agent
+    gateway-url: http://l1-gateway:8100/v1
+    gateway-key: ${AICODING_GATEWAY_KEY:}
+
+l3.yaml: |
+  aicoding:
+    layer: L3
+    service: l3-workflow
+    gateway-url: http://l1-gateway:8100/v1
+    gateway-key: ${AICODING_GATEWAY_KEY:}
+    agent-url: http://l2-agent:8200
+
+l4.yaml: |
+  aicoding:
+    layer: L4
+    service: l4-app
+    gateway-url: http://l1-gateway:8100/v1
+    gateway-key: ${AICODING_GATEWAY_KEY:}
+    agent-url: http://l2-agent:8200
+    workflow-url: http://l3-workflow:8300
+    callback-url: http://l4-app:8400
+
+l5.yaml: |
+  aicoding:
+    layer: L5
+    service: l5-eval
+    gateway-url: http://l1-gateway:8100/v1
+    gateway-key: ${AICODING_GATEWAY_KEY:}
+    agent-url: http://l2-agent:8200
+    workflow-url: http://l3-workflow:8300

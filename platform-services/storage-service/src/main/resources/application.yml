@@ -4,13 +4,13 @@ spring:
   application:
     name: storage-service
   datasource:
-    url: jdbc:postgresql://127.0.0.1:55432/aicoding
+    url: jdbc:postgresql://${POSTGRES_HOST:postgres}:${POSTGRES_PORT:5432}/aicoding
     username: aicoding
     password: aicoding
   cloud:
     nacos:
       discovery:
-        server-addr: 127.0.0.1:8848
+        server-addr: ${NACOS_SERVER:nacos:8848}
         enabled: ${NACOS_ENABLED:false}
         username: nacos
         password: nacos
@@ -22,7 +22,7 @@ management:
 aicoding:
   storage:
     backend: ${AICODING_STORAGE_BACKEND:service}
-    s3-endpoint: ${AICODING_S3_ENDPOINT:http://127.0.0.1:8333}
+    s3-endpoint: ${AICODING_S3_ENDPOINT:http://seaweedfs:8333}
     bucket: ${AICODING_S3_BUCKET:aicoding}
     access-key: ${AICODING_S3_KEY:aicoding}
     secret-key: ${AICODING_S3_SECRET:aicoding-s3-secret}

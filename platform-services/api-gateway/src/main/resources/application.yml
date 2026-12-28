@@ -10,7 +10,7 @@ spring:
   cloud:
     nacos:
       discovery:
-        server-addr: 127.0.0.1:8848
+        server-addr: ${NACOS_SERVER:nacos:8848}
         enabled: ${NACOS_ENABLED:false}
         username: nacos
         password: nacos
@@ -28,50 +28,50 @@ spring:
             - StripPrefix=1
             - RemoveRequestHeader=Cookie
         - id: l1-data
-          uri: http://l1-gateway:8100
+          uri: lb://l1-gateway
           predicates:
             - Path=/v1/**
         - id: l4
-          uri: http://l4-app:8400
+          uri: lb://l4-app
           predicates:
             - Path=/api/l4/**
           filters:
             - RewritePath=/api/l4/(?<segment>.*), /$\{segment}
         - id: l3
-          uri: http://l3-workflow:8300
+          uri: lb://l3-workflow
           predicates:
             - Path=/api/l3/**
           filters:
             - RewritePath=/api/l3/(?<segment>.*), /$\{segment}
         - id: l2
-          uri: http://l2-agent:8200
+          uri: lb://l2-agent
           predicates:
             - Path=/api/l2/**
           filters:
             - RewritePath=/api/l2/(?<segment>.*), /$\{segment}
         - id: l5
-          uri: http://l5-eval:8500
+          uri: lb://l5-eval
           predicates:
             - Path=/api/l5/**
           filters:
             - RewritePath=/api/l5/(?<segment>.*), /$\{segment}
         - id: l0
-          uri: http://host.docker.internal.invalid:8000
+          uri: lb://l0-inference
           predicates:
             - Path=/api/l0/**
           filters:
             - RewritePath=/api/l0/(?<segment>.*), /$\{segment}
         # L1 管理面：网关注入与 l1-gateway 一致的管理令牌（隔离前端JWT）
         - id: l1-admin
-          uri: http://l1-gateway:8100
+          uri: lb://l1-gateway
           predicates:
             - Path=/api/l1/admin/**
           filters:
             - RewritePath=/api/l1/admin/(?<segment>.*), /admin/${segment}
-            - SetRequestHeader=Authorization, Bearer ${AICODING_L1_ADMIN_TOKEN:local-l1-admin-token}
+            - SetRequestHeader=Authorization, Bearer ${AICODING_L1_ADMIN_TOKEN:}
         # L1 数据面：透传登录 JWT，由 l1-gateway 按 AICODING_L1_JWT_SECRET 校验（不注入管理令牌）
         - id: l1-data-ext
-          uri: http://l1-gateway:8100
+          uri: lb://l1-gateway
           predicates:
             - Path=/api/l1/**
           filters:
@@ -89,7 +89,7 @@ spring:
           predicates:
             - Path=/api/audit/**,/api/platform/**
         - id: ops
-          uri: ${AICODING_OPS_URI:http://172.25.0.1:8090}
+          uri: ${AICODING_OPS_URI:http://ops:8090}
           predicates:
             - Path=/api/ops/**
           filters:
@@ -120,8 +120,8 @@ spring:
             maxAge: 3600
   data:
     redis:
-      host: 127.0.0.1
-      port: 6379
+      host: ${REDIS_HOST:redis}
+      port: ${REDIS_PORT:6379}
 management:
   health:
     jdbc:
