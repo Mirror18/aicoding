@@ -22,6 +22,9 @@ if [ "${AICODING_DEV_LOCAL:-0}" = "1" ]; then
   # dev-local 形态：后端开关/存储路径由 Nacos(group aicoding-local) 下发，不在此写死
   export AICODING_NACOS_SERVER="${AICODING_NACOS_SERVER:-http://127.0.0.1:8848}"
   export AICODING_NACOS_GROUP="${AICODING_NACOS_GROUP:-aicoding-local}"
+  # dev-local 需要让容器内 Prometheus/Nacos 健康检查可达（宿主机桥接 IP 或 0.0.0.0 监听）
+  export AICODING_OPS_HOST="${AICODING_OPS_HOST:-0.0.0.0}"
+  export AICODING_HOST="${AICODING_HOST:-0.0.0.0}"
 else
   # standalone 形态：不接平台横切服务，JSONL trace 兜底
   export AICODING_TRACE_BACKEND="${AICODING_TRACE_BACKEND:-file}"
@@ -84,11 +87,15 @@ else
   "$ROOT/scripts/infra-up.sh" --minimal
 fi
 
-echo "==> 启动 L0–L4（trace_dir=$AICODING_TRACE_DIR）"
+BIND_HOST="${AICODING_BIND_HOST:-127.0.0.1}"
+if [ "${AICODING_DEV_LOCAL:-0}" = "1" ]; then
+  BIND_HOST="${AICODING_BIND_HOST:-0.0.0.0}"
+fi
+echo "==> 启动 L0–L4（trace_dir=$AICODING_TRACE_DIR bind=$BIND_HOST）"
 
 # L0 推理引擎（模型加载较慢，先起）
 start_layer l0 8000 L0-inference-engine \
-  .venv/bin/python cli.py serve --host 127.0.0.1 --port 8000 --model models/Qwen3-0.6B
+  .venv/bin/python cli.py serve --host "$BIND_HOST" --port 8000 --model models/Qwen3-0.6B
 # L1 模型网关默认不启用任何后端（可脱离 L0 独立启动）；
 # 本一键脚本拉起 L0，因此显式把 l0-local 渠道写入 L1 数据库并启用
 if [ ! -f "$ROOT/L1-model-gateway/gateway.toml" ]; then
@@ -117,7 +124,7 @@ json.dump([{
 ' "$L0_BACKEND_JSON"
 ( cd "$ROOT/L1-model-gateway" && .venv/bin/python -m gateway backends set "$L0_BACKEND_JSON" ) >/dev/null
 start_layer l1 8100 L1-model-gateway \
-  .venv/bin/python -m gateway serve
+  .venv/bin/python -m gateway serve --host "$BIND_HOST"
 wait_health L1 http://127.0.0.1:8100 30
 
 # 首次联调没有 Key 时，自动用 L1 CLI 签发一个本地 Key
@@ -139,17 +146,17 @@ if [ ! -f "$ROOT/L2-agent-runtime/agent.toml" ]; then
 fi
 
 start_layer l2 8200 L2-agent-runtime \
-  .venv/bin/agent serve --host 127.0.0.1 --port 8200
+  .venv/bin/agent serve --host "$BIND_HOST" --port 8200
 start_layer l3 8300 L3-workflow-orchestration \
-  .venv/bin/python -m workflow_engine serve
+  .venv/bin/python -m workflow_engine serve --host "$BIND_HOST"
 start_layer l4 8400 L4-application-knowledge \
   .venv/bin/python -m app_server
 # L5 评测飞轮轻量报表服务（:8500）
 start_layer l5 8500 L5-eval-flywheel \
-  .venv/bin/eval serve --host 127.0.0.1 --port 8500
+  .venv/bin/eval serve --host "$BIND_HOST" --port 8500
 # 根目录轻量运维代理（:8090，供管理后台触发 smoke/查看状态）
 start_layer ops 8090 ops \
-  python3 proxy.py
+  env AICODING_OPS_HOST="${AICODING_OPS_HOST:-$BIND_HOST}" python3 proxy.py
 
 wait_health L2 http://127.0.0.1:8200 30
 wait_health L3 http://127.0.0.1:8300 30
@@ -172,7 +179,7 @@ done
 
 cat >"$RUN_DIR/env.sh" <<EOF
 export AICODING_TRACE_DIR='$AICODING_TRACE_DIR'
-export AICODING_TRACE_BACKEND='$AICODING_TRACE_BACKEND'
+export AICODING_TRACE_BACKEND='${AICODING_TRACE_BACKEND:-}'
 export AICODING_GATEWAY_URL='$AICODING_GATEWAY_URL'
 export AICODING_GATEWAY_KEY='$AICODING_GATEWAY_KEY'
 export AICODING_AGENT_URL='$AICODING_AGENT_URL'

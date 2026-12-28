@@ -33,8 +33,11 @@ python_layers = [
 
 def targets(items):
     out = []
+    local_gateway_port = int(__import__("os").environ.get("AICODING_LOCAL_GATEWAY_PORT", "18088"))
     for name, port in items:
         if mode == "local":
+            if name == "api-gateway":
+                port = local_gateway_port
             out.append(f"{host}:{port}")
         else:
             if name == "l0-inference":

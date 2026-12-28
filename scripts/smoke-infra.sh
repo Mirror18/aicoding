@@ -40,7 +40,7 @@ FLY_CNT="$(q "$PG_D" "SELECT count(*) FROM platform.flyway_schema_history WHERE 
 NACOS_TBL="$(q nacos "SELECT to_regclass('public.config_info')")"
 [ -n "$NACOS_TBL" ] && ok "Nacos 库 schema 存在" || fail "Nacos 库 schema 缺失"
 TID="tr_smoke_infra_$(date +%s)"
-docker exec aicoding-postgres psql -v ON_ERROR_STOP=1 -U "$PG_U" -d "$PG_D" >/dev/null 2>&1 <<SQL
+docker exec -i aicoding-postgres psql -v ON_ERROR_STOP=1 -U "$PG_U" -d "$PG_D" >/dev/null 2>&1 <<SQL
 INSERT INTO traces.spans(trace_id, span_id, parent_id, layer, service, kind, name, status, ts)
 VALUES ('$TID','sp_smoke_1',NULL,'L3','smoke','http','infra_smoke','ok',NOW())
 ON CONFLICT (trace_id, span_id) DO NOTHING;
@@ -141,9 +141,11 @@ asyncio.run(main())
 PY
 )"
 echo "$MQ_OUT" | grep -q "roundtrip_ok {'probe': 1}" && ok "RabbitMQ 发布-消费 roundtrip 成功" || fail "RabbitMQ roundtrip 失败: $MQ_OUT"
-QUEUES="$(curl -s -m 5 -u aicoding:aicoding http://127.0.0.1:15672/api/queues 2>/dev/null | python3 -c 'import json,sys;print(";".join(f"{q[\"name\"]}|{q.get(\"consumers\",0)}" for q in json.load(sys.stdin)))' 2>/dev/null || true)"
-echo "$QUEUES" | grep -q '^l3.workflow.schedule|1\|;l3.workflow.schedule|1' && ok "l3.workflow.schedule consumer=1" || fail "l3.workflow.schedule 无消费者: $QUEUES"
-echo "$QUEUES" | grep -q 'l4.task.node.*|1' && ok "l4.task.node.* consumer=1" || fail "l4.task.node 队列无消费者: $QUEUES"
+QUEUES="$(curl -s -m 5 -u aicoding:aicoding http://127.0.0.1:15672/api/queues 2>/dev/null | python3 -c 'import json,sys
+items=json.load(sys.stdin)
+print(";".join(str(q["name"])+"|"+str(q.get("consumers",0)) for q in items))' 2>/dev/null || true)"
+echo "$QUEUES" | grep -qE '(^|;)l3\.workflow\.schedule\|1(;|$)' && ok "l3.workflow.schedule consumer=1" || fail "l3.workflow.schedule 无消费者: $QUEUES"
+echo "$QUEUES" | grep -qE 'l4\.task\.node\.[^|]*\|1' && ok "l4.task.node.* consumer=1" || fail "l4.task.node 队列无消费者: $QUEUES"
 
 step "5. SeaweedFS：匿名拒绝 + storage-service 上传/下载/预签名/删除"
 ANON_CODE="$(curl -s -o /dev/null -w '%{http_code}' -m 5 http://127.0.0.1:8333/aicoding/)"

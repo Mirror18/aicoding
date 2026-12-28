@@ -6,7 +6,7 @@ spring:
   config:
     import:
       - optional:nacos:common.yaml?group=${AICODING_NACOS_GROUP:aicoding}&refreshEnabled=true
-      - optional:nacos:api-gateway.yaml?group=${AICODING_NACOS_GROUP:aicoding}&refreshEnabled=true
+      - optional:nacos:gateway.yaml?group=${AICODING_NACOS_GROUP:aicoding}&refreshEnabled=true
   autoconfigure:
     exclude:
       - org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration

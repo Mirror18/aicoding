@@ -15,7 +15,7 @@ for i in d.get("data") or []:
     print(f"{i[\"ip\"]} {i[\"port\"]}")' 2>/dev/null \
     | while read -r ip p; do
         [ -n "$ip" ] || continue
-        curl -s -m 5 -X DELETE "$NACOS/nacos/v3/client/ns/instance?serviceName=$svc&ip=$ip&port=$port&groupName=DEFAULT_GROUP&namespaceId=public" \
+        curl -s -m 5 -X DELETE "$NACOS/nacos/v3/admin/ns/instance?serviceName=$svc&ip=$ip&port=$port&groupName=DEFAULT_GROUP&namespaceId=public&ephemeral=false" \
           -H "Authorization: Bearer $TOKEN" >/dev/null 2>&1 || true
       done
 done

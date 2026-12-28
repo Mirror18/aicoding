@@ -39,7 +39,9 @@ export SPRING_CLOUD_NACOS_DISCOVERY_ENABLED=true
 export SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR=127.0.0.1:8848
 export SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR=127.0.0.1:8848
 export AUTH_ENABLED="${AUTH_ENABLED:-true}"
-export AICODING_AUTH_ISSUER="${AICODING_AUTH_ISSUER:-http://127.0.0.1:8088/auth}"
+# 本地网关端口（默认 18088，与 admin 的 VITE_GATEWAY_URL 默认一致；避免占用常用 8088）
+export AICODING_LOCAL_GATEWAY_PORT="${AICODING_LOCAL_GATEWAY_PORT:-18088}"
+export AICODING_AUTH_ISSUER="${AICODING_AUTH_ISSUER:-http://127.0.0.1:${AICODING_LOCAL_GATEWAY_PORT}/auth}"
 export AICODING_OPS_URI="${AICODING_OPS_URI:-http://127.0.0.1:8090}"
 export AICODING_TRACE_DIR="$ROOT/traces"
 export AICODING_STORAGE_LOCAL_DIR="$ROOT/.run/storage"
@@ -49,6 +51,11 @@ export AICODING_S3_KEY="${AICODING_S3_KEY:-$SEAWEEDFS_S3_KEY}"
 export AICODING_S3_SECRET="${AICODING_S3_SECRET:-$SEAWEEDFS_S3_SECRET}"
 export AICODING_CORS_STANDALONE=true
 export AICODING_PG_PASSWORD="$POSTGRES_PASSWORD"
+# 宿主机在 docker 网络里的网关 IP：Nacos 容器健康检查与本地网关都可达
+DOCKER_GATEWAY_IP="$(docker network inspect aicoding_default -f '{{(index .IPAM.Config 0).Gateway}}' 2>/dev/null || true)"
+[ -n "$DOCKER_GATEWAY_IP" ] || DOCKER_GATEWAY_IP="127.0.0.1"
+export AICODING_LOCAL_REGISTER_IP="$DOCKER_GATEWAY_IP"
+export SPRING_CLOUD_NACOS_DISCOVERY_IP="$DOCKER_GATEWAY_IP"
 
 JARS_MISSING=0
 for svc in api-gateway auth-service trace-service storage-service audit-service; do
@@ -65,8 +72,13 @@ start_java() {
   local svc="$1" port="$2" health_path="$3"
   local url="http://127.0.0.1:${port}${health_path}"
   if health_up "$url"; then echo "  $svc (:${port}) already up"; return 0; fi
-  ( cd "$ROOT" && exec nohup java -jar "$ROOT/platform-services/$svc/target/$svc-0.1.0.jar" ) \
-    >"$LOG_DIR/$svc.log" 2>&1 &
+  if [ "$svc" = "api-gateway" ]; then
+    ( cd "$ROOT" && SERVER_PORT="$port" exec nohup java -jar "$ROOT/platform-services/$svc/target/$svc-0.1.0.jar" ) \
+      >"$LOG_DIR/$svc.log" 2>&1 &
+  else
+    ( cd "$ROOT" && exec nohup java -jar "$ROOT/platform-services/$svc/target/$svc-0.1.0.jar" ) \
+      >"$LOG_DIR/$svc.log" 2>&1 &
+  fi
   echo $! >"$PID_DIR/$svc.pid"
   for _ in $(seq 1 90); do
     if health_up "$url"; then echo "  $svc up"; return 0; fi
@@ -81,7 +93,7 @@ start_java auth-service 8180 /healthz
 start_java trace-service 8600 /api/healthz
 start_java storage-service 8650 /api/storage/healthz
 start_java audit-service 8660 /api/audit/healthz
-start_java api-gateway 8088 /actuator/health
+start_java api-gateway "$AICODING_LOCAL_GATEWAY_PORT" /actuator/health
 
 echo "==> 注册 Python 层实例（127.0.0.1）到 Nacos"
 "$ROOT/scripts/nacos-register.sh" --local
@@ -101,7 +113,7 @@ export AICODING_JWT_SECRET='$AICODING_JWT_SECRET'
 export AICODING_TRACE_DIR='$AICODING_TRACE_DIR'
 EOF
 echo "✅ dev-local 就绪："
-echo "  网关       http://127.0.0.1:8088"
+echo "  网关       http://127.0.0.1:${AICODING_LOCAL_GATEWAY_PORT}"
 echo "  Auth       http://127.0.0.1:8180"
 echo "  Trace      http://127.0.0.1:8600"
 echo "  Storage    http://127.0.0.1:8650"

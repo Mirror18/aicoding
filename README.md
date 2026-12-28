@@ -53,8 +53,10 @@ admin (Vue3 控制台)
 
 ## 快速启动
 
-- 微服务栈：`./scripts/compose-up.sh`（基础设施 + Java 平台服务 + L1–L5 + 网关；地址与配置以 Nacos 为准）。
-- 独立开发栈：`./scripts/up.sh`（L0–L5 + ops 代理，仅本地开发/单测）与 `./scripts/smoke.sh`（全链路冒烟）。
+- 微服务栈（全容器 compose）：`./scripts/compose-up.sh`（基础设施 + Java 平台服务 + L1–L5 + 网关 + Nacos 注册 + `smoke-infra` 验收；地址与配置以 Nacos group `aicoding` 为准）。
+- 本地开发栈（中间件 Docker + 应用本地进程，dev-local）：`./scripts/dev-up.sh`（Nacos group `aicoding-local`，与 compose 走同一功能路径）；停止：`./scripts/down.sh`。
+- 独立/单测轻量栈：`./scripts/up.sh`（不接平台横切，JSONL trace 兜底）与 `./scripts/smoke.sh`（全链路冒烟）。
+- 基础设施功能级验收：`./scripts/smoke-infra.sh compose|local`（PG/Redis/Nacos/RabbitMQ/SeaweedFS/Loki/Prometheus/Grafana 逐项真联通断言）；设计见 [`docs/plans/2026-12-29-中间件与基础设施收口设计.md`](docs/plans/2026-12-29-中间件与基础设施收口设计.md)。
 - 前端：`cd admin && npm install && npm run build`；详细模式见 [`admin/README.md`](admin/README.md)。
 - 测试：`scripts/test-all.sh`（全栈单一入口，见 [`docs/testing.md`](docs/testing.md)）。
 

@@ -212,10 +212,28 @@ def fetch_config(data_id: str) -> dict:
     return _resolve_placeholders(parsed)
 
 
+_SERVICE_DATA_ID = {
+    "l1-gateway": "l1",
+    "l2-agent": "l2",
+    "l3-workflow": "l3",
+    "l4-app": "l4",
+    "l5-eval": "l5",
+    "api-gateway": "gateway",
+    "auth-service": "auth",
+    "trace-service": "trace",
+    "storage-service": "storage",
+    "audit-service": "audit",
+}
+
+
 def _service_name(service: str | None) -> str | None:
     if service:
         return service
     return os.environ.get("AICODING_SERVICE") or None
+
+
+def _service_data_id(service: str) -> str:
+    return _SERVICE_DATA_ID.get(service, service)
 
 
 def _deep_merge(target: dict, source: dict) -> None:
@@ -251,15 +269,11 @@ def load(service: str | None = None) -> dict:
     if cached and now - cached[0] < _LOAD_CACHE_TTL_SECONDS:
         return dict(cached[1])
     merged: dict = {}
-    for data_id in ("common.yaml", *([f"{svc}.yaml"] if svc else [])):
-        try:
-            fetched = fetch_config(data_id)
-        except NacosConfigError:
-            if data_id != "common.yaml" and data_id.endswith(".yaml"):
-                # 服务级 dataId 缺失属于配置错误，不静默；但 common 必需
-                raise
-            raise
-        _deep_merge(merged, fetched)
+    data_ids = ["common.yaml"]
+    if svc:
+        data_ids.append(f"{_service_data_id(svc)}.yaml")
+    for data_id in data_ids:
+        _deep_merge(merged, fetch_config(data_id))
     flat = _flatten(merged)
     _load_cache[cache_key] = (now, flat)
     return dict(flat)

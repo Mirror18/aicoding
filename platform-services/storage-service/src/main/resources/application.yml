@@ -6,7 +6,7 @@ spring:
   config:
     import:
       - optional:nacos:common.yaml?group=${AICODING_NACOS_GROUP:aicoding}&refreshEnabled=true
-      - optional:nacos:storage-service.yaml?group=${AICODING_NACOS_GROUP:aicoding}&refreshEnabled=true
+      - optional:nacos:storage.yaml?group=${AICODING_NACOS_GROUP:aicoding}&refreshEnabled=true
   datasource:
     url: jdbc:postgresql://${POSTGRES_HOST:postgres}:${POSTGRES_PORT:5432}/aicoding
     username: ${POSTGRES_USER:aicoding}

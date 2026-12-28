@@ -135,6 +135,7 @@
 - 内部服务发现一律使用 **Nacos 服务名**，配置从 Nacos 读取：`common.yaml`（公共基础设施、认证、Trace/存储后端开关）+ `<service>.yaml`（服务级配置）；Nacos 配置归属对应层/服务作用域，不散落在 `.env`、`*.toml`、compose 环境变量中。
 - 服务间地址、网关路由目标、后端 URL、API Key、限流阈值、Trace/Storage/Audit 后端开关全部来自 Nacos；禁止在代码、compose、脚本中写死 `127.0.0.1:8xxx`、`host.docker.internal...`、`SetRequestHeader` 静态令牌等硬链接/硬配置。
 - 唯一允许常量：Nacos 入口地址本身，以及脱离微服务体系的「独立运行模式」本地默认配置（仅用于单测/本地开发，不进入微服务运行时）。
+- 环境分组：compose 形态用 group `aicoding`（容器服务名端点），dev-local 形态用 group `aicoding-local`（宿主机 127.0.0.1 端点），二者由同一份 `deploy/nacos/configs.yml` 经 `deploy/nacos/import.sh [--local]` 导入；Python 客户端经 Nacos 3 v3 client API 读取（`platform_bridge/nacos_config.py`），Java 经 `spring-cloud-starter-alibaba-nacos-config` + `spring.config.import` 读取。
 - 详细配置项与 dataId 清单见 [`docs/api-inventory.md`](api-inventory.md) §4。
 
 ## 7. 前端消费口径

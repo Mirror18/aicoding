@@ -43,6 +43,9 @@ AUTH_STATUS="$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:1
 echo "==> 注册 Python 业务层实例到 Nacos"
 ./scripts/nacos-register.sh
 
+echo "==> 基础设施功能级验收（smoke-infra）"
+./scripts/smoke-infra.sh compose
+
 echo "==> 平台服务就绪："
 echo "  网关       http://127.0.0.1:18088"
 echo "  Auth       http://127.0.0.1:8180"

@@ -5,7 +5,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 GW="${AICODING_PLATFORM_GATEWAY:-http://127.0.0.1:18088}"
 NACOS="${NACOS_URL:-http://127.0.0.1:8848}"
 USER="${AICODING_ADMIN_USER:-admin}"
-PASS="${AICODING_ADMIN_PASS:-aicoding}"
+PASS="${AICODING_ADMIN_PASS:-${AICODING_TEST_ADMIN_PASSWORD:-admin123456}}"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 
@@ -29,10 +29,10 @@ done
 step "2. OIDC 登录（经网关）+ 审计写入"
 LOGIN="$(curl -fsS -m 10 -X POST "$GW/auth/api/login" -H 'Content-Type: application/json' \
   -d "{\"username\":\"$USER\",\"password\":\"$PASS\"}")"
-JWT="$(echo "$LOGIN" | python3 -c 'import json,sys;print(json.load(sys.stdin)["access_token"])')"
+JWT="$(echo "$LOGIN" | python3 -c 'import json,sys;d=json.load(sys.stdin);d=d.get("data",d);print(d["access_token"])')"
 echo "  jwt len=${#JWT}"
 curl -fsS -m 10 "$GW/api/audit/logs?limit=5" -H "Authorization: Bearer $JWT" \
-  | python3 -c "import json,sys;d=json.load(sys.stdin);assert any(i['action']=='login' for i in d['items']);print('  audit login recorded:', d['total'], 'items')"
+  | python3 -c "import json,sys;d=json.load(sys.stdin);d=d.get('data',d);assert any(i['action']=='login' for i in d['items']);print('  audit login recorded:', d['total'], 'items')"
 
 step "3. Trace 直写 PG + 查询/Tree"
 TID="tr_$(python3 -c 'import uuid;print(uuid.uuid4().hex[:16])')"
@@ -41,27 +41,27 @@ if command -v docker >/dev/null 2>&1; then docker_extra=1; fi
 python3 - "$TID" <<'PY'
 import sys, subprocess, datetime
 tid=sys.argv[1]
-sql = ("INSERT INTO traces.spans(trace_id,span_id,parent_id,layer,kind,name,status,ts,attrs) VALUES "
-       f"('{tid}','sp_{tid[3:]}',NULL,'L1','llm','platform_smoke','ok',NOW(),'{{}}'::jsonb),"
-       f"('{tid}','sp_child_{tid[3:]}','sp_{tid[3:]}','L2','agent_run','platform_smoke_child','ok',NOW(),'{{}}'::jsonb);")
+sql = ("INSERT INTO traces.spans(trace_id,span_id,parent_id,layer,service,kind,name,status,ts) VALUES "
+       f"('{tid}','sp_{tid[3:]}',NULL,'L1','l1-gateway','llm','platform_smoke','ok',NOW()),"
+       f"('{tid}','sp_child_{tid[3:]}','sp_{tid[3:]}','L2','l2-agent','agent_run','platform_smoke_child','ok',NOW());")
 subprocess.run(['docker','exec','-i','aicoding-postgres','psql','-U','aicoding','-d','aicoding'],
                input=sql.encode(), check=True, stdout=subprocess.DEVNULL)
 print('  spans inserted')
 PY
 curl -fsS -m 10 "$GW/api/traces/$TID/tree" -H "Authorization: Bearer $JWT" \
-  | python3 -c "import json,sys;d=json.load(sys.stdin);assert d['span_count']>=2;print('  trace tree:', d['span_count'], 'spans,', d['root_count'], 'roots')"
+  | python3 -c "import json,sys;d=json.load(sys.stdin);d=d.get('data',d);assert d['span_count']>=2;print('  trace tree:', d['span_count'], 'spans,', d['root_count'], 'roots')"
 
 step "4. Storage 上传/下载/预签名/元数据（文件在 SeaweedFS，PG 仅元数据）"
 echo "platform smoke $(date -u)" > "$TMP/smoke.txt"
 UP="$(curl -fsS -m 10 -X POST "$GW/api/storage/objects?tenant=default" -F "file=@$TMP/smoke.txt" -H "Authorization: Bearer $JWT")"
-KEY="$(echo "$UP" | python3 -c 'import json,sys;print(json.load(sys.stdin)["key"])')"
+KEY="$(echo "$UP" | python3 -c 'import json,sys;d=json.load(sys.stdin);print(d.get("data",d)["key"])')"
 echo "  uploaded key=$KEY"
 curl -fsS -m 10 "$GW/api/storage/objects/$KEY" -H "Authorization: Bearer $JWT" | grep -q "platform smoke"
 echo "  download ok"
 curl -fsS -m 10 "$GW/api/storage/presign?key=$KEY" -H "Authorization: Bearer $JWT" \
-  | python3 -c "import json,sys;d=json.load(sys.stdin);assert 'X-Amz-Signature' in d['url'];print('  presign ok, expires_in=', d['expires_in'])"
+  | python3 -c "import json,sys;d=json.load(sys.stdin);d=d.get('data',d);assert 'X-Amz-Signature' in d['url'];print('  presign ok, expires_in=', d['expires_in'])"
 curl -fsS -m 10 "$GW/api/storage/objects?tenant=default" -H "Authorization: Bearer $JWT" \
-  | python3 -c "import json,sys;d=json.load(sys.stdin);assert any(i['object_key']=='$KEY' for i in d['items']);print('  metadata ok')"
+  | python3 -c "import json,sys;d=json.load(sys.stdin);d=d.get('data',d);assert any(i['object_key']=='$KEY' for i in d['items']);print('  metadata ok')"
 
 echo
 echo "✅ 平台侧冒烟通过"

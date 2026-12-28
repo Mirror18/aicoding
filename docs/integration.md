@@ -5,7 +5,7 @@
 > 外部统一入口、平台鉴权/规范化与 Nacos 配置见 [`docs/api-conventions.md`](api-conventions.md) 与 [`docs/api-inventory.md`](api-inventory.md)。
 > 各层功能核心与成熟项目替换方案见 [`layer-replacement-guide.md`](layer-replacement-guide.md)。
 
-> **配置口径**：微服务模式下的内部地址与配置一律由 Nacos（`common.yaml` + `<service>.yaml`）下发，
+> **配置口径**：微服务模式下的内部地址与配置一律由 Nacos 下发（compose 用 group `aicoding`，dev-local 用 `aicoding-local`；同一份 `deploy/nacos/configs.yml` 经 `import.sh --local` 生成），
 > 本文出现的端口/环境变量仅用于「独立运行模式」的本地默认开发配置，不作为微服务运行时的硬链接。
 
 ## 1. 串联拓扑（层间原生契约）
@@ -225,7 +225,7 @@ export AICODING_GATEWAY_KEY=sk-aic-...   # 也可由 up.sh 自动签发
   `logging.Filter` 注入 `trace_id/span_id/service/layer`，统一 JSON 日志格式；uvicorn.access 也经 ASGI bridge 写入 `trace_id`。
 - 平台 Java 服务用 `TraceIdFilter`（MDC）+ JSON logback 输出同名字段。
 - 日志字段：`ts/level/service/layer/trace_id/span_id/logger/msg`；结构化降级日志含 `event/component/reason/fallback`。
-- Promtail 采集 `.run/logs/*.log` → Loki，可按 `trace_id` 检索并与 `traces.spans` 对齐；日志不进 PG。
+- Promtail 双路径采集 → Loki：容器形态用 docker_sd 采 stdout（JSON 解析 `service/layer/level` label），本地进程形态采 `.run/logs/*.log`；可按 `trace_id` 检索并与 `traces.spans` 对齐；日志不进 PG（Loki 7 天 retention）。
 
 ### 10.4 对象存储契约
 
@@ -238,11 +238,13 @@ export AICODING_GATEWAY_KEY=sk-aic-...   # 也可由 up.sh 自动签发
 
 - 平台服务：`docker compose -f docker-compose.infra.yml -f docker-compose.app.yml up -d`
 - 平台冒烟：`./scripts/smoke-platform.sh`（登录→网关→Nacos 注册→Trace Tree→Storage 上传下载预签名→Audit）
+- 基础设施功能级验收：`./scripts/smoke-infra.sh compose|local`（PG/Redis/Nacos/RabbitMQ/SeaweedFS/Loki/Prometheus/Grafana 真联通断言；compose-up 自动执行）
 - 全链路冒烟（Trace 直写 PG）：`AICODING_TRACE_BACKEND=db ./scripts/up.sh && AICODING_TRACE_BACKEND=db ./scripts/smoke.sh`
 
 ### 10.6 容器化与产物/审计接入（Phase G–I）
 
-- **容器**：`deploy/dockerfiles/{l1-gateway,l2-agent,l3-workflow,l4-app,l5-eval}.Dockerfile`（仓库根 build context，共用 `platform_bridge/`）；由 `docker-compose.app.yml` 一键编排，L0 不部署。Python 实例由 `scripts/nacos-register.sh` 注册到 Nacos（容器重启后重跑）。
+- **容器**：`deploy/dockerfiles/{l1-gateway,l2-agent,l3-workflow,l4-app,l5-eval}.Dockerfile`（仓库根 build context，共用 `platform_bridge/`，镜像不烘焙业务配置，配置启动时从 Nacos 拉取）；由 `docker-compose.app.yml` 一键编排，L0 不部署。Python 实例由 `scripts/nacos-register.sh` 注册到 Nacos（compose-up 等健康后执行；compose-down 注销）。
+- **运行形态与中间件验收**：dev-local（中间件 Docker + 应用本地进程，`scripts/dev-up.sh`）/ compose（全容器，`scripts/compose-up.sh`）/ standalone（`scripts/up.sh`）；中间件收口与功能级验收见 [`plans/2026-12-29-中间件与基础设施收口设计.md`](plans/2026-12-29-中间件与基础设施收口设计.md)。
 - **网关路由**：`/api/l1/**`…`/api/l5/**` 用 `RewritePath` 去掉 `/api/lN` 前缀后按服务名（静态容器 DNS）转发；平台 Java 服务走 `lb://` + Nacos Discovery。
 - **对象存储**：`platform_bridge/storage_client.py`（`AICODING_STORAGE_BACKEND=service`）；L4 研究报告 `default/{task_id}/research/report.md`、Coding 补丁 `default/{task_id}/coding/patches.json`、L3 导出 `default/{run_id}/workflow/export.json`、L5 报告 `default/eval/{report_dir}/report.json|report.md|failed_cases.json`；失败 `event=degrade` 告警并保留本地结果。
 - **审计**：`platform_bridge/audit_client.py`（`AICODING_AUDIT_ENABLED=true`），异步 best-effort 写 `audit.logs`；已埋点 L1 Key 创建/吊销、L3 审批提交、L4 Coding 任务创建/审批。

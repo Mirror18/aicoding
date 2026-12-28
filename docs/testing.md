@@ -52,7 +52,9 @@ tests/
 ## 3. 运行方式
 
 ```bash
-./scripts/test-all.sh                 # 启动基础设施 + Flyway，依次跑 L0–L5 + Java + admin + 契约门禁
+./scripts/test-all.sh                 # 启动基础设施（含全部中间件）+ Flyway，依次跑 L0–L5 + Java + admin + 契约门禁
+AICODING_SMOKE_INFRA=local ./scripts/test-all.sh   # 追加基础设施功能级验收（需应用栈已启动）
+./scripts/smoke-infra.sh compose|local             # 单项运行基础设施功能级验收
 ./scripts/test-all.sh -m unit         # 只跑标记为 unit 的测试（透传 pytest 参数）
 cd L5-eval-flywheel && .venv/bin/python -m pytest -q
 mvn -f platform-services/pom.xml test
@@ -62,7 +64,7 @@ python3 scripts/check-api-contracts.py
 
 环境变量：
 - `AICODING_TEST_POSTGRES_URL`：测试 PostgreSQL（默认 `postgresql://aicoding:aicoding@127.0.0.1:55432/aicoding`）
-- `AICODING_TEST_REDIS_URL`：L1 测试 Redis（默认 `redis://127.0.0.1:6379/15`）
+- `AICODING_TEST_REDIS_URL`：L1 测试 Redis（默认 `redis://:${REDIS_PASSWORD:-aicoding-redis}@127.0.0.1:6379/15`，Redis 已启用密码与 volatile-ttl）
 
 ## 4. 各层测试入口与夹具
 

@@ -21,7 +21,7 @@ import java.util.UUID;
  * 从网关注入的可信头解析调用者身份与链路 ID，写入 MDC 与 RequestContext。
  * 直接访问下游服务（绕过网关）时按配置决定是否允许无身份头请求。
  */
-@Component
+@Component("aicodingRequestContextFilter")
 @Order(Ordered.HIGHEST_PRECEDENCE + 20)
 public class RequestContextFilter extends OncePerRequestFilter {
     private static final ObjectMapper MAPPER = new ObjectMapper();
