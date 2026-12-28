@@ -1,0 +1,20 @@
+{
+  "identities": [
+    {
+      "name": "aicoding",
+      "credentials": [
+        {
+          "accessKey": "aicoding",
+          "secretKey": "aicoding-s3-secret"
+        }
+      ],
+      "actions": [
+        "Admin",
+        "Read",
+        "Write",
+        "List",
+        "Tagging"
+      ]
+    }
+  ]
+}

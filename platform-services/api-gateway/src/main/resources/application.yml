@@ -3,6 +3,10 @@ server:
 spring:
   application:
     name: api-gateway
+  config:
+    import:
+      - optional:nacos:common.yaml?group=${AICODING_NACOS_GROUP:aicoding}&refreshEnabled=true
+      - optional:nacos:api-gateway.yaml?group=${AICODING_NACOS_GROUP:aicoding}&refreshEnabled=true
   autoconfigure:
     exclude:
       - org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration
@@ -14,6 +18,11 @@ spring:
         enabled: ${NACOS_ENABLED:false}
         username: nacos
         password: nacos
+      config:
+        server-addr: ${NACOS_SERVER:nacos:8848}
+        enabled: ${NACOS_ENABLED:false}
+        username: ${NACOS_USER:nacos}
+        password: ${NACOS_PASSWORD:nacos}
     gateway:
       discovery:
         locator:
@@ -68,7 +77,7 @@ spring:
             - Path=/api/l1/admin/**
           filters:
             - RewritePath=/api/l1/admin/(?<segment>.*), /admin/${segment}
-            - SetRequestHeader=Authorization, Bearer ${AICODING_L1_ADMIN_TOKEN:}
+            - SetRequestHeader=Authorization, Bearer ${AICODING_L1_ADMIN_TOKEN:local-l1-admin-token}
         # L1 数据面：透传登录 JWT，由 l1-gateway 按 AICODING_L1_JWT_SECRET 校验（不注入管理令牌）
         - id: l1-data-ext
           uri: lb://l1-gateway
@@ -121,6 +130,7 @@ spring:
     redis:
       host: ${REDIS_HOST:redis}
       port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:aicoding-redis}
 management:
   health:
     jdbc:

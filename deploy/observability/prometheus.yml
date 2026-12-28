@@ -4,11 +4,19 @@ scrape_configs:
   - job_name: prometheus
     static_configs:
       - targets: ["localhost:9090"]
+  # 平台 Java 服务（Micrometer /actuator/prometheus）；targets 由 scripts/gen-prometheus-targets.sh 按形态生成
   - job_name: aicoding-platform
     metrics_path: /actuator/prometheus
+    file_sd_configs:
+      - files: ["/etc/prometheus/targets/platform.json"]
+        refresh_interval: 15s
+  # Python 业务层（prometheus_client /metrics）
+  - job_name: aicoding-python
+    metrics_path: /metrics
+    file_sd_configs:
+      - files: ["/etc/prometheus/targets/python.json"]
+        refresh_interval: 15s
+  # 中间件指标（compose 网络内 DNS 在 dev-local/compose 两种形态一致）
+  - job_name: aicoding-middleware
     static_configs:
-      - targets: ["api-gateway:8088", "auth-service:8180", "trace-service:8600", "storage-service:8650", "audit-service:8660"]
-  - job_name: aicoding-platform-api
-    metrics_path: /actuator/platform-metrics
-    static_configs:
-      - targets: ["auth-service:8180", "trace-service:8600", "storage-service:8650", "audit-service:8660"]
+      - targets: ["rabbitmq:15692", "postgres-exporter:9187", "redis-exporter:9121"]

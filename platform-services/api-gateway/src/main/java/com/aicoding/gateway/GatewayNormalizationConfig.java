@@ -33,6 +33,7 @@ public class GatewayNormalizationConfig {
         this.opsUri = opsUri;
     }
     private final String opsUri;
+    @Value("${AICODING_L1_ADMIN_TOKEN:local-l1-admin-token}") private String l1AdminToken;
 
     /** 以官方 RewriteFunction 对下游响应体做统一包络；作为 route 级 default filter 注入。 */
     public org.springframework.cloud.gateway.filter.GatewayFilter normalizationFilter() {
@@ -58,14 +59,15 @@ public class GatewayNormalizationConfig {
                         .filters(f -> f.rewritePath("/api/ops/(?<segment>.*)", "/ops/${segment}").filter(filter))
                         .uri(opsUri))
                 .route("l1-admin", r -> r.path("/api/l1/admin/**")
-                        .filters(f -> f.rewritePath("/api/l1/admin/(?<segment>.*)", "/admin/${segment}").filter(filter))
+                        .filters(f -> f.rewritePath("/api/l1/admin/(?<segment>.*)", "/admin/${segment}")
+                                .setRequestHeader("Authorization", "Bearer " + l1AdminToken).filter(filter))
                         .uri("lb://l1-gateway"))
-                .route("l1-data", r -> r.path("/api/l1/**", "/v1/**").filters(f -> f.filter(filter)).uri("lb://l1-gateway"))
-                .route("l2", r -> r.path("/api/l2/**").filters(f -> f.filter(filter)).uri("lb://l2-agent"))
-                .route("l3", r -> r.path("/api/l3/**").filters(f -> f.filter(filter)).uri("lb://l3-workflow"))
-                .route("l4", r -> r.path("/api/l4/**").filters(f -> f.filter(filter)).uri("lb://l4-app"))
-                .route("l5", r -> r.path("/api/l5/**").filters(f -> f.filter(filter)).uri("lb://l5-eval"))
-                .route("l0", r -> r.path("/api/l0/**").filters(f -> f.filter(filter)).uri("lb://l0-inference"))
+                .route("l1-data", r -> r.path("/api/l1/**", "/v1/**").filters(f -> f.rewritePath("/api/l1/(?<segment>.*)", "/${segment}").filter(filter)).uri("lb://l1-gateway"))
+                .route("l2", r -> r.path("/api/l2/**").filters(f -> f.rewritePath("/api/l2/(?<segment>.*)", "/${segment}").filter(filter)).uri("lb://l2-agent"))
+                .route("l3", r -> r.path("/api/l3/**").filters(f -> f.rewritePath("/api/l3/(?<segment>.*)", "/${segment}").filter(filter)).uri("lb://l3-workflow"))
+                .route("l4", r -> r.path("/api/l4/**").filters(f -> f.rewritePath("/api/l4/(?<segment>.*)", "/${segment}").filter(filter)).uri("lb://l4-app"))
+                .route("l5", r -> r.path("/api/l5/**").filters(f -> f.rewritePath("/api/l5/(?<segment>.*)", "/${segment}").filter(filter)).uri("lb://l5-eval"))
+                .route("l0", r -> r.path("/api/l0/**").filters(f -> f.rewritePath("/api/l0/(?<segment>.*)", "/${segment}").filter(filter)).uri("lb://l0-inference"))
                 .build();
     }
 

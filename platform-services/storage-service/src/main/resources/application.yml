@@ -3,10 +3,14 @@ server:
 spring:
   application:
     name: storage-service
+  config:
+    import:
+      - optional:nacos:common.yaml?group=${AICODING_NACOS_GROUP:aicoding}&refreshEnabled=true
+      - optional:nacos:storage-service.yaml?group=${AICODING_NACOS_GROUP:aicoding}&refreshEnabled=true
   datasource:
     url: jdbc:postgresql://${POSTGRES_HOST:postgres}:${POSTGRES_PORT:5432}/aicoding
-    username: aicoding
-    password: aicoding
+    username: ${POSTGRES_USER:aicoding}
+    password: ${POSTGRES_PASSWORD:aicoding}
   cloud:
     nacos:
       discovery:
@@ -14,6 +18,11 @@ spring:
         enabled: ${NACOS_ENABLED:false}
         username: nacos
         password: nacos
+      config:
+        server-addr: ${NACOS_SERVER:nacos:8848}
+        enabled: ${NACOS_ENABLED:false}
+        username: ${NACOS_USER:nacos}
+        password: ${NACOS_PASSWORD:nacos}
 management:
   endpoints:
     web:

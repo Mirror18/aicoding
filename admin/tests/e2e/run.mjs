@@ -127,7 +127,7 @@ async function main() {
     const login = await context.newPage();
     await login.goto(`${BASE}/login`, { waitUntil: "domcontentloaded" });
     await login.fill('input[name="username"], input[type="text"]', "admin");
-    await login.fill('input[name="password"], input[type="password"]', "aicoding");
+    await login.fill('input[name="password"], input[type="password"]', "admin123456");
     await Promise.all([
       login.waitForURL((u) => !u.pathname.includes("/login"), { timeout: 10000 }).catch(() => {}),
       login.click('button[type="submit"]'),

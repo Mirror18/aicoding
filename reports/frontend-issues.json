@@ -1,0 +1,616 @@
+{
+  "generated_at": "2026-12-28T16:25:16.889Z",
+  "base": "http://127.0.0.1:8080",
+  "auth_enabled": true,
+  "login_ok": true,
+  "pages_visited": 34,
+  "pages": [
+    {
+      "path": "/",
+      "ok": true,
+      "ms": 998,
+      "chars": 1171,
+      "title": "aicoding · 全层级管理后台"
+    },
+    {
+      "path": "/directory",
+      "ok": true,
+      "ms": 979,
+      "chars": 1601,
+      "title": "aicoding · 全层级管理后台"
+    },
+    {
+      "path": "/traces",
+      "ok": true,
+      "ms": 971,
+      "chars": 826,
+      "title": "aicoding · 全层级管理后台"
+    },
+    {
+      "path": "/users",
+      "ok": true,
+      "ms": 982,
+      "chars": 573,
+      "title": "aicoding · 全层级管理后台"
+    },
+    {
+      "path": "/storage",
+      "ok": true,
+      "ms": 979,
+      "chars": 560,
+      "title": "aicoding · 全层级管理后台"
+    },
+    {
+      "path": "/audit",
+      "ok": true,
+      "ms": 978,
+      "chars": 635,
+      "title": "aicoding · 全层级管理后台"
+    },
+    {
+      "path": "/ops",
+      "ok": true,
+      "ms": 977,
+      "chars": 835,
+      "title": "aicoding · 全层级管理后台"
+    },
+    {
+      "path": "/settings",
+      "ok": true,
+      "ms": 987,
+      "chars": 1477,
+      "title": "aicoding · 全层级管理后台"
+    },
+    {
+      "path": "/forbidden",
+      "ok": true,
+      "ms": 978,
+      "chars": 407,
+      "title": "aicoding · 全层级管理后台"
+    },
+    {
+      "path": "/workspace/rag",
+      "ok": true,
+      "ms": 981,
+      "chars": 1246,
+      "title": "aicoding · 全层级管理后台"
+    },
+    {
+      "path": "/workspace/research",
+      "ok": true,
+      "ms": 978,
+      "chars": 1219,
+      "title": "aicoding · 全层级管理后台"
+    },
+    {
+      "path": "/workspace/coding",
+      "ok": true,
+      "ms": 977,
+      "chars": 1460,
+      "title": "aicoding · 全层级管理后台"
+    },
+    {
+      "path": "/workspace/playground",
+      "ok": true,
+      "ms": 983,
+      "chars": 693,
+      "title": "aicoding · 全层级管理后台"
+    },
+    {
+      "path": "/l0",
+      "ok": true,
+      "ms": 978,
+      "chars": 1013,
+      "title": "aicoding · 全层级管理后台"
+    },
+    {
+      "path": "/l0/playground",
+      "ok": true,
+      "ms": 971,
+      "chars": 765,
+      "title": "aicoding · 全层级管理后台"
+    },
+    {
+      "path": "/l1",
+      "ok": true,
+      "ms": 973,
+      "chars": 888,
+      "title": "aicoding · 全层级管理后台"
+    },
+    {
+      "path": "/l1/channels",
+      "ok": true,
+      "ms": 970,
+      "chars": 746,
+      "title": "aicoding · 全层级管理后台"
+    },
+    {
+      "path": "/l1/keys",
+      "ok": true,
+      "ms": 981,
+      "chars": 741,
+      "title": "aicoding · 全层级管理后台"
+    },
+    {
+      "path": "/l1/usage",
+      "ok": true,
+      "ms": 977,
+      "chars": 885,
+      "title": "aicoding · 全层级管理后台"
+    },
+    {
+      "path": "/l2",
+      "ok": true,
+      "ms": 972,
+      "chars": 907,
+      "title": "aicoding · 全层级管理后台"
+    },
+    {
+      "path": "/l2/runs",
+      "ok": true,
+      "ms": 975,
+      "chars": 612,
+      "title": "aicoding · 全层级管理后台"
+    },
+    {
+      "path": "/l2/mcp",
+      "ok": true,
+      "ms": 981,
+      "chars": 815,
+      "title": "aicoding · 全层级管理后台"
+    },
+    {
+      "path": "/l3",
+      "ok": true,
+      "ms": 974,
+      "chars": 645,
+      "title": "aicoding · 全层级管理后台"
+    },
+    {
+      "path": "/l3/workflows",
+      "ok": true,
+      "ms": 968,
+      "chars": 636,
+      "title": "aicoding · 全层级管理后台"
+    },
+    {
+      "path": "/l3/approvals",
+      "ok": true,
+      "ms": 968,
+      "chars": 634,
+      "title": "aicoding · 全层级管理后台"
+    },
+    {
+      "path": "/l3/schedules",
+      "ok": true,
+      "ms": 974,
+      "chars": 623,
+      "title": "aicoding · 全层级管理后台"
+    },
+    {
+      "path": "/l4",
+      "ok": true,
+      "ms": 977,
+      "chars": 1078,
+      "title": "aicoding · 全层级管理后台"
+    },
+    {
+      "path": "/l4/rag",
+      "ok": true,
+      "ms": 971,
+      "chars": 1154,
+      "title": "aicoding · 全层级管理后台"
+    },
+    {
+      "path": "/l4/tasks",
+      "ok": true,
+      "ms": 975,
+      "chars": 1351,
+      "title": "aicoding · 全层级管理后台"
+    },
+    {
+      "path": "/l5",
+      "ok": true,
+      "ms": 972,
+      "chars": 761,
+      "title": "aicoding · 全层级管理后台"
+    },
+    {
+      "path": "/l5/baseline",
+      "ok": true,
+      "ms": 974,
+      "chars": 717,
+      "title": "aicoding · 全层级管理后台"
+    },
+    {
+      "path": "/forbidden",
+      "ok": true,
+      "ms": 979,
+      "chars": 407,
+      "title": "aicoding · 全层级管理后台"
+    },
+    {
+      "path": "/login",
+      "ok": true,
+      "ms": 984,
+      "chars": 92,
+      "title": "aicoding · 全层级管理后台"
+    },
+    {
+      "path": "/register",
+      "ok": true,
+      "ms": 968,
+      "chars": 97,
+      "title": "aicoding · 全层级管理后台"
+    }
+  ],
+  "counts": {
+    "blocker": 7,
+    "major": 4,
+    "minor": 26,
+    "environment": 11,
+    "total": 48
+  },
+  "issues": [
+    {
+      "id": "E2E-001",
+      "page": "/",
+      "kind": "http_error",
+      "severity": "environment",
+      "message": "HTTP 503 http://127.0.0.1:18088/api/l0/healthz",
+      "status": 503,
+      "url": "http://127.0.0.1:18088/api/l0/healthz"
+    },
+    {
+      "id": "E2E-002",
+      "page": "/",
+      "kind": "console.error",
+      "severity": "major",
+      "message": "Failed to load resource: the server responded with a status of 503 (Service Unavailable)"
+    },
+    {
+      "id": "E2E-003",
+      "page": "/workspace/rag",
+      "kind": "http_error",
+      "severity": "blocker",
+      "message": "HTTP 500 http://127.0.0.1:18088/api/l4/v1/apps/rag/threads",
+      "status": 500,
+      "url": "http://127.0.0.1:18088/api/l4/v1/apps/rag/threads"
+    },
+    {
+      "id": "E2E-004",
+      "page": "/workspace/rag",
+      "kind": "console.error",
+      "severity": "environment",
+      "message": "Failed to load resource: the server responded with a status of 500 (Internal Server Error)"
+    },
+    {
+      "id": "E2E-005",
+      "page": "/workspace/rag",
+      "kind": "http_error",
+      "severity": "blocker",
+      "message": "HTTP 500 http://127.0.0.1:18088/api/l4/v1/spaces",
+      "status": 500,
+      "url": "http://127.0.0.1:18088/api/l4/v1/spaces"
+    },
+    {
+      "id": "E2E-006",
+      "page": "/workspace/research",
+      "kind": "http_error",
+      "severity": "blocker",
+      "message": "HTTP 500 http://127.0.0.1:18088/api/l4/v1/spaces",
+      "status": 500,
+      "url": "http://127.0.0.1:18088/api/l4/v1/spaces"
+    },
+    {
+      "id": "E2E-007",
+      "page": "/workspace/research",
+      "kind": "console.error",
+      "severity": "environment",
+      "message": "Failed to load resource: the server responded with a status of 500 (Internal Server Error)"
+    },
+    {
+      "id": "E2E-008",
+      "page": "/workspace/coding",
+      "kind": "http_error",
+      "severity": "blocker",
+      "message": "HTTP 500 http://127.0.0.1:18088/api/l4/v1/spaces",
+      "status": 500,
+      "url": "http://127.0.0.1:18088/api/l4/v1/spaces"
+    },
+    {
+      "id": "E2E-009",
+      "page": "/workspace/coding",
+      "kind": "console.error",
+      "severity": "environment",
+      "message": "Failed to load resource: the server responded with a status of 500 (Internal Server Error)"
+    },
+    {
+      "id": "E2E-010",
+      "page": "/l0",
+      "kind": "http_error",
+      "severity": "environment",
+      "message": "HTTP 503 http://127.0.0.1:18088/api/l0/v1/models",
+      "status": 503,
+      "url": "http://127.0.0.1:18088/api/l0/v1/models"
+    },
+    {
+      "id": "E2E-011",
+      "page": "/l0",
+      "kind": "console.error",
+      "severity": "major",
+      "message": "Failed to load resource: the server responded with a status of 503 (Service Unavailable)"
+    },
+    {
+      "id": "E2E-012",
+      "page": "/l0",
+      "kind": "http_error",
+      "severity": "environment",
+      "message": "HTTP 503 http://127.0.0.1:18088/api/l0/admin/metrics",
+      "status": 503,
+      "url": "http://127.0.0.1:18088/api/l0/admin/metrics"
+    },
+    {
+      "id": "E2E-013",
+      "page": "/l0/playground",
+      "kind": "http_error",
+      "severity": "environment",
+      "message": "HTTP 503 http://127.0.0.1:18088/api/l0/v1/models",
+      "status": 503,
+      "url": "http://127.0.0.1:18088/api/l0/v1/models"
+    },
+    {
+      "id": "E2E-014",
+      "page": "/l0/playground",
+      "kind": "console.error",
+      "severity": "major",
+      "message": "Failed to load resource: the server responded with a status of 503 (Service Unavailable)"
+    },
+    {
+      "id": "E2E-015",
+      "page": "/l4",
+      "kind": "http_error",
+      "severity": "blocker",
+      "message": "HTTP 500 http://127.0.0.1:18088/api/l4/v1/spaces",
+      "status": 500,
+      "url": "http://127.0.0.1:18088/api/l4/v1/spaces"
+    },
+    {
+      "id": "E2E-016",
+      "page": "/l4",
+      "kind": "console.error",
+      "severity": "environment",
+      "message": "Failed to load resource: the server responded with a status of 500 (Internal Server Error)"
+    },
+    {
+      "id": "E2E-017",
+      "page": "/l4/rag",
+      "kind": "http_error",
+      "severity": "blocker",
+      "message": "HTTP 500 http://127.0.0.1:18088/api/l4/v1/spaces",
+      "status": 500,
+      "url": "http://127.0.0.1:18088/api/l4/v1/spaces"
+    },
+    {
+      "id": "E2E-018",
+      "page": "/l4/rag",
+      "kind": "console.error",
+      "severity": "environment",
+      "message": "Failed to load resource: the server responded with a status of 500 (Internal Server Error)"
+    },
+    {
+      "id": "E2E-019",
+      "page": "/l4/tasks",
+      "kind": "http_error",
+      "severity": "blocker",
+      "message": "HTTP 500 http://127.0.0.1:18088/api/l4/v1/tasks?limit=50",
+      "status": 500,
+      "url": "http://127.0.0.1:18088/api/l4/v1/tasks?limit=50"
+    },
+    {
+      "id": "E2E-020",
+      "page": "/l4/tasks",
+      "kind": "console.error",
+      "severity": "environment",
+      "message": "Failed to load resource: the server responded with a status of 500 (Internal Server Error)"
+    },
+    {
+      "id": "E2E-021",
+      "page": "/#drawer",
+      "kind": "http_error",
+      "severity": "environment",
+      "message": "HTTP 503 http://127.0.0.1:18088/api/l0/healthz",
+      "status": 503,
+      "url": "http://127.0.0.1:18088/api/l0/healthz"
+    },
+    {
+      "id": "E2E-022",
+      "page": "/#drawer",
+      "kind": "console.error",
+      "severity": "major",
+      "message": "Failed to load resource: the server responded with a status of 503 (Service Unavailable)"
+    },
+    {
+      "id": "E2E-023",
+      "page": "quality",
+      "kind": "large_view",
+      "severity": "minor",
+      "message": "host/views/OperationsView.vue: 155 行（ADR 建议 view < 80 行）"
+    },
+    {
+      "id": "E2E-024",
+      "page": "quality",
+      "kind": "large_view",
+      "severity": "minor",
+      "message": "host/views/ServiceDirectoryView.vue: 234 行（ADR 建议 view < 80 行）"
+    },
+    {
+      "id": "E2E-025",
+      "page": "quality",
+      "kind": "large_view",
+      "severity": "minor",
+      "message": "host/views/SettingsView.vue: 146 行（ADR 建议 view < 80 行）"
+    },
+    {
+      "id": "E2E-026",
+      "page": "quality",
+      "kind": "large_view",
+      "severity": "minor",
+      "message": "host/views/TopologyView.vue: 203 行（ADR 建议 view < 80 行）"
+    },
+    {
+      "id": "E2E-027",
+      "page": "quality",
+      "kind": "large_view",
+      "severity": "minor",
+      "message": "host/views/TracesView.vue: 175 行（ADR 建议 view < 80 行）"
+    },
+    {
+      "id": "E2E-028",
+      "page": "quality",
+      "kind": "large_view",
+      "severity": "minor",
+      "message": "host/views/UsersView.vue: 134 行（ADR 建议 view < 80 行）"
+    },
+    {
+      "id": "E2E-029",
+      "page": "quality",
+      "kind": "large_view",
+      "severity": "minor",
+      "message": "modules/auth/views/LoginView.vue: 163 行（ADR 建议 view < 80 行）"
+    },
+    {
+      "id": "E2E-030",
+      "page": "quality",
+      "kind": "large_view",
+      "severity": "minor",
+      "message": "modules/auth/views/RegisterView.vue: 223 行（ADR 建议 view < 80 行）"
+    },
+    {
+      "id": "E2E-031",
+      "page": "quality",
+      "kind": "large_view",
+      "severity": "minor",
+      "message": "modules/l0-inference/views/Playground.vue: 95 行（ADR 建议 view < 80 行）"
+    },
+    {
+      "id": "E2E-032",
+      "page": "quality",
+      "kind": "large_view",
+      "severity": "minor",
+      "message": "modules/l1-gateway/views/Channels.vue: 313 行（ADR 建议 view < 80 行）"
+    },
+    {
+      "id": "E2E-033",
+      "page": "quality",
+      "kind": "large_view",
+      "severity": "minor",
+      "message": "modules/l1-gateway/views/Keys.vue: 139 行（ADR 建议 view < 80 行）"
+    },
+    {
+      "id": "E2E-034",
+      "page": "quality",
+      "kind": "large_view",
+      "severity": "minor",
+      "message": "modules/l1-gateway/views/Overview.vue: 156 行（ADR 建议 view < 80 行）"
+    },
+    {
+      "id": "E2E-035",
+      "page": "quality",
+      "kind": "large_view",
+      "severity": "minor",
+      "message": "modules/l1-gateway/views/Usage.vue: 131 行（ADR 建议 view < 80 行）"
+    },
+    {
+      "id": "E2E-036",
+      "page": "quality",
+      "kind": "large_view",
+      "severity": "minor",
+      "message": "modules/l2-agent/views/McpTools.vue: 175 行（ADR 建议 view < 80 行）"
+    },
+    {
+      "id": "E2E-037",
+      "page": "quality",
+      "kind": "large_view",
+      "severity": "minor",
+      "message": "modules/l3-workflow/views/Approvals.vue: 97 行（ADR 建议 view < 80 行）"
+    },
+    {
+      "id": "E2E-038",
+      "page": "quality",
+      "kind": "large_view",
+      "severity": "minor",
+      "message": "modules/l3-workflow/views/Runs.vue: 123 行（ADR 建议 view < 80 行）"
+    },
+    {
+      "id": "E2E-039",
+      "page": "quality",
+      "kind": "large_view",
+      "severity": "minor",
+      "message": "modules/l3-workflow/views/Schedules.vue: 81 行（ADR 建议 view < 80 行）"
+    },
+    {
+      "id": "E2E-040",
+      "page": "quality",
+      "kind": "large_view",
+      "severity": "minor",
+      "message": "modules/l4-knowledge/views/RagInspector.vue: 116 行（ADR 建议 view < 80 行）"
+    },
+    {
+      "id": "E2E-041",
+      "page": "quality",
+      "kind": "large_view",
+      "severity": "minor",
+      "message": "modules/l4-knowledge/views/Spaces.vue: 172 行（ADR 建议 view < 80 行）"
+    },
+    {
+      "id": "E2E-042",
+      "page": "quality",
+      "kind": "large_view",
+      "severity": "minor",
+      "message": "modules/l4-knowledge/views/Tasks.vue: 151 行（ADR 建议 view < 80 行）"
+    },
+    {
+      "id": "E2E-043",
+      "page": "quality",
+      "kind": "large_view",
+      "severity": "minor",
+      "message": "modules/l5-eval/views/Baseline.vue: 165 行（ADR 建议 view < 80 行）"
+    },
+    {
+      "id": "E2E-044",
+      "page": "quality",
+      "kind": "large_view",
+      "severity": "minor",
+      "message": "modules/l5-eval/views/Radar.vue: 197 行（ADR 建议 view < 80 行）"
+    },
+    {
+      "id": "E2E-045",
+      "page": "quality",
+      "kind": "large_view",
+      "severity": "minor",
+      "message": "modules/workspace/views/CodingStudioView.vue: 215 行（ADR 建议 view < 80 行）"
+    },
+    {
+      "id": "E2E-046",
+      "page": "quality",
+      "kind": "large_view",
+      "severity": "minor",
+      "message": "modules/workspace/views/PlaygroundView.vue: 243 行（ADR 建议 view < 80 行）"
+    },
+    {
+      "id": "E2E-047",
+      "page": "quality",
+      "kind": "large_view",
+      "severity": "minor",
+      "message": "modules/workspace/views/RagChatView.vue: 239 行（ADR 建议 view < 80 行）"
+    },
+    {
+      "id": "E2E-048",
+      "page": "quality",
+      "kind": "large_view",
+      "severity": "minor",
+      "message": "modules/workspace/views/ResearchLabView.vue: 153 行（ADR 建议 view < 80 行）"
+    }
+  ]
+}

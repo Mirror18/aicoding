@@ -21,6 +21,7 @@
 - [`frontend/capability-checklist.md`](frontend/capability-checklist.md)：admin 前端页面与端点清单（自动生成）。
 - [`plans/2026-12-28-网关统一契约与Nacos配置化落地计划.md`](plans/2026-12-28-网关统一契约与Nacos配置化落地计划.md)：P0–P4 实施记录（已完成）。
 - [`plans/2026-12-28-三组件数据分工与PG/Redis去兜底重构计划.md`](plans/2026-12-28-三组件数据分工与PG/Redis去兜底重构计划.md)：Redis/PG/Nacos 职责划分与去兜底实施记录。
+- [`plans/2026-12-29-中间件与基础设施收口设计.md`](plans/2026-12-29-中间件与基础设施收口设计.md)：七类中间件运行态审计结论、配置单一真相源与 P0–P2 收口设计（含功能级验收门禁）。
 - [`reports/`](reports/)：2026-12-27 各阶段交付报告（T1–T5，历史交付记录）。
 - [`openapi/gateway.json`](openapi/gateway.json)：网关外部 OpenAPI 真相源；`l1..l5.json`、`platform-services.json` 为内部参考。
 - [`../admin/README.md`](../admin/README.md)：admin 前端工程与运行方式。

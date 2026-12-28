@@ -11,9 +11,9 @@ common.yaml: |
       group: aicoding
     postgres:
       url: jdbc:postgresql://postgres:5432/aicoding
-      async-url: postgresql+asyncpg://aicoding:${AICODING_PG_PASSWORD:aicoding}@postgres:5432/aicoding
-      user: aicoding
-      password: ${AICODING_PG_PASSWORD:aicoding}
+      async-url: postgresql+asyncpg://${POSTGRES_USER:aicoding}:${POSTGRES_PASSWORD:aicoding}@postgres:5432/aicoding
+      user: ${POSTGRES_USER:aicoding}
+      password: ${POSTGRES_PASSWORD:aicoding}
       pool:
         minimum-idle: 5
         maximum-pool-size: 20
@@ -21,31 +21,26 @@ common.yaml: |
         idle-timeout-ms: 600000
         max-lifetime-ms: 1800000
     redis:
-      url: redis://redis:6379/0
+      url: redis://:${REDIS_PASSWORD:aicoding-redis}@redis:6379/0
       host: redis
       port: 6379
+      password: ${REDIS_PASSWORD:aicoding-redis}
       pool:
         max-active: 50
         max-idle: 10
         min-idle: 2
         timeout-ms: 3000
     rabbitmq:
-      url: amqp://aicoding:aicoding@rabbitmq:5672/
+      url: amqp://${RABBITMQ_USER:aicoding}:${RABBITMQ_PASSWORD:aicoding}@rabbitmq:5672/
       exchange: aicoding.events
-      dlx-exchange: aicoding.dlx
-      retry:
-        max-retries: 3
-        initial-interval-ms: 1000
-        multiplier: 2.0
     seaweedfs:
       s3-endpoint: http://seaweedfs:8333
-      filer-endpoint: http://seaweedfs:8888
       bucket: aicoding
-      access-key: aicoding
-      secret-key: ${AICODING_S3_SECRET:aicoding-s3-secret}
+      access-key: ${SEAWEEDFS_S3_KEY:aicoding}
+      secret-key: ${SEAWEEDFS_S3_SECRET:aicoding-s3-secret}
     # 微服务治理后端开关（微服务模式统一开启，单机独立运行可覆写为 file/local/false）
     trace-backend: db
-    trace-db-url: postgresql://aicoding:aicoding@postgres:5432/aicoding
+    trace-db-url: postgresql://${POSTGRES_USER:aicoding}:${POSTGRES_PASSWORD:aicoding}@postgres:5432/aicoding
     storage-backend: service
     storage-url: http://storage-service:8650/api/storage
     audit-enabled: true
@@ -87,8 +82,8 @@ gateway.yaml: |
           - { id: l5, uri: "lb://l5-eval", predicates: ["Path=/api/l5/**"] }
           - { id: l0, uri: "lb://l0-inference", predicates: ["Path=/api/l0/**"] }
   aicoding:
-    jwt-secret: ${AICODING_JWT_SECRET:}
-    l1-admin-token: ${AICODING_L1_ADMIN_TOKEN:local-l1-admin-token}
+    jwt-secret: ${AICODING_JWT_SECRET:aicoding-local-jwt-secret-please-change-in-production-32chars}
+    l1-admin-token: local-l1-admin-token
     gateway:
       auth-enabled: true
       normalization:
@@ -168,7 +163,7 @@ l1.yaml: |
       port: 8100
       db-schema: l1
     admin-token: ${AICODING_L1_ADMIN_TOKEN:local-l1-admin-token}
-    jwt-secret: ${AICODING_JWT_SECRET:}
+    jwt-secret: ${AICODING_JWT_SECRET:aicoding-local-jwt-secret-please-change-in-production-32chars}
     model:
       default-model: qwen3-0.6b
       context-window: 12288

@@ -93,11 +93,44 @@ def configure_logging(layer: str, service: str, level: int = logging.INFO) -> No
     root._aicoding_configured = True  # type: ignore[attr-defined]
 
 
+_METRICS: dict = {}
+
+
+def _prom_metrics():
+    """惰性初始化 Prometheus 指标（默认 registry；重复初始化复用已有 collector）。"""
+    if _METRICS:
+        return _METRICS
+    from prometheus_client import Counter, Histogram
+
+    try:
+        requests = Counter(
+            "aicoding_http_requests_total",
+            "HTTP requests handled by an aicoding layer",
+            ["layer", "service", "method", "status"],
+        )
+        latency = Histogram(
+            "aicoding_http_request_duration_seconds",
+            "HTTP request latency by layer/service",
+            ["layer", "service", "method"],
+        )
+    except ValueError:
+        from prometheus_client import REGISTRY
+
+        requests = REGISTRY._names_to_collectors["aicoding_http_requests_total"]
+        latency = REGISTRY._names_to_collectors["aicoding_http_request_duration_seconds"]
+    _METRICS.update({"requests": requests, "latency": latency})
+    return _METRICS
+
+
 def install_fastapi_trace_middleware(app, *, layer: str, service: str) -> None:
-    """给 FastAPI/Starlette 挂 X-Trace-Id 中间件（读/生成/透传/回写 + contextvar）。"""
+    """给 FastAPI/Starlette 挂 X-Trace-Id 中间件（读/生成/透传/回写 + contextvar），并暴露 /metrics。"""
+    import time
+
     from starlette.middleware.base import BaseHTTPMiddleware
+    from starlette.responses import Response
 
     configure_logging(layer, service)
+    metrics = _prom_metrics()
 
     class TraceMiddleware(BaseHTTPMiddleware):
         async def dispatch(self, request, call_next):
@@ -109,8 +142,11 @@ def install_fastapi_trace_middleware(app, *, layer: str, service: str) -> None:
             token_t = trace_id_var.set(tid)
             token_s = span_id_var.set(sid)
             request.state.trace_id = tid
+            start = time.perf_counter()
+            status = "500"
             try:
                 response = await call_next(request)
+                status = str(response.status_code)
                 response.headers["X-Trace-Id"] = tid
                 if getattr(request.state, "span_id", None):
                     response.headers["X-Span-Id"] = request.state.span_id
@@ -120,8 +156,22 @@ def install_fastapi_trace_middleware(app, *, layer: str, service: str) -> None:
             finally:
                 trace_id_var.reset(token_t)
                 span_id_var.reset(token_s)
+                metrics["latency"].labels(layer, service, request.method).observe(
+                    max(time.perf_counter() - start, 0.0)
+                )
+                metrics["requests"].labels(layer, service, request.method, status).inc()
 
     app.add_middleware(TraceMiddleware)
+
+    def _metrics_endpoint():
+        from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
+
+        return Response(content=generate_latest(), media_type=CONTENT_TYPE_LATEST)
+
+    try:
+        app.add_api_route("/metrics", _metrics_endpoint, methods=["GET"], include_in_schema=False)
+    except Exception:  # noqa: BLE001 - 测试替身 app 可能无 add_api_route
+        pass
 
     # Uvicorn access 日志由 ASGI 层直接发到 uvicorn.access，不经过 Starlette BaseHTTPMiddleware；
     # 用 ASGI 中间件把 scope['trace_id'] 转成日志 filter 可读的 contextvar。

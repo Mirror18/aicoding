@@ -5,7 +5,7 @@ set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 PID_DIR="$ROOT/.run/pids"
 
-for name in web ops l5 l4 l3 l2 l1 l0; do
+for name in web ops l5 l4 l3 l2 l1 l0 api-gateway auth-service trace-service storage-service audit-service; do
   pidfile="$PID_DIR/${name}.pid"
   [ -f "$pidfile" ] || continue
   pid="$(cat "$pidfile" 2>/dev/null || true)"

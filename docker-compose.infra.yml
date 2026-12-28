@@ -2,8 +2,8 @@
 #   docker compose -f docker-compose.infra.yml up -d
 #   ./scripts/db-migrate.sh
 #
-# 一个 PostgreSQL 实例（pgvector）、Redis、RabbitMQ；Nacos 使用外部 PG（nacos 库）；
-# SeaweedFS 存文件本体；Loki/Promtail + Prometheus/Grafana 做日志与指标（日志不进 PG）。
+# 一个 PostgreSQL 实例（pgvector）、Redis（带密码/TTL 淘汰策略）、RabbitMQ；Nacos 使用外部 PG（nacos 库）；
+# SeaweedFS 存文件本体（S3 鉴权）；Loki/Promtail + Prometheus/Grafana 做日志与指标（日志不进 PG）。
 name: aicoding
 
 services:
@@ -11,9 +11,9 @@ services:
     image: pgvector/pgvector:pg17
     container_name: aicoding-postgres
     environment:
-      POSTGRES_USER: aicoding
-      POSTGRES_PASSWORD: aicoding
-      POSTGRES_DB: aicoding
+      POSTGRES_USER: ${POSTGRES_USER:-aicoding}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-aicoding}
+      POSTGRES_DB: ${POSTGRES_DB:-aicoding}
       PGDATA: /var/lib/postgresql/data/pgdata
     ports:
       - "127.0.0.1:55432:5432"
@@ -21,7 +21,7 @@ services:
       - aicoding_pg:/var/lib/postgresql/data
       - ./scripts/postgres-init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U aicoding -d aicoding"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-aicoding} -d ${POSTGRES_DB:-aicoding}"]
       interval: 3s
       timeout: 3s
       retries: 30
@@ -30,13 +30,16 @@ services:
   redis:
     image: redis:7-alpine
     container_name: aicoding-redis
-    command: ["redis-server", "--appendonly", "yes"]
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-aicoding-redis}
+    # 所有 key 均带 TTL：volatile-ttl 在内存压力下优先淘汰最近过期的 key，避免 noeviction 写满失败
+    command: ["sh", "-c", "exec redis-server --appendonly yes --requirepass \"$$REDIS_PASSWORD\" --maxmemory 256mb --maxmemory-policy volatile-ttl"]
     ports:
       - "127.0.0.1:6379:6379"
     volumes:
       - aicoding_redis:/data
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ["CMD-SHELL", "redis-cli --no-auth-warning -a \"$$REDIS_PASSWORD\" ping | grep -q PONG"]
       interval: 3s
       timeout: 3s
       retries: 30
@@ -46,8 +49,8 @@ services:
     image: rabbitmq:3.13-management-alpine
     container_name: aicoding-rabbitmq
     environment:
-      RABBITMQ_DEFAULT_USER: aicoding
-      RABBITMQ_DEFAULT_PASS: aicoding
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-aicoding}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-aicoding}
     ports:
       - "127.0.0.1:5672:5672"
       - "127.0.0.1:15672:15672"
@@ -97,13 +100,15 @@ services:
   seaweedfs:
     image: chrislusf/seaweedfs:latest
     container_name: aicoding-seaweedfs
-    command: "server -s3 -s3.port=8333 -filer -filer.port=8888 -master.port=9333 -volume.port=8080 -dir=/data"
+    # S3 凭据来自 deploy/seaweedfs/s3.json（与 .env 的 SEAWEEDFS_S3_KEY/SECRET 同源）
+    command: "server -s3 -s3.port=8333 -s3.config=/etc/seaweedfs/s3.json -filer -filer.port=8888 -master.port=9333 -volume.port=8080 -dir=/data"
     ports:
       - "127.0.0.1:8333:8333"   # S3 API
       - "127.0.0.1:9333:9333"   # master
       - "127.0.0.1:8888:8888"   # filer
     volumes:
       - aicoding_seaweedfs:/data
+      - ./deploy/seaweedfs/s3.json:/etc/seaweedfs/s3.json:ro
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:9333/cluster/status || exit 1"]
       interval: 5s
@@ -115,11 +120,12 @@ services:
   loki:
     image: grafana/loki:3.0.0
     container_name: aicoding-loki
-    command: ["-config.file=/etc/loki/local-config.yaml"]
+    command: ["-config.file=/etc/loki/loki-config.yml"]
     ports:
       - "127.0.0.1:3100:3100"
     volumes:
       - aicoding_loki:/loki
+      - ./deploy/observability/loki-config.yml:/etc/loki/loki-config.yml:ro
     healthcheck:
       test: ["CMD-SHELL", "wget -q -O- http://127.0.0.1:3100/ready | grep -q ready || exit 1"]
       interval: 5s
@@ -134,6 +140,7 @@ services:
     volumes:
       - ./deploy/observability/promtail.yml:/etc/promtail/config.yml:ro
       - .:/var/log/aicoding:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
     depends_on:
       loki:
         condition: service_healthy
@@ -142,11 +149,14 @@ services:
   prometheus:
     image: prom/prometheus:v2.54.1
     container_name: aicoding-prometheus
-    command: ["--config.file=/etc/prometheus/prometheus.yml"]
+    command: ["--config.file=/etc/prometheus/prometheus.yml", "--web.enable-lifecycle"]
     ports:
       - "127.0.0.1:9090:9090"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     volumes:
       - ./deploy/observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./.run/prometheus/targets:/etc/prometheus/targets:ro
       - aicoding_prometheus:/prometheus
     restart: unless-stopped
 
@@ -163,91 +173,34 @@ services:
     volumes:
       - aicoding_grafana:/var/lib/grafana
       - ./deploy/observability/grafana-datasources.yml:/etc/grafana/provisioning/datasources/datasources.yml:ro
+      - ./deploy/observability/grafana-dashboards.yml:/etc/grafana/provisioning/dashboards/dashboards.yml:ro
+      - ./deploy/observability/dashboards:/var/lib/grafana/dashboards:ro
     depends_on:
       loki:
         condition: service_healthy
     restart: unless-stopped
 
-  # ---- Flyway：每层一个迁移节点，独立 schema、独立 migration 目录/历史表 ----
-  flyway-l1:
-    image: flyway/flyway:11
-    profiles: ["migrate"]
+  # ---- 中间件指标 exporters ----
+  postgres-exporter:
+    image: prometheuscommunity/postgres-exporter:v0.15.0
+    container_name: aicoding-postgres-exporter
+    environment:
+      DATA_SOURCE_NAME: "postgresql://${POSTGRES_USER:-aicoding}:${POSTGRES_PASSWORD:-aicoding}@postgres:5432/aicoding?sslmode=disable"
     depends_on:
       postgres:
         condition: service_healthy
-    volumes:
-      - ./L1-model-gateway/migrations:/flyway/sql:ro
-    environment:
-      FLYWAY_URL: jdbc:postgresql://postgres:5432/aicoding
-      FLYWAY_USER: aicoding
-      FLYWAY_PASSWORD: aicoding
-      FLYWAY_SCHEMAS: l1
-      FLYWAY_DEFAULT_SCHEMA: l1
-      FLYWAY_CREATE_SCHEMAS: "true"
-      FLYWAY_LOCATIONS: filesystem:/flyway/sql
-      FLYWAY_CONNECT_RETRIES: "30"
-      FLYWAY_BASELINE_ON_MIGRATE: "false"
-    command: ["migrate"]
+    restart: unless-stopped
 
-  flyway-l2:
-    image: flyway/flyway:11
-    profiles: ["migrate"]
-    depends_on:
-      postgres:
-        condition: service_healthy
-    volumes:
-      - ./L2-agent-runtime/migrations:/flyway/sql:ro
+  redis-exporter:
+    image: oliver006/redis_exporter:v1.66.0
+    container_name: aicoding-redis-exporter
     environment:
-      FLYWAY_URL: jdbc:postgresql://postgres:5432/aicoding
-      FLYWAY_USER: aicoding
-      FLYWAY_PASSWORD: aicoding
-      FLYWAY_SCHEMAS: l2
-      FLYWAY_DEFAULT_SCHEMA: l2
-      FLYWAY_CREATE_SCHEMAS: "true"
-      FLYWAY_LOCATIONS: filesystem:/flyway/sql
-      FLYWAY_CONNECT_RETRIES: "30"
-      FLYWAY_BASELINE_ON_MIGRATE: "false"
-    command: ["migrate"]
-
-  flyway-l3:
-    image: flyway/flyway:11
-    profiles: ["migrate"]
+      REDIS_ADDR: "redis://redis:6379"
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-aicoding-redis}
     depends_on:
-      postgres:
+      redis:
         condition: service_healthy
-    volumes:
-      - ./L3-workflow-orchestration/migrations:/flyway/sql:ro
-    environment:
-      FLYWAY_URL: jdbc:postgresql://postgres:5432/aicoding
-      FLYWAY_USER: aicoding
-      FLYWAY_PASSWORD: aicoding
-      FLYWAY_SCHEMAS: l3
-      FLYWAY_DEFAULT_SCHEMA: l3
-      FLYWAY_CREATE_SCHEMAS: "true"
-      FLYWAY_LOCATIONS: filesystem:/flyway/sql
-      FLYWAY_CONNECT_RETRIES: "30"
-      FLYWAY_BASELINE_ON_MIGRATE: "false"
-    command: ["migrate"]
-
-  flyway-l4:
-    image: flyway/flyway:11
-    profiles: ["migrate"]
-    depends_on:
-      postgres:
-        condition: service_healthy
-    volumes:
-      - ./L4-application-knowledge/migrations:/flyway/sql:ro
-    environment:
-      FLYWAY_URL: jdbc:postgresql://postgres:5432/aicoding
-      FLYWAY_USER: aicoding
-      FLYWAY_PASSWORD: aicoding
-      FLYWAY_SCHEMAS: l4
-      FLYWAY_DEFAULT_SCHEMA: l4
-      FLYWAY_CREATE_SCHEMAS: "true"
-      FLYWAY_LOCATIONS: filesystem:/flyway/sql
-      FLYWAY_CONNECT_RETRIES: "30"
-      FLYWAY_BASELINE_ON_MIGRATE: "false"
-    command: ["migrate"]
+    restart: unless-stopped
 
 volumes:
   aicoding_pg:

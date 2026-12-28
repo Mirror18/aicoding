@@ -1,57 +1,66 @@
 #!/usr/bin/env bash
-# 启动共享基础设施（PostgreSQL+pgvector / Redis / RabbitMQ）并执行 Flyway 迁移。
-# 说明：本机 docker CLI 未安装 compose 插件，这里直接用 docker run 管理容器；
-#       等价配置见 docker-compose.infra.yml（供有 compose 插件的环境使用）。
+# 启动共享基础设施并等待健康、执行迁移。
+#
+# 用法：
+#   ./scripts/infra-up.sh             # 完整链（dev-local 形态）：全部中间件 + 迁移 + 导入 Nacos group aicoding-local
+#   ./scripts/infra-up.sh --compose   # 完整链（compose 形态）：全部中间件 + 迁移 + 导入 Nacos group aicoding
+#   ./scripts/infra-up.sh --minimal   # standalone/单测形态：仅 PostgreSQL / Redis / RabbitMQ + 迁移
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-NET=aicoding-net
+MODE="local"
+MINIMAL=0
+for arg in "$@"; do
+  case "$arg" in
+    --compose) MODE="compose" ;;
+    --minimal) MINIMAL=1 ;;
+  esac
+done
+NacosGroup="aicoding-local"
+[ "$MODE" = "compose" ] && NacosGroup="aicoding"
 
-ensure_container() {
-  local name="$1"; shift
-  if docker ps -a --format '{{.Names}}' | grep -qx "$name"; then
-    docker start "$name" >/dev/null
-  else
-    docker run -d --name "$name" --network "$NET" "$@" >/dev/null
-  fi
+wait_healthy() {
+  local name="$1"
+  for _ in $(seq 1 90); do
+    local status
+    status="$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' "$name" 2>/dev/null || echo missing)"
+    case "$status" in
+      healthy|none) return 0 ;;
+    esac
+    sleep 1
+  done
+  echo "等待 $name 健康超时" >&2
+  return 1
 }
 
-docker network inspect "$NET" >/dev/null 2>&1 || docker network create "$NET" >/dev/null
+if [ "$MINIMAL" = "1" ]; then
+  echo "==> 启动最小基础设施（PostgreSQL / Redis / RabbitMQ）"
+  docker compose -f "$ROOT/docker-compose.infra.yml" up -d postgres
+  wait_healthy aicoding-postgres
+  "$ROOT/scripts/db-migrate.sh"
+  docker compose -f "$ROOT/docker-compose.infra.yml" up -d redis rabbitmq
+  wait_healthy aicoding-redis
+  wait_healthy aicoding-rabbitmq
+  echo "==> 最小基础设施就绪"
+  exit 0
+fi
 
-ensure_container aicoding-postgres \
-  -p 127.0.0.1:55432:5432 \
-  -e POSTGRES_USER=aicoding -e POSTGRES_PASSWORD=aicoding -e POSTGRES_DB=aicoding \
-  -e PGDATA=/var/lib/postgresql/data/pgdata \
-  -v aicoding_pg:/var/lib/postgresql/data \
-  -v "$ROOT/scripts/postgres-init.sql":/docker-entrypoint-initdb.d/01-init.sql:ro \
-  pgvector/pgvector:pg17
+"$ROOT/scripts/gen-prometheus-targets.sh" "$MODE" >/dev/null
 
-ensure_container aicoding-redis \
-  -p 127.0.0.1:6379:6379 \
-  -v aicoding_redis:/data \
-  redis:7-alpine redis-server --appendonly yes
-
-ensure_container aicoding-rabbitmq \
-  -p 127.0.0.1:5672:5672 -p 127.0.0.1:15672:15672 \
-  -e RABBITMQ_DEFAULT_USER=aicoding -e RABBITMQ_DEFAULT_PASS=aicoding \
-  -v aicoding_rabbitmq:/var/lib/rabbitmq \
-  rabbitmq:3.13-management-alpine
-
-echo "==> 等待基础设施健康"
-for _ in $(seq 1 60); do
-  docker exec aicoding-postgres pg_isready -U aicoding -d aicoding >/dev/null 2>&1 && break
-  sleep 1
-done
-docker exec aicoding-postgres pg_isready -U aicoding -d aicoding >/dev/null
-
-for _ in $(seq 1 60); do
-  [ "$(docker exec aicoding-redis redis-cli ping 2>/dev/null | tr -d '\r')" = "PONG" ] && break
-  sleep 1
-done
-
-for _ in $(seq 1 60); do
-  docker exec aicoding-rabbitmq rabbitmq-diagnostics -q ping >/dev/null 2>&1 && break
-  sleep 1
-done
-echo "  postgres/redis/rabbitmq ready"
-
+echo "==> 启动 PostgreSQL（先建库/schema，再启动依赖它的 Nacos）"
+docker compose -f "$ROOT/docker-compose.infra.yml" up -d postgres
+wait_healthy aicoding-postgres
 "$ROOT/scripts/db-migrate.sh"
+
+echo "==> 启动全部基础设施容器"
+docker compose -f "$ROOT/docker-compose.infra.yml" up -d
+for c in aicoding-postgres aicoding-redis aicoding-rabbitmq aicoding-nacos aicoding-seaweedfs aicoding-loki; do
+  wait_healthy "$c"
+done
+
+echo "==> 导入 Nacos 配置（group=$NacosGroup）"
+if [ "$MODE" = "local" ]; then
+  "$ROOT/deploy/nacos/import.sh" --local
+else
+  "$ROOT/deploy/nacos/import.sh"
+fi
+echo "==> 基础设施就绪（postgres / redis / rabbitmq / nacos / seaweedfs / loki+promtail / prometheus+grafana / exporters）"

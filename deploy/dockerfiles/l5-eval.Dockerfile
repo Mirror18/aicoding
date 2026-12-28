@@ -3,13 +3,7 @@
 FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 \
-    AICODING_SERVICE=l5-eval \
-    AICODING_TRACE_BACKEND=db \
-    AICODING_TRACE_DB_URL=postgresql://aicoding:aicoding@aicoding-postgres:5432/aicoding \
-    AICODING_STORAGE_BACKEND=service \
-    AICODING_STORAGE_URL=http://aicoding-storage-service:8650/api/storage \
-    AICODING_AUDIT_ENABLED=true \
-    AICODING_AUDIT_URL=http://aicoding-audit-service:8660/api/audit
+    AICODING_SERVICE=l5-eval
 
 WORKDIR /workspace
 RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*

@@ -1,9 +1,13 @@
 package com.aicoding.platform.common;
 
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Timer;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
@@ -15,19 +19,30 @@ import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.time.Instant;
 import java.util.UUID;
-import java.util.concurrent.atomic.LongAdder;
 
 /**
- * Java 平台服务 Trace span 落盘 + API 指标采集（Prometheus 文本格式）。
- * 写 $AICODING_TRACE_DIR/trace.jsonl（best-effort，不中断业务）；
- * 指标经 GET /actuator/prometheus 由 Micrometer 暴露，本类维护计数器供扩展。
+ * Java 平台服务 Trace span 落盘 + API 指标采集。
+ * - span 写 $AICODING_TRACE_DIR/trace.jsonl（best-effort，不中断业务）；
+ * - 指标注册到 Micrometer（/actuator/prometheus）：aicoding_platform_http_requests_total /
+ *   aicoding_platform_http_errors_total / aicoding_platform_http_latency_seconds。
  */
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE + 15)
 public class PlatformTraceSpanFilter extends OncePerRequestFilter {
-    private static final LongAdder REQUESTS = new LongAdder();
-    private static final LongAdder ERRORS = new LongAdder();
-    private static final LongAdder TOTAL_LATENCY_MS = new LongAdder();
+    private Counter requestsCounter;
+    private Counter errorsCounter;
+    private Timer latencyTimer;
+
+    @Autowired(required = false)
+    public void bindMetrics(MeterRegistry registry) {
+        if (registry == null) return;
+        requestsCounter = Counter.builder("aicoding_platform_http_requests_total")
+                .description("Platform service HTTP requests").register(registry);
+        errorsCounter = Counter.builder("aicoding_platform_http_errors_total")
+                .description("Platform service HTTP requests with status >= 400").register(registry);
+        latencyTimer = Timer.builder("aicoding_platform_http_latency")
+                .description("Platform service HTTP request latency").register(registry);
+    }
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
@@ -35,16 +50,21 @@ public class PlatformTraceSpanFilter extends OncePerRequestFilter {
         long start = System.nanoTime();
         String traceId = RequestContext.traceId();
         String spanId = "sp_" + UUID.randomUUID().toString().replace("-", "").substring(0, 16);
-        REQUESTS.increment();
+        if (requestsCounter != null) requestsCounter.increment();
+        boolean failed = false;
         try {
             chain.doFilter(request, response);
         } catch (Exception e) {
-            ERRORS.increment();
+            failed = true;
+            if (errorsCounter != null) errorsCounter.increment();
             throw e;
         } finally {
-            long latencyMs = (System.nanoTime() - start) / 1_000_000L;
-            TOTAL_LATENCY_MS.add(latencyMs);
-            emitSpan(request, response, traceId, spanId, latencyMs);
+            long latencyNs = System.nanoTime() - start;
+            if (!failed && response.getStatus() >= 400 && errorsCounter != null) {
+                errorsCounter.increment();
+            }
+            if (latencyTimer != null) latencyTimer.record(latencyNs, java.util.concurrent.TimeUnit.NANOSECONDS);
+            emitSpan(request, response, traceId, spanId, latencyNs / 1_000_000L);
         }
     }
 
@@ -66,8 +86,4 @@ public class PlatformTraceSpanFilter extends OncePerRequestFilter {
             // Trace 写入失败不中断业务
         }
     }
-
-    public static long requestCount() { return REQUESTS.sum(); }
-    public static long errorCount() { return ERRORS.sum(); }
-    public static long totalLatencyMs() { return TOTAL_LATENCY_MS.sum(); }
 }
