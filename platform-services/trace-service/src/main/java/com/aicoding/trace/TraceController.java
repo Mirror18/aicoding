@@ -57,12 +57,15 @@ public class TraceController {
     @GetMapping("/traces/{traceId}/tree")
     public ApiResponse<Map<String, Object>> tree(@PathVariable String traceId) {
         RequestContext.requireRole("admin", "operator");
-        var rows = jdbc.queryForList("SELECT span_id, parent_id, layer, kind, name, status, ts, duration_ms, attrs " +
+        var rows = jdbc.queryForList("SELECT span_id, parent_id, layer, kind, name, status, ts, duration_ms " +
                 "FROM traces.spans WHERE trace_id = ? ORDER BY ts ASC", traceId);
+        Map<String, Map<String, String>> attrsBySpan = loadSpanAttributes(traceId);
         List<Map<String, Object>> nodes = new ArrayList<>();
         Map<String, List<Map<String, Object>>> children = new HashMap<>();
         for (var row : rows) {
             Map<String, Object> node = new LinkedHashMap<>(row);
+            String spanId = (String) row.get("span_id");
+            node.put("attrs", attrsBySpan.getOrDefault(spanId, Map.of()));
             node.put("children", new ArrayList<Map<String, Object>>());
             nodes.add(node);
             String parent = (String) row.get("parent_id");
@@ -82,6 +85,7 @@ public class TraceController {
     public ApiResponse<String> exportJsonl(@PathVariable String traceId) {
         RequestContext.requireRole("admin", "operator");
         var rows = jdbc.queryForList("SELECT * FROM traces.spans WHERE trace_id = ? ORDER BY ts ASC", traceId);
+        Map<String, Map<String, String>> attrsBySpan = loadSpanAttributes(traceId);
         StringBuilder sb = new StringBuilder();
         for (var row : rows) {
             var clean = new LinkedHashMap<String, Object>();
@@ -89,6 +93,8 @@ public class TraceController {
                 if (v instanceof java.sql.Timestamp ts) clean.put(k, ts.toInstant().toString());
                 else clean.put(k, v);
             });
+            String spanId = (String) row.get("span_id");
+            clean.put("attrs", attrsBySpan.getOrDefault(spanId, Map.of()));
             sb.append(new com.fasterxml.jackson.databind.ObjectMapper().valueToTree(clean)).append('\n');
         }
         return ApiResponse.ok(sb.toString());
@@ -100,6 +106,20 @@ public class TraceController {
         RequestContext.requireRole("admin");
         int deleted = jdbc.update("DELETE FROM traces.spans WHERE ts < NOW() - (? * INTERVAL '1 day')", days);
         return ApiResponse.ok(Map.of("deleted", deleted, "retention_days", days));
+    }
+
+    /** 从 traces.span_attributes 键值子表聚合每个 span 的 attrs（原 spans.attrs JSONB 已移除）。 */
+    private Map<String, Map<String, String>> loadSpanAttributes(String traceId) {
+        var attrRows = jdbc.queryForList(
+                "SELECT span_id, attr_key, attr_value FROM traces.span_attributes WHERE trace_id = ?",
+                traceId);
+        Map<String, Map<String, String>> out = new HashMap<>();
+        for (var row : attrRows) {
+            String spanId = String.valueOf(row.get("span_id"));
+            out.computeIfAbsent(spanId, k -> new LinkedHashMap<>())
+                    .put(String.valueOf(row.get("attr_key")), String.valueOf(row.get("attr_value")));
+        }
+        return out;
     }
 
     @GetMapping("/healthz") public ApiResponse<Map<String, String>> healthz() { return ApiResponse.ok(Map.of("status", "ok")); }

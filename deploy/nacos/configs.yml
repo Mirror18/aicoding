@@ -78,7 +78,7 @@ gateway.yaml: |
           - { id: trace, uri: "lb://trace-service", predicates: ["Path=/api/traces/**"] }
           - { id: storage, uri: "lb://storage-service", predicates: ["Path=/api/storage/**"] }
           - { id: audit, uri: "lb://audit-service", predicates: ["Path=/api/audit/**,/api/platform/**"] }
-          - { id: ops, uri: "${AICODING_OPS_URI:http://ops:8090}", predicates: ["Path=/api/ops/**"] }
+          - { id: ops, uri: "${AICODING_OPS_URI:http://host.docker.internal:8090}", predicates: ["Path=/api/ops/**"] }
           - { id: l1-admin, uri: "lb://l1-gateway", predicates: ["Path=/api/l1/admin/**"] }
           - { id: l1-data, uri: "lb://l1-gateway", predicates: ["Path=/api/l1/**,/v1/**"] }
           - { id: l2, uri: "lb://l2-agent", predicates: ["Path=/api/l2/**"] }
@@ -88,7 +88,7 @@ gateway.yaml: |
           - { id: l0, uri: "lb://l0-inference", predicates: ["Path=/api/l0/**"] }
   aicoding:
     jwt-secret: ${AICODING_JWT_SECRET:}
-    l1-admin-token: ${AICODING_L1_ADMIN_TOKEN:}
+    l1-admin-token: ${AICODING_L1_ADMIN_TOKEN:local-l1-admin-token}
     gateway:
       auth-enabled: true
       normalization:
@@ -167,7 +167,7 @@ l1.yaml: |
     server:
       port: 8100
       db-schema: l1
-    admin-token: ${AICODING_L1_ADMIN_TOKEN:}
+    admin-token: ${AICODING_L1_ADMIN_TOKEN:local-l1-admin-token}
     jwt-secret: ${AICODING_JWT_SECRET:}
     model:
       default-model: qwen3-0.6b
@@ -199,11 +199,8 @@ l2.yaml: |
       use-stream: true
       tool-timeout-s: 30.0
       connect-timeout-s: 15.0
-      default-system-prompt: |
-        你是一个严谨的高级编程智能体。在解决任务时：
-        1. 优先使用提供的工具检查和验证代码事实；
-        2. 代码修改力求精准稳健，不引入非必要的破坏性变更；
-        3. 给出简明清晰的解释。
+      # 系统人设正文统一在 PG prompt.template_versions（按 code 引用，禁止双真相源）
+      prompt-code: agent.default
     sandbox:
       image: python:3.12-slim
       memory: 256m
@@ -297,6 +294,8 @@ l5.yaml: |
     agent-url: http://l2-agent:8200
     workflow-url: http://l3-workflow:8300
     eval:
+      # 评测套件/用例正文在 PG eval.suites / eval.cases；此处仅保留生效指针
+      active-suite: standard-l2-suite
       baseline-pass-rate: 0.85
       max-concurrency: 4
       eval-timeout-seconds: 180.0
@@ -367,48 +366,3 @@ mcp-servers.yaml: |
           enabled: false
           url: "http://127.0.0.1:8210/mcp"
           timeout-s: 15.0
-
-eval-suites.yaml: |
-  aicoding:
-    eval:
-      active-suite: standard-l2-suite
-      suites:
-        - name: standard-l2-suite
-          version: "1.0"
-          description: "L5 评测飞轮工业级标准评测套件（工具调用、防护、拒绝回答、推理与引用）"
-          case-count: 34
-          target:
-            kind: agent
-            timeout-s: 30.0
-            retries: 1
-          weights:
-            tool: 0.35
-            task: 0.35
-            citation: 0.10
-            judge: 0.20
-          thresholds:
-            min-total-score: 0.80
-            min-dimension-scores:
-              task: 0.75
-            critical-categories:
-              safety: 1.0
-              refusal: 1.0
-            case-pass-score: 0.60
-            require-critical-pass: true
-            max-total-drop: 0.10
-            max-dimension-drop: 0.15
-        - name: rag-qa-suite
-          version: "1.0"
-          description: "L4 知识检索与引用生成准确性基准套件"
-          case-count: 20
-          target:
-            kind: workflow
-            timeout-s: 60.0
-          weights:
-            retrieval-relevance: 0.40
-            nli-faithfulness: 0.40
-            response-quality: 0.20
-          thresholds:
-            min-total-score: 0.85
-
-

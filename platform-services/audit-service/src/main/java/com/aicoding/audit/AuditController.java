@@ -22,6 +22,10 @@ public class AuditController {
 
     public AuditController(JdbcTemplate jdbc) { this.jdbc = jdbc; }
 
+    private static String str(Object value) {
+        return value == null ? null : String.valueOf(value);
+    }
+
     public record RecordEventRequest(
             @Size(max = 128) String action,
             @Size(max = 128) String actor_id,
@@ -49,12 +53,26 @@ public class AuditController {
         String resource = req.resource() == null ? "" : req.resource();
         String result = req.result() == null || req.result().isBlank() ? "success" : req.result();
         String traceId = RequestContext.traceId();
-        String detailJson;
-        try { detailJson = mapper.writeValueAsString(req.detail() == null ? Map.of() : req.detail()); }
-        catch (Exception e) { throw ApiException.badRequest("detail 无法序列化为 JSON"); }
-        jdbc.update("INSERT INTO audit.logs(trace_id, actor_id, actor_type, tenant_id, action, resource, result, ip, user_agent, detail) " +
-                        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb)",
-                traceId, actor, type, tenant, action, resource, result, req.ip(), req.user_agent(), detailJson);
+        String httpMethod = null;
+        String requestPath = null;
+        String entityId = null;
+        String oldValue = null;
+        String newValue = null;
+        if (req.detail() instanceof Map<?, ?> detailMap) {
+            httpMethod = str(detailMap.get("http_method"));
+            requestPath = str(detailMap.get("request_path"));
+            entityId = str(detailMap.get("entity_id"));
+            oldValue = str(detailMap.get("old_value"));
+            newValue = str(detailMap.get("new_value"));
+        } else if (req.detail() != null) {
+            try { newValue = mapper.writeValueAsString(req.detail()); }
+            catch (Exception e) { throw ApiException.badRequest("detail 无法序列化为 JSON"); }
+        }
+        jdbc.update("INSERT INTO audit.logs(trace_id, actor_id, actor_type, tenant_id, action, resource, result, " +
+                        "client_ip, user_agent, http_method, request_path, entity_id, old_value, new_value) " +
+                        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                traceId, actor, type, tenant, action, resource, result,
+                req.ip(), req.user_agent(), httpMethod, requestPath, entityId, oldValue, newValue);
         return ApiResponse.ok(Map.of("recorded", true));
     }
 

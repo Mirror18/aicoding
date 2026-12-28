@@ -100,7 +100,6 @@ spring:
           args:
             strategy: RETAIN_FIRST
             names: "Access-Control-Allow-Origin,Access-Control-Allow-Credentials,Access-Control-Allow-Methods,Access-Control-Allow-Headers,Access-Control-Expose-Headers"
-        - name: GatewayResponse
         - name: RequestRateLimiter
           args:
             redis-rate-limiter.replenishRate: ${AICODING_RATE_LIMIT_REPLENISH:600}

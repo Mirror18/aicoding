@@ -22,16 +22,19 @@ import java.util.Map;
 @Service
 public class GatewayIdempotencyService {
     private static final ObjectMapper MAPPER = new ObjectMapper();
-    private static final Duration TTL = Duration.ofMinutes(10);
     private static final String PREFIX = "aicoding:idem:";
 
     private final ReactiveRedisTemplate<String, String> redis;
     private final boolean enabled;
+    /** 幂等响应 TTL：取自 Nacos aicoding.gateway.idempotency.ttl-seconds（默认 3600s）。 */
+    private final Duration ttl;
 
     public GatewayIdempotencyService(ReactiveRedisTemplate<String, String> redis,
-                                     @Value("${aicoding.gateway.idempotency.enabled:true}") boolean enabled) {
+                                     @Value("${aicoding.gateway.idempotency.enabled:true}") boolean enabled,
+                                     @Value("${aicoding.gateway.idempotency.ttl-seconds:3600}") long ttlSeconds) {
         this.redis = redis;
         this.enabled = enabled;
+        this.ttl = Duration.ofSeconds(ttlSeconds > 0 ? ttlSeconds : 3600);
     }
 
     public record Cached(int status, String body, String hash) {}
@@ -51,7 +54,7 @@ public class GatewayIdempotencyService {
         try {
             String json = MAPPER.writeValueAsString(Map.of("status", status, "body", body, "hash", requestHash, "path", path));
             return redis.opsForHash().put(recordKey(tenant, key), "v", json)
-                    .then(redis.expire(recordKey(tenant, key), TTL)).then();
+                    .then(redis.expire(recordKey(tenant, key), ttl)).then();
         } catch (Exception e) {
             return Mono.empty();
         }

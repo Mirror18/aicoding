@@ -122,10 +122,16 @@ services:
       SPRING_DATA_REDIS_HOST: aicoding-redis
       AICODING_JWT_SECRET: ${AICODING_JWT_SECRET:-aicoding-local-jwt-secret-please-change-in-production-32chars}
       AUTH_ENABLED: "true"
+      AICODING_NORMALIZATION_ENABLED: "true"
+      AICODING_IDEMPOTENCY_ENABLED: "true"
       AICODING_TEST_ADMIN_USER: ${AICODING_TEST_ADMIN_USER:-admin}
       AICODING_TEST_ADMIN_PASSWORD: ${AICODING_TEST_ADMIN_PASSWORD:-admin123456}
       AICODING_ENV: ${AICODING_ENV:-dev}
+      AICODING_L1_ADMIN_TOKEN: ${AICODING_L1_ADMIN_TOKEN:-local-l1-admin-token}
+      AICODING_OPS_URI: ${AICODING_OPS_URI:-http://host.docker.internal:8090}
     ports: ["127.0.0.1:18088:8088"]
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     depends_on:
       redis:
         condition: service_healthy

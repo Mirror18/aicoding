@@ -28,8 +28,17 @@ def enabled() -> bool:
     return bool(nacos_server())
 
 
+class NacosConfigError(RuntimeError):
+    """微服务模式（已配置 AICODING_NACOS_SERVER）下拉取 Nacos 失败：硬失败，不静默兜底。"""
+
+
 def fetch_config(data_id: str) -> dict:
-    """读取单个 Nacos dataId（支持 yaml/json），失败仅告警并返回空字典。"""
+    """读取单个 Nacos dataId（支持 yaml/json）。
+
+    兜底政策：
+    - 未配置 AICODING_NACOS_SERVER（单机独立运行）→ 返回空字典，各层走本地 TOML/环境变量；
+    - 已配置但拉取失败 → 抛 NacosConfigError（硬失败，禁止静默使用默认值）。
+    """
     server = nacos_server()
     if not server:
         return {}
@@ -38,9 +47,15 @@ def fetch_config(data_id: str) -> dict:
     try:
         with urllib.request.urlopen(url, timeout=3) as resp:
             text = resp.read().decode("utf-8")
-    except Exception as exc:  # noqa: BLE001 - fail-open，独立运行不依赖 Nacos
-        logger.warning("event=degrade component=nacos_config reason=fetch_failed data_id=%s error=%s", data_id, exc)
-        return {}
+    except Exception as exc:  # noqa: BLE001 - 硬失败
+        logger.error(
+            "event=degrade component=nacos_config reason=fetch_failed action=hard_fail "
+            "data_id=%s error=%s", data_id, exc,
+        )
+        raise NacosConfigError(
+            f"Nacos 配置拉取失败（已配置 AICODING_NACOS_SERVER={server}）: "
+            f"data_id={data_id} error={exc}"
+        ) from exc
     try:
         import yaml
         data = yaml.safe_load(text) or {}

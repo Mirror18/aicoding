@@ -116,6 +116,24 @@ public final class GatewayContract {
         return "{\"code\":0,\"message\":\"ok\",\"data\":" + body + ",\"trace_id\":\"" + escape(traceId) + "\"}";
     }
 
+    /** fields 部分响应：仅保留 data 对象中的指定字段。 */
+    public static String sliceFields(String json, String fields) {
+        try {
+            var node = MAPPER.readTree(json);
+            if (!node.isObject()) return json;
+            var obj = (com.fasterxml.jackson.databind.node.ObjectNode) node;
+            var keep = java.util.Arrays.stream(fields.split(","))
+                    .map(String::trim).filter(s -> !s.isEmpty()).collect(java.util.stream.Collectors.toSet());
+            var target = obj.has("data") && obj.get("data").isObject()
+                    ? (com.fasterxml.jackson.databind.node.ObjectNode) obj.get("data") : obj;
+            var iter = target.fieldNames();
+            java.util.List<String> remove = new java.util.ArrayList<>();
+            while (iter.hasNext()) { String f = iter.next(); if (!keep.contains(f)) remove.add(f); }
+            remove.forEach(target::remove);
+            return obj.toString();
+        } catch (Exception e) { return json; }
+    }
+
     /** 归一分页：把 data 里的 keys/runs/workflows/spaces/tasks 等列表键统一为 items。 */
     public static String normalizeEnvelope(String rawJson, String traceId) {
         try {

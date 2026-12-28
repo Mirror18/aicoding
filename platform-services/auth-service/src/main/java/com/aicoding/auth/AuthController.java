@@ -18,6 +18,7 @@ import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtClaimsSet;
 import org.springframework.security.oauth2.jwt.JwsHeader;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.security.oauth2.server.authorization.settings.AuthorizationServerSettings;
 import org.springframework.web.bind.annotation.*;
 
@@ -27,19 +28,26 @@ import java.util.*;
 /** 自研用户中心：OIDC 授权码 + PKCE 登录、JWKS/JWT 签发、用户角色与审计。 */
 @RestController
 public class AuthController {
+    /** refresh token 在 Redis 的命名空间（短期状态唯一下沉处，不做 PG 兜底）。 */
+    private static final String REFRESH_PREFIX = "aicoding:auth:refresh:";
+    private static final long REFRESH_TTL_SECONDS = 7L * 24 * 3600;
+
     private final JdbcTemplate jdbc;
     private final BCryptPasswordEncoder encoder = new BCryptPasswordEncoder();
     private final JwtEncoder jwtEncoder;
     private final AuthorizationServerSettings settings;
     private final JwtDecoder jwtDecoder;
+    private final StringRedisTemplate redis;
 
     public AuthController(JdbcTemplate jdbc, JwtEncoder jwtEncoder, JwtDecoder jwtDecoder,
                           AuthorizationServerSettings settings,
-                          org.springframework.security.oauth2.server.authorization.client.RegisteredClientRepository clientRepo) {
+                          org.springframework.security.oauth2.server.authorization.client.RegisteredClientRepository clientRepo,
+                          StringRedisTemplate redis) {
         this.jdbc = jdbc;
         this.jwtEncoder = jwtEncoder;
         this.jwtDecoder = jwtDecoder;
         this.settings = settings;
+        this.redis = redis;
     }
 
     public record LoginRequest(
@@ -106,23 +114,29 @@ public class AuthController {
         return ResponseEntity.ok(ApiResponse.ok(tokenPayload(body.username(), tenant, roles, 3600)));
     }
 
-    /** 刷新令牌：原子条件删除旧 refresh 并轮换新令牌，避免并发刷新互相失效。 */
+    /** 刷新令牌：Redis GETDEL 原子消费旧 refresh（防并发重复刷新），Redis 不可用直接 503。 */
     @PostMapping("/api/refresh")
     public ApiResponse<Map<String, Object>> refresh(@Valid @RequestBody RefreshRequest body) {
-        String hash = sha256(body.refresh_token());
+        String key = REFRESH_PREFIX + sha256(body.refresh_token());
+        String stored;
+        try {
+            stored = redis.opsForValue().getAndDelete(key);
+        } catch (Exception e) {
+            org.slf4j.LoggerFactory.getLogger(AuthController.class).error(
+                    "event=degrade component=auth_refresh reason=redis_unavailable action=hard_fail");
+            throw new ApiException(503, "service_unavailable", "DEPENDENCY_UNAVAILABLE", "认证存储不可用，请稍后重试");
+        }
+        if (stored == null || stored.isBlank()) {
+            throw new ApiException(401, "authentication_error", "INVALID_REFRESH_TOKEN", "刷新令牌无效或已过期");
+        }
+        String[] parts = stored.split("\\|", 2);
+        String username = parts[0];
+        String tenant = parts.length > 1 ? parts[1] : "default";
         var rows = jdbc.queryForList(
-                "SELECT t.username, u.enabled, u.tenant_id FROM auth.oauth2_tokens t " +
-                "JOIN auth.users u ON u.username = t.username " +
-                "WHERE t.token_hash = ? AND t.token_type = 'refresh' AND t.expires_at > NOW()", hash);
+                "SELECT enabled, tenant_id FROM auth.users WHERE username = ?", username);
         if (rows.isEmpty() || !Boolean.TRUE.equals(rows.get(0).get("enabled"))) {
             throw new ApiException(401, "authentication_error", "INVALID_REFRESH_TOKEN", "刷新令牌无效或已过期");
         }
-        int deleted = jdbc.update("DELETE FROM auth.oauth2_tokens WHERE token_hash = ? AND token_type = 'refresh'", hash);
-        if (deleted != 1) {
-            throw new ApiException(401, "authentication_error", "INVALID_REFRESH_TOKEN", "刷新令牌已被使用");
-        }
-        String username = (String) rows.get(0).get("username");
-        String tenant = (String) rows.get(0).get("tenant_id");
         List<String> roles = jdbc.query("SELECT role FROM auth.roles WHERE username = ?",
                 (rs, i) -> rs.getString("role"), username);
         return ApiResponse.ok(tokenPayload(username, tenant, roles, 3600));
@@ -133,7 +147,13 @@ public class AuthController {
     public ApiResponse<Map<String, Object>> logout(@RequestBody(required = false) LogoutRequest body) {
         String refreshToken = body == null ? null : body.refresh_token();
         if (refreshToken != null && !refreshToken.isBlank()) {
-            jdbc.update("DELETE FROM auth.oauth2_tokens WHERE token_hash = ? AND token_type = 'refresh'", sha256(refreshToken));
+            try {
+                redis.delete(REFRESH_PREFIX + sha256(refreshToken));
+            } catch (Exception e) {
+                org.slf4j.LoggerFactory.getLogger(AuthController.class).error(
+                        "event=degrade component=auth_logout reason=redis_unavailable action=hard_fail");
+                throw new ApiException(503, "service_unavailable", "DEPENDENCY_UNAVAILABLE", "认证存储不可用，请稍后重试");
+            }
         }
         String actor = body == null || body.username() == null ? "unknown" : body.username();
         insertAudit(org.slf4j.MDC.get("trace_id"), actor, "user", "success", "logout", "auth", Map.of());
@@ -143,9 +163,16 @@ public class AuthController {
     private Map<String, Object> tokenPayload(String username, String tenant, List<String> roles, long ttlSeconds) {
         String access = issueToken(username, tenant, roles, ttlSeconds);
         String refresh = UUID.randomUUID().toString().replace("-", "") + UUID.randomUUID();
-        jdbc.update("INSERT INTO auth.oauth2_tokens(token_hash, username, token_type, expires_at) VALUES (?, ?, 'refresh', ?::timestamptz) " +
-                        "ON CONFLICT (token_hash) DO NOTHING",
-                sha256(refresh), username, java.sql.Timestamp.from(java.time.Instant.now().plusSeconds(7 * 24 * 3600)));
+        try {
+            redis.opsForValue().set(
+                    REFRESH_PREFIX + sha256(refresh),
+                    username + "|" + tenant,
+                    java.time.Duration.ofSeconds(REFRESH_TTL_SECONDS));
+        } catch (Exception e) {
+            org.slf4j.LoggerFactory.getLogger(AuthController.class).error(
+                    "event=degrade component=auth_refresh reason=redis_unavailable action=hard_fail");
+            throw new ApiException(503, "service_unavailable", "DEPENDENCY_UNAVAILABLE", "认证存储不可用，请稍后重试");
+        }
         return Map.of("access_token", access, "token_type", "Bearer", "expires_in", ttlSeconds,
                 "refresh_token", refresh, "username", username, "tenant_id", tenant, "roles", roles);
     }
@@ -217,10 +244,17 @@ public class AuthController {
 
     private void insertAudit(String traceId, String actor, String type, String result, String action, String resource, Object detail) {
         try {
-            jdbc.update("INSERT INTO audit.logs(trace_id, actor_id, actor_type, tenant_id, action, resource, result, detail) " +
-                            "VALUES (?, ?, ?, ?, ?, ?, ?, ?::jsonb)",
-                    traceId, actor, type, "default", action, resource, result,
-                    detail instanceof Map ? new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsString(detail) : "{}");
+            String oldValue = null;
+            String newValue = null;
+            if (detail instanceof Map<?, ?> map) {
+                Object o = map.get("old_value");
+                Object n = map.get("new_value");
+                oldValue = o == null ? null : String.valueOf(o);
+                newValue = n == null ? null : String.valueOf(n);
+            }
+            jdbc.update("INSERT INTO audit.logs(trace_id, actor_id, actor_type, tenant_id, action, resource, result, entity_id, old_value, new_value) " +
+                            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    traceId, actor, type, "default", action, resource, result, resource, oldValue, newValue);
         } catch (Exception e) {
             org.slf4j.LoggerFactory.getLogger(AuthController.class).error("审计写入失败: {}", action, e);
         }

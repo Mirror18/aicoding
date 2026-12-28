@@ -14,6 +14,6 @@ for pair in l1-gateway:8100 l2-agent:8200 l3-workflow:8300 l4-app:8400 l5-eval:8
     -H "Authorization: Bearer $TOKEN" \
     --data-urlencode "serviceName=$svc" --data-urlencode "ip=$ip" \
     --data-urlencode "port=$port" --data-urlencode "groupName=DEFAULT_GROUP" \
-    --data-urlencode "namespaceId=public" >/dev/null
+    --data-urlencode "namespaceId=public" --data-urlencode "ephemeral=false" >/dev/null
   echo "  registered $svc -> $ip:$port"
 done

@@ -145,6 +145,11 @@ def check_nacos_config() -> list[str]:
     for forbidden in ("127.0.0.1:8100", "127.0.0.1:8200", "127.0.0.1:8300", "127.0.0.1:8400", "host.docker.internal.invalid"):
         if forbidden in cfg:
             out.append(f"deploy/nacos/configs.yml 含硬链接 {forbidden}")
+    # 单一口径校验：业务数据不得在 Nacos 与 PG 双写
+    if "eval-suites.yaml:" in cfg:
+        out.append("deploy/nacos/configs.yml 不得包含 eval-suites.yaml（评测套件在 PG eval.suites/cases）")
+    if "default-system-prompt:" in cfg:
+        out.append("deploy/nacos/configs.yml 不得包含 default-system-prompt（提示词在 PG prompt.template_versions）")
     return out
 
 

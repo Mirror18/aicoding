@@ -209,10 +209,10 @@ public class UserAdminController {
     private void audit(Principal actor, String action, String resource, Object detail) {
         try {
             String traceId = org.slf4j.MDC.get("trace_id");
-            jdbc.update("INSERT INTO audit.logs(trace_id, actor_id, actor_type, tenant_id, action, resource, result, detail) " +
-                            "VALUES (?, ?, 'user', ?, ?, ?, 'success', ?::jsonb)",
+            jdbc.update("INSERT INTO audit.logs(trace_id, actor_id, actor_type, tenant_id, action, resource, result, entity_id, new_value) " +
+                            "VALUES (?, ?, 'user', ?, ?, ?, 'success', ?, ?)",
                     traceId, actor.username(), actor.tenant(), action, resource,
-                    mapper.writeValueAsString(detail == null ? Map.of() : detail));
+                    resource, detail == null ? null : mapper.writeValueAsString(detail));
         } catch (Exception e) {
             org.slf4j.LoggerFactory.getLogger(UserAdminController.class).error("审计写入失败: {}", action, e);
         }
