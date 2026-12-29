@@ -110,10 +110,22 @@ for (const file of walk(ROOT)) {
   if (isView && lines > 80) qualityWarnings.push(`${relPath}: ${lines} 行（ADR 建议 view < 80 行）`);
 }
 
-const report = { violations, qualityWarnings, checkedAt: new Date().toISOString() };
+let checkedAt = new Date().toISOString();
 const outIdx = process.argv.indexOf("--json");
 if (outIdx >= 0 && process.argv[outIdx + 1]) {
-  fs.writeFileSync(process.argv[outIdx + 1], JSON.stringify(report, null, 2));
+  const outPath = process.argv[outIdx + 1];
+  try {
+    const prev = JSON.parse(fs.readFileSync(outPath, "utf8"));
+    if (
+      JSON.stringify(prev.violations) === JSON.stringify(violations)
+      && JSON.stringify(prev.qualityWarnings) === JSON.stringify(qualityWarnings)
+      && typeof prev.checkedAt === "string"
+    ) {
+      checkedAt = prev.checkedAt;
+    }
+  } catch { /* 首次写入 */ }
+  const report = { violations, qualityWarnings, checkedAt };
+  fs.writeFileSync(outPath, JSON.stringify(report, null, 2));
 }
 
 if (violations.length) {

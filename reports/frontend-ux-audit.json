@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-28T20:04:16.725Z",
+  "generatedAt": "2026-12-29T17:21:09.242Z",
   "totalScore": 93,
   "maturity": "L2",
   "gatePassed": true,
@@ -129,7 +129,7 @@
     "imgsWithoutAlt": [],
     "perf": {
       "built": true,
-      "totalJsKB": 518.3,
+      "totalJsKB": 518,
       "maxChunkKB": 111.2,
       "maxChunkFile": "vendor-DzxFIIj1.js",
       "chunkCount": 66,

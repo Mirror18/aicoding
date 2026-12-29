@@ -73,6 +73,7 @@ for (const m of MODULE_ROUTES) {
 const METHOD_RE = /\.(get|post|patch|del|put|delete)\s*(?:<[^>]*>)?\s*\(/g;
 const DIRECT_RE = /apiRequest(?:<[^>]*>)?\s*\(/g;
 const WORKSPACE_RE = /apiRequest(?:<[^>]*>)?\s*\(\s*getBaseUrl\(\)\s*,\s*getPath\(/g;
+const WORKSPACE_CLIENT_RE = /\bclient\(\)\.request(?:<[^>]*>)?\s*\(/g;
 
 function extractFirstStringArg(src, start) {
   let i = start;
@@ -143,6 +144,15 @@ for (const file of walk(SRC)) {
       addEndpoint(file, methodMatch ? methodMatch[1] : "GET", arg, "workspaceApi");
     }
   }
+  for (const m of src.matchAll(WORKSPACE_CLIENT_RE)) {
+    const arg = extractFirstStringArg(src, m.index + m[0].length);
+    if (arg) {
+      const ctx = src.slice(m.index, Math.min(src.length, m.index + 300));
+      const bounded = ctx.split(/\n\s*(?:[a-zA-Z_]+:\s*\()?client\(\)\.request|buildUrl\(/)[0];
+      const methodMatch = bounded.match(/method:\s*["'](GET|POST|PATCH|PUT|DELETE)["']/);
+      addEndpoint(file, methodMatch ? methodMatch[1] : "GET", arg, "workspaceApi");
+    }
+  }
   for (const m of src.matchAll(DIRECT_RE)) {
     if (m.index > 0 && src.slice(Math.max(0, m.index - 120), m.index).includes("getPath(")) continue;
     const start = m.index + m[0].length;
@@ -199,10 +209,11 @@ function pageAnalysis(page) {
 }
 
 const rows = pages.map((p) => ({ ...p, ...pageAnalysis(p) }));
-const checklistMd = [
+const generatedAt = new Date().toISOString();
+let checklistMd = [
   "# admin 前端能力清单（自动生成）",
   "",
-  `> 生成时间：${new Date().toISOString()} · 来源：\`node scripts/discover.mjs\` · 共 ${rows.length} 个页面、${endpoints.length} 处前端端点声明`,
+  `> 生成时间：${generatedAt} · 来源：\`node scripts/discover.mjs\` · 共 ${rows.length} 个页面、${endpoints.length} 处前端端点声明`,
   "",
   "权限列：`all`=所有登录用户（`VITE_AUTH_ENABLED=true` 时才强制守卫）；`public`=无需登录；其余为角色白名单。",
   "",
@@ -223,8 +234,27 @@ const checklistMd = [
   "",
 ].join("\n");
 
-fs.writeFileSync(path.join(DOCS, "capability-checklist.md"), checklistMd);
-fs.writeFileSync(path.join(DOCS, "frontend-api-inventory.json"), JSON.stringify({ generated_at: new Date().toISOString(), pages: rows, endpoints }, null, 2));
+function writeJsonStable(file, payload) {
+  let previous;
+  try { previous = JSON.parse(fs.readFileSync(file, "utf8")); } catch { /* 首次生成 */ }
+  if (previous && typeof previous.generated_at === "string") {
+    const strip = ({ generated_at: _ts, ...rest }) => JSON.stringify(rest);
+    if (strip(previous) === strip(payload)) payload.generated_at = previous.generated_at;
+  }
+  fs.writeFileSync(file, JSON.stringify(payload, null, 2));
+}
+
+const checklistPath = path.join(DOCS, "capability-checklist.md");
+if (fs.existsSync(checklistPath)) {
+  const prevChecklist = read(checklistPath);
+  const stripTs = (s) => s.replace(/> 生成时间：[^\s·]+/, "> 生成时间：<TS>");
+  if (stripTs(prevChecklist) === stripTs(checklistMd)) checklistMd = prevChecklist;
+}
+fs.writeFileSync(checklistPath, checklistMd);
+writeJsonStable(
+  path.join(DOCS, "frontend-api-inventory.json"),
+  { generated_at: generatedAt, pages: rows, endpoints },
+);
 
 // ---------- 4. OpenAPI 快照 ----------
 if (process.argv.includes("--snapshot")) {
@@ -242,7 +272,7 @@ if (process.argv.includes("--snapshot")) {
       } catch { /* unreachable */ }
     }
   }
-  fs.writeFileSync(path.join(DOCS, "openapi-snapshot.json"), JSON.stringify({ generated_at: new Date().toISOString(), services: openapi }, null, 2));
+  writeJsonStable(path.join(DOCS, "openapi-snapshot.json"), { generated_at: new Date().toISOString(), services: openapi });
   console.log(`OpenAPI snapshot: ${Object.keys(openapi).join(", ") || "(none)"}`);
 }
 console.log(`Discovered ${rows.length} pages and ${endpoints.length} endpoint declarations → docs/frontend/`);

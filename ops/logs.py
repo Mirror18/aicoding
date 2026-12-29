@@ -5,8 +5,10 @@ from __future__ import annotations
 import json
 import logging
 import os
-import urllib.parse
+import re
+import time
 import urllib.request
+from urllib.parse import urlencode
 from pathlib import Path
 from typing import Any
 
@@ -45,14 +47,8 @@ def _tail_file(path: Path, lines: int = 20) -> list[str]:
     return content[-max(1, min(lines, 500)):]
 
 
-def _loki_lines(layer: str, lines: int = 40, *, timeout: float = 1.5) -> list[str]:
-    """走 Loki 官方 HTTP API 查询指定层/服务日志（LogQL: {job="aicoding",service="<svc>"}）。"""
-    service = LAYER_SERVICE.get(layer, layer)
-    if not re.fullmatch(r"[A-Za-z0-9_.-]+", service):
-        return []
-    limit = max(1, min(lines, 500))
+def _query_loki(query: str, limit: int, timeout: float) -> list[str]:
     now_ns = time.time_ns()
-    query = f'{{job="{LOKI_JOB}",service="{service}"}}'
     params = urlencode({
         "query": query,
         "limit": limit,
@@ -74,6 +70,22 @@ def _loki_lines(layer: str, lines: int = 40, *, timeout: float = 1.5) -> list[st
                 rows.append((0, str(line)))
     rows.sort(key=lambda item: item[0])
     return [line for _, line in rows[-limit:]]
+
+
+def _loki_lines(layer: str, lines: int = 40, *, timeout: float = 1.5) -> list[str]:
+    """走 Loki 官方 HTTP API 查询指定层/服务日志（优先 service 标签，回退本地文件名标签）。"""
+    service = LAYER_SERVICE.get(layer, layer)
+    if not re.fullmatch(r"[A-Za-z0-9_.-]+", service):
+        return []
+    limit = max(1, min(lines, 500))
+    rows = _query_loki(f'{{job="{LOKI_JOB}",service="{service}"}}', limit, timeout)
+    if rows:
+        return rows
+    if re.fullmatch(r"[A-Za-z0-9_.-]+", layer):
+        return _query_loki(
+            f'{{job="{LOKI_JOB}",filename=~".*/{re.escape(layer)}[.]log"}}', limit, timeout
+        )
+    return []
 
 
 def _logs_for_layer(layer: str, lines: int = 40) -> dict[str, Any]:

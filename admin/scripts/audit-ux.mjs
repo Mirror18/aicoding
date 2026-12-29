@@ -322,7 +322,15 @@ const result = {
 };
 
 fs.mkdirSync(REPORTS, { recursive: true });
-fs.writeFileSync(path.join(REPORTS, "frontend-ux-audit.json"), JSON.stringify(result, null, 2));
+const auditJsonPath = path.join(REPORTS, "frontend-ux-audit.json");
+try {
+  const prev = JSON.parse(fs.readFileSync(auditJsonPath, "utf8"));
+  const strip = ({ generatedAt: _ts, ...rest }) => JSON.stringify(rest);
+  if (typeof prev.generatedAt === "string" && strip(prev) === strip(result)) {
+    result.generatedAt = prev.generatedAt;
+  }
+} catch { /* 首次写入 */ }
+fs.writeFileSync(auditJsonPath, JSON.stringify(result, null, 2));
 
 const pass = (ok) => (ok ? "✅" : "❌");
 const snap = [
@@ -377,6 +385,11 @@ if (start >= 0 && finish > start) {
 } else {
   doc += `\n${BEGIN}\n${snap}\n${END}\n`;
 }
+try {
+  const prevDoc = fs.existsSync(docPath) ? read(docPath) : "";
+  const stripTs = (s) => s.replace(/> 生成时间：[^\s·]+/, "> 生成时间：<TS>");
+  if (prevDoc && stripTs(prevDoc) === stripTs(doc)) doc = prevDoc;
+} catch { /* 写入失败继续常规写入 */ }
 fs.writeFileSync(docPath, doc);
 
 console.log(
