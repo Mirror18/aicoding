@@ -124,7 +124,7 @@
 | `X-Request-Id` / `X-Trace-Id` | 入口生成/透传，所有响应回显，错误包络 `trace_id` 一致；兼容 W3C `traceparent` 由网关统一解析/回写 |
 | `Retry-After` + `X-RateLimit-Limit/Remaining/Reset` | 429/503 必带 `Retry-After`；限流响应带真实 `X-RateLimit-*`（由网关 Redis 令牌桶真实值生成） |
 | `Cache-Control` | SSE `no-cache`；含用户数据的 GET `private, no-store`；可缓存 GET 显式 `max-age` |
-| `Content-Encoding: gzip` | 大于 1KB 的 JSON 响应启用 gzip（SSE 除外） |
+| `Content-Encoding: gzip` | 大于 1KB 的 JSON 响应可由网关按 `Accept-Encoding` 启用 gzip（SSE 除外）；规范化过滤器不得手压 gzip 二进制，须交由 `ModifyResponseBodyGatewayFilterFactory` 的 `GzipMessageBodyResolver` 编解码，避免 UTF-8 二次编码损坏 |
 | `Deprecation` / `Sunset` | 弃用接口响应带 RFC 8594 头 + `Link: <docs>; rel="sunset"` |
 
 - 防 SSRF：出站 URL 校验 scheme、DNS 解析后拒绝私网/环回/链路本地 IP、限制重定向与响应大小（各层作为自身安全约束保留）。

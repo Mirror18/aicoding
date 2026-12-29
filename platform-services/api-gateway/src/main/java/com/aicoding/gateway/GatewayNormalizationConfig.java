@@ -11,9 +11,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
 
-import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
-import java.util.zip.GZIPOutputStream;
 
 /**
  * 网关统一入参/出参规范化（复用 Spring Cloud Gateway 官方 ModifyResponseBodyGatewayFilterFactory）：
@@ -107,18 +105,7 @@ public class GatewayNormalizationConfig {
             response.getHeaders().remove(HttpHeaders.CONTENT_LENGTH);
             return "";
         }
-        String accept = request.getHeaders().getFirst(HttpHeaders.ACCEPT_ENCODING);
-        if (accept != null && accept.toLowerCase().contains("gzip") && out.length >= 1024) {
-            try (ByteArrayOutputStream baos = new ByteArrayOutputStream();
-                 GZIPOutputStream gz = new GZIPOutputStream(baos)) {
-                gz.write(out);
-                gz.finish();
-                out = baos.toByteArray();
-                response.getHeaders().set("Content-Encoding", "gzip");
-                response.getHeaders().set("Vary", "Accept-Encoding");
-            } catch (Exception ignored) { }
-        }
         response.getHeaders().remove(HttpHeaders.CONTENT_LENGTH);
-        return new String(out, StandardCharsets.ISO_8859_1);
+        return normalized;
     }
 }
