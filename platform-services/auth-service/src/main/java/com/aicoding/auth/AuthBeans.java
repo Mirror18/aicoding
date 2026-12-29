@@ -11,7 +11,6 @@ import org.springframework.security.oauth2.server.authorization.client.Registere
 import org.springframework.security.oauth2.server.authorization.client.RegisteredClientRepository;
 import org.springframework.security.oauth2.server.authorization.settings.ClientSettings;
 import org.springframework.security.oauth2.server.authorization.settings.TokenSettings;
-import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.time.Duration;
 import java.util.UUID;
@@ -26,7 +25,7 @@ public class AuthBeans {
     }
 
     @Bean
-    public UserDetailsService userDetailsService(JdbcTemplate jdbc) { return AuthController.userDetails(jdbc); }
+    public UserDetailsService userDetailsService(AuthRepository repository) { return repository::loadUserDetails; }
 
     @Bean
     public RegisteredClientRepository registeredClientRepository(

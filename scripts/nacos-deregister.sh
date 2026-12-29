@@ -15,9 +15,10 @@ for pair in l0-inference:8000 l1-gateway:8100 l2-agent:8200 l3-workflow:8300 l4-
 d=json.load(sys.stdin)
 for i in d.get("data") or []:
     print(f"{i[\"ip\"]} {i[\"port\"]}")' 2>/dev/null \
-    | while read -r ip p; do
+    | while read -r ip instance_port; do
         [ -n "$ip" ] || continue
-        curl -s -m 5 -X DELETE "$NACOS/nacos/v3/admin/ns/instance?serviceName=$svc&ip=$ip&port=$port&groupName=DEFAULT_GROUP&namespaceId=public&ephemeral=false" \
+        instance_port="${instance_port:-$port}"
+        curl -s -m 5 -X DELETE "$NACOS/nacos/v3/admin/ns/instance?serviceName=$svc&ip=$ip&port=$instance_port&groupName=DEFAULT_GROUP&namespaceId=public&ephemeral=false" \
           -H "Authorization: Bearer $TOKEN" >/dev/null 2>&1 || true
       done
 done

@@ -1,8 +1,8 @@
 /** Workspace API 客户端：封装 L4 任务、空间、RAG、Research、Coding 及 SSE 事件流订阅。 */
 
-import { apiRequest, buildUrl } from "@/shared/api/client";
-import { gatewayBase, loadAuth } from "@/shared/auth";
-import { useCredentialsStore, useEndpointsStore } from "@/shared/stores/env";
+import { createModuleApi } from "@/shared/api/createModuleApi";
+import { errorMessage as sharedErrorMessage } from "@/shared/api/client";
+import { useModuleClient } from "@/shared/api/moduleClient";
 import type {
   AppType,
   ConnectionMode,
@@ -18,33 +18,15 @@ import type {
   TaskStep,
 } from "./types";
 
-function getBaseUrl() {
-  if (!import.meta.env.VITE_STANDALONE_LAYER) return gatewayBase();
-  const endpoints = useEndpointsStore();
-  return endpoints.endpoints.l4 || "http://127.0.0.1:8400";
-}
-
-function getPath(path: string) {
-  if (!import.meta.env.VITE_STANDALONE_LAYER) return `/api/l4${path}`;
-  return path;
-}
-
-function getToken() {
-  if (!import.meta.env.VITE_STANDALONE_LAYER) return loadAuth()?.access_token || undefined;
-  const credentials = useCredentialsStore();
-  return credentials.credentials.l4 || undefined;
-}
+const client = () => useModuleClient("l4");
 
 export const workspaceApi = {
   // ---- 系统状态
-  systemInfo: () =>
-    apiRequest<SystemInfo>(getBaseUrl(), getPath("/v1/system/info"), { token: getToken() }),
-  downstream: () =>
-    apiRequest<Record<string, any>>(getBaseUrl(), getPath("/v1/system/downstream"), { token: getToken() }),
+  systemInfo: () => client().request<SystemInfo>("/v1/system/info"),
+  downstream: () => client().request<Record<string, any>>("/v1/system/downstream"),
 
   // ---- 空间资产
-  listSpaces: () =>
-    apiRequest<{ spaces: Space[] }>(getBaseUrl(), getPath("/v1/spaces"), { token: getToken() }),
+  listSpaces: () => client().request<{ spaces: Space[] }>("/v1/spaces"),
   createSpace: (payload: {
     name: string;
     space_type: Space["space_type"];
@@ -52,37 +34,28 @@ export const workspaceApi = {
     tenant_id?: string;
     is_public?: boolean;
     config?: Record<string, unknown>;
-  }) =>
-    apiRequest<Space>(getBaseUrl(), getPath("/v1/spaces"), {
-      method: "POST",
-      body: payload,
-      token: getToken(),
-    }),
+  }) => client().request<Space>("/v1/spaces", { method: "POST", body: payload }),
   deleteSpace: (spaceId: string) =>
-    apiRequest<{ deleted: boolean }>(getBaseUrl(), getPath(`/v1/spaces/${encodeURIComponent(spaceId)}`), {
+    client().request<{ deleted: boolean }>(`/v1/spaces/${encodeURIComponent(spaceId)}`, {
       method: "DELETE",
-      token: getToken(),
     }),
   uploadDocument: (
     spaceId: string,
     payload: { uri: string; title?: string; content: string; kind?: string },
   ) =>
-    apiRequest<{ artifact_id: string; chunk_count: number; skipped: boolean }>(
-      getBaseUrl(),
-      getPath(`/v1/spaces/${encodeURIComponent(spaceId)}/documents`),
-      { method: "POST", body: payload, token: getToken() },
+    client().request<{ artifact_id: string; chunk_count: number; skipped: boolean }>(
+      `/v1/spaces/${encodeURIComponent(spaceId)}/documents`,
+      { method: "POST", body: payload },
     ),
   mountDirectory: (spaceId: string, directory: string) =>
-    apiRequest<{ count: number; files: { path: string }[] }>(
-      getBaseUrl(),
-      getPath(`/v1/spaces/${encodeURIComponent(spaceId)}/mount-directory`),
-      { method: "POST", body: { directory }, token: getToken() },
+    client().request<{ count: number; files: { path: string }[] }>(
+      `/v1/spaces/${encodeURIComponent(spaceId)}/mount-directory`,
+      { method: "POST", body: { directory } },
     ),
   searchSpaces: (query: string, spaceIds: string[], topK = 5) =>
-    apiRequest<{ hits: SearchHit[] }>(getBaseUrl(), getPath("/v1/spaces/search"), {
+    client().request<{ hits: SearchHit[] }>("/v1/spaces/search", {
       method: "POST",
       body: { query, space_ids: spaceIds, top_k: topK },
-      token: getToken(),
     }),
 
   // ---- 任务全生命周期
@@ -91,39 +64,25 @@ export const workspaceApi = {
     title: string;
     input_params: Record<string, unknown>;
     async_mode?: boolean;
-  }) =>
-    apiRequest<Task>(getBaseUrl(), getPath("/v1/tasks"), {
-      method: "POST",
-      body: payload,
-      token: getToken(),
-    }),
+  }) => client().request<Task>("/v1/tasks", { method: "POST", body: payload }),
   getTask: (taskId: string) =>
-    apiRequest<Task>(getBaseUrl(), getPath(`/v1/tasks/${encodeURIComponent(taskId)}`), {
-      token: getToken(),
-    }),
+    client().request<Task>(`/v1/tasks/${encodeURIComponent(taskId)}`),
   getTaskSteps: (taskId: string) =>
-    apiRequest<{ steps: TaskStep[] }>(
-      getBaseUrl(),
-      getPath(`/v1/tasks/${encodeURIComponent(taskId)}/steps`),
-      { token: getToken() },
+    client().request<{ steps: TaskStep[] }>(
+      `/v1/tasks/${encodeURIComponent(taskId)}/steps`,
     ),
   listTasks: (appType?: AppType) =>
-    apiRequest<{ tasks: Task[] }>(
-      getBaseUrl(),
-      getPath(`/v1/tasks${appType ? `?app_type=${encodeURIComponent(appType)}` : ""}`),
-      { token: getToken() },
-    ),
+    client().request<{ tasks: Task[] }>("/v1/tasks", {
+      query: { app_type: appType },
+    }),
   cancelTask: (taskId: string) =>
-    apiRequest<{ status: string }>(
-      getBaseUrl(),
-      getPath(`/v1/tasks/${encodeURIComponent(taskId)}/cancel`),
-      { method: "POST", token: getToken() },
+    client().request<{ status: string }>(
+      `/v1/tasks/${encodeURIComponent(taskId)}/cancel`,
+      { method: "POST" },
     ),
   eventHistory: (taskId: string) =>
-    apiRequest<{ events: StreamEvent[] }>(
-      getBaseUrl(),
-      getPath(`/v1/tasks/${encodeURIComponent(taskId)}/events/history`),
-      { token: getToken() },
+    client().request<{ events: StreamEvent[] }>(
+      `/v1/tasks/${encodeURIComponent(taskId)}/events/history`,
     ),
 
   // ---- RAG 对话与会话线程
@@ -133,27 +92,17 @@ export const workspaceApi = {
     top_k?: number;
     tenant_id?: string;
     async_mode?: boolean;
-  }) =>
-    apiRequest<{ id?: string; task_id?: string }>(getBaseUrl(), getPath("/v1/apps/rag/query"), {
-      method: "POST",
-      body: payload,
-      token: getToken(),
-    }),
+  }) => client().request<{ id?: string; task_id?: string }>("/v1/apps/rag/query", {
+    method: "POST",
+    body: payload,
+  }),
   createThread: (payload: { title: string; selected_space_ids?: string[] }) =>
-    apiRequest<RagThread>(getBaseUrl(), getPath("/v1/apps/rag/threads"), {
-      method: "POST",
-      body: payload,
-      token: getToken(),
-    }),
+    client().request<RagThread>("/v1/apps/rag/threads", { method: "POST", body: payload }),
   listThreads: () =>
-    apiRequest<{ threads: RagThread[] }>(getBaseUrl(), getPath("/v1/apps/rag/threads"), {
-      token: getToken(),
-    }),
+    client().request<{ threads: RagThread[] }>("/v1/apps/rag/threads"),
   listThreadMessages: (threadId: string) =>
-    apiRequest<{ thread_id: string; messages: RagMessage[] }>(
-      getBaseUrl(),
-      getPath(`/v1/apps/rag/threads/${encodeURIComponent(threadId)}/messages`),
-      { token: getToken() },
+    client().request<{ thread_id: string; messages: RagMessage[] }>(
+      `/v1/apps/rag/threads/${encodeURIComponent(threadId)}/messages`,
     ),
 
   // ---- Deep Research
@@ -164,13 +113,12 @@ export const workspaceApi = {
     fetch_pages?: boolean;
     async_mode?: boolean;
   }) =>
-    apiRequest<{ id?: string; task_id?: string }>(getBaseUrl(), getPath("/v1/apps/research/tasks"), {
+    client().request<{ id?: string; task_id?: string }>("/v1/apps/research/tasks", {
       method: "POST",
       body: payload,
-      token: getToken(),
     }),
   reportUrl: (taskId: string) =>
-    buildUrl(getBaseUrl(), getPath(`/v1/apps/research/tasks/${encodeURIComponent(taskId)}/report`)),
+    client().url(`/v1/apps/research/tasks/${encodeURIComponent(taskId)}/report`),
 
   // ---- Coding Agent
   codingTask: (payload: {
@@ -182,28 +130,22 @@ export const workspaceApi = {
     require_approval?: boolean;
     async_mode?: boolean;
   }) =>
-    apiRequest<{ id?: string; task_id?: string }>(getBaseUrl(), getPath("/v1/apps/coding/tasks"), {
+    client().request<{ id?: string; task_id?: string }>("/v1/apps/coding/tasks", {
       method: "POST",
       body: payload,
-      token: getToken(),
     }),
   listPatches: (taskId: string) =>
-    apiRequest<{ patches: DiffPatch[] }>(
-      getBaseUrl(),
-      getPath(`/v1/apps/coding/tasks/${encodeURIComponent(taskId)}/patches`),
-      { token: getToken() },
+    client().request<{ patches: DiffPatch[] }>(
+      `/v1/apps/coding/tasks/${encodeURIComponent(taskId)}/patches`,
     ),
   reviewTask: (taskId: string, action: "approve" | "reject", comment?: string) =>
-    apiRequest<{ status: string; review_status: string }>(
-      getBaseUrl(),
-      getPath(`/v1/apps/coding/${encodeURIComponent(taskId)}/review`),
-      { method: "POST", body: { action, comment }, token: getToken() },
+    client().request<{ status: string; review_status: string }>(
+      `/v1/apps/coding/${encodeURIComponent(taskId)}/review`,
+      { method: "POST", body: { action, comment } },
     ),
   getFileContent: (taskId: string, filePath: string) =>
-    apiRequest<{ path: string; content: string }>(
-      getBaseUrl(),
-      getPath(`/v1/apps/coding/tasks/${encodeURIComponent(taskId)}/files/${encodeURIComponent(filePath)}`),
-      { token: getToken() },
+    client().request<{ path: string; content: string }>(
+      `/v1/apps/coding/tasks/${encodeURIComponent(taskId)}/files/${encodeURIComponent(filePath)}`,
     ),
 };
 
@@ -281,7 +223,7 @@ export function subscribeTaskEvents(
     return cleanup;
   }
 
-  const sseUrl = buildUrl(getBaseUrl(), getPath(`/v1/tasks/${encodeURIComponent(taskId)}/events`));
+  const sseUrl = client().url(`/v1/tasks/${encodeURIComponent(taskId)}/events`);
   source = new EventSource(sseUrl);
   handlers.onModeChange?.("sse");
 
@@ -309,9 +251,6 @@ export function subscribeTaskEvents(
 }
 
 /** 模型游乐场双端点 API（统一由 createModuleApi 走网关或 standalone 直连）。 */
-import { createModuleApi } from "@/shared/api/createModuleApi";
-import { errorMessage as sharedErrorMessage } from "@/shared/api/client";
-
 export function useWorkspaceApi() {
   const targetClient = (target: "l0" | "l1") => createModuleApi(target);
   return {
@@ -322,7 +261,7 @@ export function useWorkspaceApi() {
       handlers: import("@/shared/api/client").SSEHandlers,
       signal?: AbortSignal,
     ) => targetClient(target).client.sse("/v1/chat/completions", body, handlers, { signal }),
-    baseUrl: (target: "l0" | "l1") => useEndpointsStore().endpoints[target] || "",
+    baseUrl: (target: "l0" | "l1") => targetClient(target).client.base(),
     errorMessage: sharedErrorMessage,
   };
 }

@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# 本地开发默认密钥/引导变量（up.sh 与 dev-up.sh 共用，已设置的环境变量优先）。
+export POSTGRES_USER="${POSTGRES_USER:-aicoding}"
+export POSTGRES_PASSWORD="${POSTGRES_PASSWORD:-aicoding}"
+export POSTGRES_DB="${POSTGRES_DB:-aicoding}"
+export REDIS_PASSWORD="${REDIS_PASSWORD:-aicoding-redis}"
+export RABBITMQ_USER="${RABBITMQ_USER:-aicoding}"
+export RABBITMQ_PASSWORD="${RABBITMQ_PASSWORD:-aicoding}"
+export SEAWEEDFS_S3_KEY="${SEAWEEDFS_S3_KEY:-aicoding}"
+export SEAWEEDFS_S3_SECRET="${SEAWEEDFS_S3_SECRET:-aicoding-s3-secret}"
+export AICODING_JWT_SECRET="${AICODING_JWT_SECRET:-aicoding-local-jwt-secret-please-change-in-production-32chars}"
+export AICODING_L1_ADMIN_TOKEN="${AICODING_L1_ADMIN_TOKEN:-local-l1-admin-token}"
+export AICODING_INIT_ADMIN_USER="${AICODING_INIT_ADMIN_USER:-${AICODING_TEST_ADMIN_USER:-admin}}"
+export AICODING_INIT_ADMIN_PASSWORD="${AICODING_INIT_ADMIN_PASSWORD:-${AICODING_TEST_ADMIN_PASSWORD:-admin123456}}"
+export AICODING_INIT_ADMIN_TENANT="${AICODING_INIT_ADMIN_TENANT:-default}"

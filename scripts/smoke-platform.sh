@@ -7,8 +7,8 @@ GW="${AICODING_PLATFORM_GATEWAY:-http://127.0.0.1:18088}"
 NACOS="${NACOS_URL:-http://127.0.0.1:8848}"
 NACOS_USER="${NACOS_USER:-nacos}"
 NACOS_PASSWORD="${NACOS_PASSWORD:-nacos}"
-PG_USER="${POSTGRES_USER:-aicoding}"
-PG_DB="${POSTGRES_DB:-aicoding}"
+export PG_USER="${POSTGRES_USER:-aicoding}"
+export PG_DB="${POSTGRES_DB:-aicoding}"
 USER="${AICODING_ADMIN_USER:-${AICODING_INIT_ADMIN_USER:-${AICODING_TEST_ADMIN_USER:-admin}}}"
 PASS="${AICODING_ADMIN_PASS:-${AICODING_INIT_ADMIN_PASSWORD:-${AICODING_TEST_ADMIN_PASSWORD:-admin123456}}}"
 TMP="$(mktemp -d)"
@@ -41,8 +41,6 @@ curl -fsS -m 10 "$GW/api/audit/logs?limit=5" -H "Authorization: Bearer $JWT" \
 
 step "3. Trace 直写 PG + 查询/Tree"
 TID="tr_$(python3 -c 'import uuid;print(uuid.uuid4().hex[:16])')"
-docker_extra=""
-if command -v docker >/dev/null 2>&1; then docker_extra=1; fi
 python3 - "$TID" <<'PY'
 import os, sys, subprocess, datetime
 tid=sys.argv[1]

@@ -6,6 +6,7 @@
  */
 import {
   apiRequest,
+  buildUrl,
   streamSSE,
   streamText,
   type RequestOptions,
@@ -38,6 +39,7 @@ export interface ModuleClient {
   ) => Promise<void>;
   base: () => string;
   token: () => string | undefined;
+  url: (path: string) => string;
 }
 
 export function useModuleClient(moduleKey: ModuleKey): ModuleClient {
@@ -78,5 +80,8 @@ export function useModuleClient(moduleKey: ModuleKey): ModuleClient {
     },
     base,
     token: tokenSync,
+    url(path: string): string {
+      return buildUrl(base(), `${prefix()}${path}`);
+    },
   };
 }

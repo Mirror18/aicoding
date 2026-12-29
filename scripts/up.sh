@@ -23,19 +23,8 @@ mkdir -p "$LOG_DIR" "$PID_DIR"
 export AICODING_TRACE_DIR="${AICODING_TRACE_DIR:-$ROOT/traces}"
 
 # 密钥与部署引导 env（Nacos 配置通过 ${VAR:default} 引用；非密钥业务配置见 deploy/nacos/configs.yml）
-export POSTGRES_USER="${POSTGRES_USER:-aicoding}"
-export POSTGRES_PASSWORD="${POSTGRES_PASSWORD:-aicoding}"
-export POSTGRES_DB="${POSTGRES_DB:-aicoding}"
-export REDIS_PASSWORD="${REDIS_PASSWORD:-aicoding-redis}"
-export RABBITMQ_USER="${RABBITMQ_USER:-aicoding}"
-export RABBITMQ_PASSWORD="${RABBITMQ_PASSWORD:-aicoding}"
-export SEAWEEDFS_S3_KEY="${SEAWEEDFS_S3_KEY:-aicoding}"
-export SEAWEEDFS_S3_SECRET="${SEAWEEDFS_S3_SECRET:-aicoding-s3-secret}"
-export AICODING_JWT_SECRET="${AICODING_JWT_SECRET:-aicoding-local-jwt-secret-please-change-in-production-32chars}"
-export AICODING_L1_ADMIN_TOKEN="${AICODING_L1_ADMIN_TOKEN:-local-l1-admin-token}"
-export AICODING_INIT_ADMIN_USER="${AICODING_INIT_ADMIN_USER:-${AICODING_TEST_ADMIN_USER:-admin}}"
-export AICODING_INIT_ADMIN_PASSWORD="${AICODING_INIT_ADMIN_PASSWORD:-${AICODING_TEST_ADMIN_PASSWORD:-admin123456}}"
-export AICODING_INIT_ADMIN_TENANT="${AICODING_INIT_ADMIN_TENANT:-default}"
+# 密钥与部署引导 env（Nacos 配置通过 ${VAR:default} 引用；非密钥业务配置见 deploy/nacos/configs.yml）
+[ -f "$ROOT/scripts/default-env.sh" ] && source "$ROOT/scripts/default-env.sh"
 
 # Nacos 托管键：dev-local 形态不注入默认值并清除继承覆盖，确保与 compose 同一条配置路径
 NACOS_MANAGED_KEYS=(

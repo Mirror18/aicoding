@@ -1,13 +1,10 @@
 package com.aicoding.gateway;
 
 import io.jsonwebtoken.Claims;
-import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.security.Keys;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.cloud.gateway.filter.GlobalFilter;
 import org.springframework.core.Ordered;
-import org.springframework.core.io.buffer.DataBufferUtils;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -17,7 +14,6 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
 
-import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
 
 /**
@@ -27,20 +23,17 @@ import java.nio.charset.StandardCharsets;
 @Component
 @RefreshScope
 public class IdentityHeaderFilter implements GlobalFilter, Ordered {
-    private final SecretKey key;
-    private final GatewayIdempotencyService idempotency;
+    private final GatewayTokenVerifier tokenVerifier;
+    private final GatewayIdempotencyInterceptor idempotency;
     private final boolean authEnabled;
-    private final boolean normalizationEnabled;
 
     public IdentityHeaderFilter(
-            @Value("${aicoding.jwt-secret}") String secret,
-            GatewayIdempotencyService idempotency,
-            @Value("${aicoding.gateway.auth-enabled:true}") boolean authEnabled,
-            @Value("${aicoding.gateway.normalization.enabled:true}") boolean normalizationEnabled) {
-        this.key = Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
+            GatewayTokenVerifier tokenVerifier,
+            GatewayIdempotencyInterceptor idempotency,
+            @Value("${aicoding.gateway.auth-enabled:true}") boolean authEnabled) {
+        this.tokenVerifier = tokenVerifier;
         this.idempotency = idempotency;
         this.authEnabled = authEnabled;
-        this.normalizationEnabled = normalizationEnabled;
     }
 
     @Override
@@ -48,15 +41,14 @@ public class IdentityHeaderFilter implements GlobalFilter, Ordered {
         var req = exchange.getRequest();
         var resp = exchange.getResponse();
         String path = req.getPath().value();
-        String traceId = GatewayContract.traceId(req.getHeaders().getFirst("X-Trace-Id"));
+        String traceId = GatewayTrace.traceId(req.getHeaders().getFirst("X-Trace-Id"));
         String requestId = req.getHeaders().getFirst("X-Request-Id");
         if (requestId == null || requestId.isBlank()) requestId = traceId;
-        String traceparent = GatewayContract.traceparent(req.getHeaders().getFirst("traceparent"), traceId);
+        String traceparent = GatewayTrace.traceparent(req.getHeaders().getFirst("traceparent"), traceId);
 
         resp.getHeaders().set("X-Trace-Id", traceId);
         resp.getHeaders().set("X-Request-Id", requestId);
         if (traceparent != null) resp.getHeaders().set("traceparent", traceparent);
-        // 限流由 GatewayRateLimitFilter 调用官方 RedisRateLimiter 执行并写入真实 X-RateLimit-* 头
         return proceed(exchange, chain, path, traceId, traceparent);
     }
 
@@ -67,12 +59,12 @@ public class IdentityHeaderFilter implements GlobalFilter, Ordered {
         boolean isAuthPath = path.startsWith("/auth/") || path.startsWith("/oauth2/")
                 || path.equals("/userinfo") || path.startsWith("/.well-known/")
                 || path.equals("/healthz") || path.startsWith("/actuator/");
-        Claims claims = parseJwt(req.getHeaders().getFirst(HttpHeaders.AUTHORIZATION));
+        Claims claims = tokenVerifier.parseBearer(req.getHeaders().getFirst(HttpHeaders.AUTHORIZATION));
         boolean isDataPlane = path.startsWith("/v1/") || path.startsWith("/api/l1/");
         if (authEnabled && !isAuthPath && claims == null && !(isDataPlane && hasApiKey(req))) {
             resp.getHeaders().set("Retry-After", "60");
             return writeJson(resp, HttpStatus.UNAUTHORIZED,
-                    GatewayContract.errorBody(401, "UNAUTHENTICATED", "未认证或凭据无效", traceId), traceId);
+                    GatewayEnvelope.errorBody(401, "UNAUTHENTICATED", "未认证或凭据无效", traceId), traceId);
         }
         // 剥离外部伪造身份头，注入可信身份
         var mutated = req.mutate();
@@ -89,47 +81,7 @@ public class IdentityHeaderFilter implements GlobalFilter, Ordered {
         mutated.header("X-Trace-Id", traceId);
         if (traceparent != null) mutated.header("traceparent", traceparent);
         ServerWebExchange next = exchange.mutate().request(mutated.build()).build();
-
-        final String resolvedTenant = tenant;
-        String idempotencyKey = req.getHeaders().getFirst("Idempotency-Key");
-        if (normalizationEnabled && "POST".equalsIgnoreCase(req.getMethod().name())
-                && idempotencyKey != null && !idempotencyKey.isBlank() && !GatewayContract.isProtocolNative(path)) {
-            return req.getBody().reduce(new byte[0], (acc, buf) -> {
-                        byte[] chunk = new byte[buf.readableByteCount()];
-                        buf.read(chunk);
-                        DataBufferUtils.release(buf);
-                        byte[] merged = java.util.Arrays.copyOf(acc, acc.length + chunk.length);
-                        System.arraycopy(chunk, 0, merged, acc.length, chunk.length);
-                        return merged;
-                    }).flatMap(bodyBytes -> {
-                        String body = new String(bodyBytes, StandardCharsets.UTF_8);
-                        return idempotency.check(resolvedTenant, idempotencyKey.trim(), path, GatewayIdempotencyService.sha256(body))
-                                .flatMap(cached -> {
-                                    if (!cached.hash().equals(GatewayIdempotencyService.sha256(body))) {
-                                        return GatewayIdempotencyService.conflict(resp, traceId);
-                                    }
-                                    byte[] bytes = GatewayContract.normalizeEnvelope(cached.body(), traceId)
-                                            .getBytes(StandardCharsets.UTF_8);
-                                    resp.setStatusCode(GatewayContract.statusOf(cached.status()));
-                                    resp.getHeaders().setContentType(MediaType.APPLICATION_JSON);
-                                    resp.getHeaders().set("X-Trace-Id", traceId);
-                                    resp.getHeaders().set("X-Idempotent-Replay", "true");
-                                    resp.getHeaders().setContentLength(bytes.length);
-                                    return resp.writeWith(Mono.just(resp.bufferFactory().wrap(bytes)));
-                                })
-                                .switchIfEmpty(Mono.defer(() -> chain.filter(next)));
-                    });
-        }
-        return chain.filter(next);
-    }
-
-    private Claims parseJwt(String bearer) {
-        if (bearer == null || !bearer.startsWith("Bearer ")) return null;
-        try {
-            return Jwts.parser().verifyWith(key).build().parseSignedClaims(bearer.substring(7)).getPayload();
-        } catch (Exception ignored) {
-            return null;
-        }
+        return idempotency.intercept(exchange, next, path, traceId, tenant, chain);
     }
 
     private static Mono<Void> writeJson(ServerHttpResponse resp, HttpStatus status, String body, String traceId) {
