@@ -20,4 +20,7 @@ if ! curl -fsS -m 1 http://127.0.0.1:8090/healthz >/dev/null 2>&1; then
 fi
 
 cd "$ADMIN_DIR"
+# 统一控制台默认开启登录/RBAC 守卫并指向本地网关（可被外部环境变量覆盖）
+export VITE_AUTH_ENABLED="${VITE_AUTH_ENABLED:-true}"
+export VITE_GATEWAY_URL="${VITE_GATEWAY_URL:-http://127.0.0.1:18088}"
 exec npm run dev -- --port "$PORT"

@@ -37,7 +37,9 @@ if [ "$WITH_WEB" = "1" ]; then
     if [ ! -d "$WEB_DIR/node_modules" ]; then
       echo "  ⚠️ 未安装前端依赖，跳过 Web：cd $WEB_DIR && npm install（或 pnpm install）"
     else
-      ( cd "$WEB_DIR" && exec nohup ./node_modules/.bin/vite --host 0.0.0.0 --port 8080 ) \
+      ( cd "$WEB_DIR" && export VITE_AUTH_ENABLED="${VITE_AUTH_ENABLED:-true}" \
+        && export VITE_GATEWAY_URL="${VITE_GATEWAY_URL:-http://127.0.0.1:${AICODING_LOCAL_GATEWAY_PORT:-18088}}" \
+        && exec nohup ./node_modules/.bin/vite --host 0.0.0.0 --port 8080 ) \
         >"$LOG_DIR/web.log" 2>&1 &
       echo $! >"$PID_DIR/web.pid"
       for _ in $(seq 1 30); do
