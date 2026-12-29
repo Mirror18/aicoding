@@ -20,6 +20,7 @@
 
 - [为什么做这个项目](#为什么做这个项目)
 - [核心亮点](#核心亮点)
+- [运行截图](#运行截图)
 - [架构全景](#架构全景)
 - [分层详解（L0–L5）](#分层详解l0l5)
 - [平台底座与前端控制台](#平台底座与前端控制台)
@@ -58,6 +59,40 @@ AICoding 的选择是**把每一层都自己实现一遍，并用清晰的边界
 | **L5 真闭环** | Trace 采集沉淀 → 评测集 → 自动评测（tool/task/citation/judge 四维）→ 雷达图大盘 → 基线对比与回归门禁 |
 | **平台横切** | Java 5 服务（`api-gateway` / `auth-service` / `trace-service` / `storage-service` / `audit-service`）+ Nacos 配置中心 + PG/Redis/RabbitMQ/SeaweedFS/Loki/Prometheus/Grafana 全套可观测 |
 | **前端双轨** | Vue 3 + TypeScript 统一控制台：前台 AI 业务工作台（Workspace）与后台 L0–L5 管控中心（Console）分区隔离；MCA-Vue3 四层解耦 + AST 架构门禁 + 体验治理审计（93/100，L2） |
+
+---
+
+## 运行截图
+
+以下均为本地全栈运行中的统一控制台实机截图（1440×900，由 `admin/scripts/capture-screenshots.mjs` 自动拍摄）。
+
+### 全景拓扑与全局运维
+
+| 全景微服务拓扑（L0–L5 实时探活 + 调用链路） | 全局统一运维（服务进程 / 基础设施 / 一键冒烟） |
+|---|---|
+| ![全景微服务拓扑](docs/screenshots/01-console-topology.png) | ![全局统一运维](docs/screenshots/09-ops.png) |
+
+### 前台 AI 业务工作台（Workspace）
+
+| 多空间 RAG 智能问答 | Deep Research 深度研究室 |
+|---|---|
+| ![多空间 RAG 问答](docs/screenshots/02-workspace-rag.png) | ![Deep Research 研究室](docs/screenshots/03-workspace-research.png) |
+
+| Coding Agent 编程工作台 | 服务与功能导航目录 |
+|---|---|
+| ![Coding Agent 编程台](docs/screenshots/04-workspace-coding.png) | ![功能导航目录](docs/screenshots/10-directory.png) |
+
+### 后台 L0–L5 管控中心（Console）
+
+| L1 模型网关（渠道 / Key / 用量成本） | L3 工作流编排（DAG / 审批 / 调度） |
+|---|---|
+| ![L1 模型网关](docs/screenshots/05-l1-gateway.png) | ![L3 工作流编排](docs/screenshots/06-l3-workflows.png) |
+
+| L4 知识与应用（空间 / RAG 调试 / 任务） | L5 评测飞轮（雷达图 / 基线 Diff） |
+|---|---|
+| ![L4 知识与应用](docs/screenshots/07-l4-knowledge.png) | ![L5 评测飞轮](docs/screenshots/08-l5-eval.png) |
+
+> 更多业务细节截图（RAG 证据抽屉、Deep Research 报告、Coding Agent 补丁审批）见 [`L4-application-knowledge/docs/demo/screenshots/`](L4-application-knowledge/docs/demo/screenshots/)。
 
 ---
 
