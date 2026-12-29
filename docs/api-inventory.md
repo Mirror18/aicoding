@@ -29,7 +29,7 @@
 | 层 | 唯一来源 | 内容 | 不进此层的项 |
 |---|---|---|---|
 | 业务运行配置 | **Nacos**（`deploy/nacos/configs.yml` → `import.sh`） | 服务地址/服务发现名、后端开关、模型/检索/超时/限流/CORS、Trace/Storage/Audit 地址与保留期、Python/Java 共享数据库 URL、Redis/RabbitMQ URL、ops 代理地址、网关协议豁免/幂等开关 | 密钥明文、部署外部可达地址、MCP 静态清单 |
-| 密钥与部署引导 | **env / 根 `.env.example`**（`scripts/load-env.sh` 加载） | 数据库/Redis/RabbitMQ/SeaweedFS 密码与密钥、Nacos 地址/账号/token、`AICODING_JWT_SECRET`、`AICODING_L1_ADMIN_TOKEN`、`AICODING_AUTH_ISSUER`（外部可达入口）、`AICODING_TRACE_DIR`、`ADMIN_PORT`/`GRAFANA_ADMIN_*` 等部署参数 | 业务开关、内部服务 URL、模型参数 |
+| 密钥与部署引导 | **env / 根 `.env`**（`scripts/load-env.sh` 加载；默认值见 `docker-compose*.yml` 与 `scripts/dev-up.sh`） | 数据库/Redis/RabbitMQ/SeaweedFS 密码与密钥、Nacos 地址/账号/token、`AICODING_JWT_SECRET`、`AICODING_L1_ADMIN_TOKEN`、`AICODING_AUTH_ISSUER`（外部可达入口）、`AICODING_TRACE_DIR`、`ADMIN_PORT`/`GRAFANA_ADMIN_*` 等部署参数 | 业务开关、内部服务 URL、模型参数 |
 | standalone 兜底 / 静态声明 | 层 TOML / `agent.toml`（仅无 Nacos 时生效） | 单测与独立运行本地默认；**L2 MCP Server 声明清单唯一来源为 `L2-agent-runtime/agent.toml`**（命令/参数/挂载/沙箱开关，部署期静态文件） | 微服务运行时的地址/开关 |
 | L0 推理引擎 | CLI 参数 / 本地环境（不接 Nacos） | 模型路径、监听地址等启动参数 | 平台业务配置 |
 
