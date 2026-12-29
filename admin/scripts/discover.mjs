@@ -105,8 +105,12 @@ function extractFirstStringArg(src, start) {
   return out;
 }
 
-function inferLayer(r) {
+function inferLayer(r, rawPath = "") {
   if (r.includes("modules/workspace/api/workspace.api.ts")) return "gateway";
+  // 游乐场双端点（L0/L1 原生协议）不属于 L4 网关契约，单独归类为 gateway
+  if (r.includes("modules/workspace/api.ts") && /^\/v1\/(models|chat\/completions)$/.test(rawPath)) {
+    return "gateway";
+  }
   if (r.includes("modules/workspace/")) return "l4";
   const m = r.match(/modules\/(l[0-5])-|modules\/auth/);
   if (m) return m[1] || "auth";
@@ -120,7 +124,7 @@ function addEndpoint(file, method, rawPath, style) {
   if (!rawPath || !rawPath.startsWith("/")) return;
   const norm = rawPath.split("?")[0].replace(/\{[^}]*\}/g, "{}").replace(/\{\}\/?$/g, "{}");
   const normMethod = method === "DEL" ? "DELETE" : method.toUpperCase();
-  inventory.push({ file: rel(file), method: normMethod, path: norm, layer: inferLayer(rel(file)), style });
+  inventory.push({ file: rel(file), method: normMethod, path: norm, layer: inferLayer(rel(file), rawPath), style });
 }
 
 for (const file of walk(SRC)) {

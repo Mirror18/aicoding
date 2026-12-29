@@ -128,7 +128,7 @@ async function main() {
 
   await call("ops.status", "GET", "/api/ops/status?logs=5");
   await call("ops.logs", "GET", "/api/ops/logs/l4-app?tail=5");
-  await call("ops.smoke", "POST", "/api/ops/smoke", { timeoutMs: 600000, expect: [200, 404] });
+  await call("ops.smoke", "POST", "/api/ops/smoke", { timeoutMs: 1800000, expect: [200, 404] });
 
   // ---------- L0 ----------
   await call("l0.models", "GET", "/api/l0/v1/models");

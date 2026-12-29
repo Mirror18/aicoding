@@ -14,6 +14,12 @@ fi
 
 export AICODING_TRACE_DIR="${AICODING_TRACE_DIR:-$ROOT/traces}"
 : "${AICODING_GATEWAY_KEY:?请先运行 ./scripts/up.sh（或 export AICODING_GATEWAY_KEY）}"
+# CPU 推理环境下单次 LLM 链路可能远超默认超时；统一放宽并允许环境变量覆盖。
+SMOKE_LLM_TIMEOUT="${SMOKE_LLM_TIMEOUT:-1800}"
+SMOKE_WORKFLOW_TIMEOUT="${SMOKE_WORKFLOW_TIMEOUT:-1800}"
+SMOKE_EVAL_TIMEOUT="${SMOKE_EVAL_TIMEOUT:-1800}"
+# L1 本地后端超时需 ≥ 本值，否则 CPU 推理下会先于 curl 超时失败
+L1_LOCAL_BACKEND_TIMEOUT="${L1_LOCAL_BACKEND_TIMEOUT:-1800}"
 L0_URL="${L0_URL:-http://127.0.0.1:8000}"
 L1_URL="${L1_URL:-http://127.0.0.1:8100}"
 L2_URL="${L2_URL:-http://127.0.0.1:8200}"
@@ -37,15 +43,37 @@ for pair in "L0:$L0_URL" "L1:$L1_URL" "L2:$L2_URL" "L3:$L3_URL" "L4:$L4_URL"; do
   echo "$body" | grep -q '"status":"ok"'
 done
 
+# 同步 L1 l0-local 后端超时，避免 CPU 推理下 L1 先于 curl 超时
+if [ -f "$ROOT/.run/l0_backend.json" ]; then
+  "$ROOT/L3-workflow-orchestration/.venv/bin/python" - "$ROOT/.run/l0_backend.json" "$L1_LOCAL_BACKEND_TIMEOUT" <<'PY'
+import json, sys
+path, timeout = sys.argv[1], float(sys.argv[2])
+try:
+    data = json.load(open(path, encoding="utf-8"))
+except Exception:
+    sys.exit(0)
+if isinstance(data, list):
+    for item in data:
+        if isinstance(item, dict) and item.get("name") == "l0-local":
+            item["timeout_s"] = timeout
+    json.dump(data, open(path, "w", encoding="utf-8"), ensure_ascii=False)
+PY
+  if [ -n "${AICODING_L1_ADMIN_TOKEN:-}" ]; then
+    curl -fsS -m 10 -X PUT "$L1_URL/admin/backends" \
+      -H "Authorization: Bearer $AICODING_L1_ADMIN_TOKEN" -H 'Content-Type: application/json' \
+      --data-binary @"$ROOT/.run/l0_backend.json" >/dev/null || true
+  fi
+fi
+
 step "1. L0 直连 chat/completions"
-curl -fsS -m 120 "$L0_URL/v1/chat/completions" \
+curl -fsS -m "$SMOKE_LLM_TIMEOUT" "$L0_URL/v1/chat/completions" \
   -H 'Content-Type: application/json' -H "X-Trace-Id: $TID_L1" \
   -d '{"model":"qwen3-0.6b","messages":[{"role":"user","content":"/no_think 用一个词回答：你好"}],"max_tokens":64}' \
   | py -c "import json,sys; d=json.load(sys.stdin); c=d['choices'][0]; print('  model=', d.get('model'), 'finish=', c.get('finish_reason'), 'usage=', d.get('usage')); assert c.get('message') is not None"
 
 step "2. L1 网关鉴权调用 + 用量/成本查询（trace=$TID_L1）"
 RESP_HEADERS="$TMP_DIR/l1_headers"
-curl -fsS -m 120 -D "$RESP_HEADERS" "$L1_URL/v1/chat/completions" \
+curl -fsS -m "$SMOKE_LLM_TIMEOUT" -D "$RESP_HEADERS" "$L1_URL/v1/chat/completions" \
   -H "Authorization: Bearer $AICODING_GATEWAY_KEY" -H 'Content-Type: application/json' \
   -H "X-Trace-Id: $TID_L1" \
   -d '{"model":"qwen3-0.6b","messages":[{"role":"user","content":"/no_think 只回答数字：2+2"}],"max_tokens":64}' \
@@ -59,7 +87,7 @@ curl -fsS -m 10 "$L1_URL/admin/usage?limit=50" "${ADMIN_HEADERS[@]}" \
   | py -c "import json,sys; d=json.load(sys.stdin); items=[i for i in d['items'] if i.get('trace_id')=='$TID_L1']; assert items, 'usage 中未找到 trace'; print('  usage recorded:', items[0]['backend'], items[0]['total_tokens'], 'tokens, cost=', items[0]['cost_usd'])"
 
 step "3. L2 Agent run（calc.multiply，trace=$TID_L2）"
-curl -fsS -m 180 "$L2_URL/v1/runs" \
+curl -fsS -m "$SMOKE_LLM_TIMEOUT" "$L2_URL/v1/runs" \
   -H 'Content-Type: application/json' -H "X-Trace-Id: $TID_L2" \
   -d '{"task":"请调用 multiply 工具计算 12*7，然后只回答结果数字。","max_turns":4}' \
   | py -c "
@@ -73,7 +101,7 @@ assert any(tc.get('server')=='calc' and tc.get('tool')=='multiply' for tc in d.g
 "
 
 step "4. L3 工作流：agent 步骤 + 审批步骤（trace=$TID_L3）"
-WF_YAML="$(cat <<'YAML'
+WF_YAML="$(sed "s|\${SMOKE_WORKFLOW_TIMEOUT}|$SMOKE_WORKFLOW_TIMEOUT|g" <<'YAML'
 name: it_agent_approval
 version: "1"
 description: 联调：agent 步骤 + 人工审批
@@ -81,7 +109,7 @@ steps:
   - id: agent_calc
     type: agent
     name: 调用 Agent 计算
-    timeout_seconds: 120
+    timeout_seconds: ${SMOKE_WORKFLOW_TIMEOUT}
     params:
       task: "请调用 multiply 工具计算 12*7，然后只回答结果数字。"
       max_turns: 4
@@ -103,7 +131,7 @@ YAML
 )"
 py -c "import json,sys; print(json.dumps({'id':'wf_smoke_agent_approval','yaml':sys.stdin.read()}))" <<<"$WF_YAML" >"$TMP_DIR/wf.json"
 curl -fsS -m 15 "$L3_URL/v1/workflows" -H 'Content-Type: application/json' --data-binary @"$TMP_DIR/wf.json" >/dev/null
-TRIGGER="$(curl -fsS -m 150 "$L3_URL/v1/workflows/wf_smoke_agent_approval/runs" \
+TRIGGER="$(curl -fsS -m "$SMOKE_WORKFLOW_TIMEOUT" "$L3_URL/v1/workflows/wf_smoke_agent_approval/runs" \
   -H 'Content-Type: application/json' -H "X-Trace-Id: $TID_L3" \
   -d "{\"inputs\":{},\"trace_id\":\"$TID_L3\"}")"
 RUN_ID="$(echo "$TRIGGER" | py -c "import json,sys; print(json.load(sys.stdin)['run_id'])")"
@@ -113,7 +141,7 @@ if [ "$STATUS" = "SUSPENDED" ]; then
   curl -fsS -m 30 -X POST "$L3_URL/v1/runs/$RUN_ID/approvals/review_gate" \
     -H 'Content-Type: application/json' -d '{"decision":"approve","comment":"smoke"}' >/dev/null
 fi
-for _ in $(seq 1 30); do
+for _ in $(seq 1 90); do
   DETAIL="$(curl -fsS -m 10 "$L3_URL/v1/runs/$RUN_ID")"
   STATUS="$(echo "$DETAIL" | py -c "import json,sys; print(json.load(sys.stdin)['run']['status'])")"
   [ "$STATUS" = "COMPLETED" ] && break
@@ -137,12 +165,12 @@ BASE_URL="$L4_URL" bash "$ROOT/L4-application-knowledge/scripts/smoke.sh" >"$TMP
 tail -3 "$TMP_DIR/l4_smoke.log"
 
 step "6. L5 评测飞轮：对 L2 跑用例并生成报告"
-cat >"$TMP_DIR/suite.yaml" <<'YAML'
+cat >"$TMP_DIR/suite.yaml" <<YAML
 name: integration-small-suite
 version: "1.0"
 target:
   kind: agent
-  timeout_s: 120.0
+  timeout_s: ${SMOKE_EVAL_TIMEOUT}.0
   retries: 0
 weights: {tool: 0.35, task: 0.35, citation: 0.10, judge: 0.20}
 thresholds: {min_total_score: 0.5, case_pass_score: 0.5}
@@ -168,7 +196,7 @@ cases:
 YAML
 ( cd "$ROOT/L5-eval-flywheel" && .venv/bin/eval run \
     --suite "$TMP_DIR/suite.yaml" --target "$L2_URL" --judge-model qwen3-0.6b \
-    --report "$TMP_DIR/l5-report" --timeout 120 --concurrency 1 --quiet )
+    --report "$TMP_DIR/l5-report" --timeout "$SMOKE_EVAL_TIMEOUT" --concurrency 1 --quiet )
 L5_TIDS=()
 while IFS= read -r tid; do
   [ -n "$tid" ] && L5_TIDS+=("$tid")

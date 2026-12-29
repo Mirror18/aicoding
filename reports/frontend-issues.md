@@ -1,6 +1,6 @@
 # admin 前端自动化问题报告
 
-> 生成时间：2026-12-28T19:43:56.976Z · 遍历页面：34 · 问题总数：26（阻断 0 / 主要 0 / 次要 26 / 环境依赖 0）
+> 生成时间：2026-12-29T08:19:01.460Z · 遍历页面：34 · 问题总数：26（阻断 0 / 主要 0 / 次要 26 / 环境依赖 0）
 
 ## 汇总
 
@@ -33,6 +33,6 @@
 - **[minor]** `quality` · large_view：modules/l5-eval/views/Baseline.vue: 165 行（ADR 建议 view < 80 行）
 - **[minor]** `quality` · large_view：modules/l5-eval/views/Radar.vue: 197 行（ADR 建议 view < 80 行）
 - **[minor]** `quality` · large_view：modules/workspace/views/CodingStudioView.vue: 215 行（ADR 建议 view < 80 行）
-- **[minor]** `quality` · large_view：modules/workspace/views/PlaygroundView.vue: 243 行（ADR 建议 view < 80 行）
+- **[minor]** `quality` · large_view：modules/workspace/views/PlaygroundView.vue: 249 行（ADR 建议 view < 80 行）
 - **[minor]** `quality` · large_view：modules/workspace/views/RagChatView.vue: 239 行（ADR 建议 view < 80 行）
 - **[minor]** `quality` · large_view：modules/workspace/views/ResearchLabView.vue: 153 行（ADR 建议 view < 80 行）

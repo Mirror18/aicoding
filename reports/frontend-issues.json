@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-28T19:43:56.976Z",
+  "generated_at": "2026-12-29T08:19:01.460Z",
   "base": "http://127.0.0.1:8080",
   "auth_enabled": true,
   "login_ok": true,
@@ -8,238 +8,238 @@
     {
       "path": "/",
       "ok": true,
-      "ms": 976,
-      "chars": 1172,
+      "ms": 973,
+      "chars": 1178,
       "title": "aicoding · 全层级管理后台"
     },
     {
       "path": "/directory",
       "ok": true,
-      "ms": 980,
-      "chars": 1601,
+      "ms": 977,
+      "chars": 1607,
       "title": "aicoding · 全层级管理后台"
     },
     {
       "path": "/traces",
       "ok": true,
-      "ms": 975,
-      "chars": 903,
+      "ms": 978,
+      "chars": 1360,
       "title": "aicoding · 全层级管理后台"
     },
     {
       "path": "/users",
       "ok": true,
-      "ms": 974,
-      "chars": 879,
+      "ms": 976,
+      "chars": 1170,
       "title": "aicoding · 全层级管理后台"
     },
     {
       "path": "/storage",
       "ok": true,
-      "ms": 980,
-      "chars": 639,
+      "ms": 975,
+      "chars": 11204,
       "title": "aicoding · 全层级管理后台"
     },
     {
       "path": "/audit",
       "ok": true,
-      "ms": 976,
-      "chars": 635,
+      "ms": 978,
+      "chars": 583,
       "title": "aicoding · 全层级管理后台"
     },
     {
       "path": "/ops",
       "ok": true,
-      "ms": 975,
-      "chars": 835,
+      "ms": 979,
+      "chars": 2393,
       "title": "aicoding · 全层级管理后台"
     },
     {
       "path": "/settings",
       "ok": true,
-      "ms": 984,
-      "chars": 1477,
+      "ms": 976,
+      "chars": 1483,
       "title": "aicoding · 全层级管理后台"
     },
     {
       "path": "/forbidden",
       "ok": true,
-      "ms": 998,
-      "chars": 407,
+      "ms": 991,
+      "chars": 413,
       "title": "aicoding · 全层级管理后台"
     },
     {
       "path": "/workspace/rag",
       "ok": true,
-      "ms": 975,
-      "chars": 943,
+      "ms": 979,
+      "chars": 2184,
       "title": "aicoding · 全层级管理后台"
     },
     {
       "path": "/workspace/research",
       "ok": true,
-      "ms": 980,
-      "chars": 916,
+      "ms": 973,
+      "chars": 2007,
       "title": "aicoding · 全层级管理后台"
     },
     {
       "path": "/workspace/coding",
       "ok": true,
-      "ms": 979,
-      "chars": 1157,
+      "ms": 980,
+      "chars": 2099,
       "title": "aicoding · 全层级管理后台"
     },
     {
       "path": "/workspace/playground",
       "ok": true,
       "ms": 977,
-      "chars": 754,
+      "chars": 760,
       "title": "aicoding · 全层级管理后台"
     },
     {
       "path": "/l0",
       "ok": true,
-      "ms": 974,
-      "chars": 1095,
+      "ms": 977,
+      "chars": 1100,
       "title": "aicoding · 全层级管理后台"
     },
     {
       "path": "/l0/playground",
       "ok": true,
-      "ms": 978,
-      "chars": 718,
+      "ms": 976,
+      "chars": 724,
       "title": "aicoding · 全层级管理后台"
     },
     {
       "path": "/l1",
       "ok": true,
-      "ms": 981,
-      "chars": 888,
+      "ms": 975,
+      "chars": 938,
       "title": "aicoding · 全层级管理后台"
     },
     {
       "path": "/l1/channels",
       "ok": true,
-      "ms": 974,
-      "chars": 746,
+      "ms": 978,
+      "chars": 817,
       "title": "aicoding · 全层级管理后台"
     },
     {
       "path": "/l1/keys",
       "ok": true,
       "ms": 976,
-      "chars": 818,
+      "chars": 1499,
       "title": "aicoding · 全层级管理后台"
     },
     {
       "path": "/l1/usage",
       "ok": true,
-      "ms": 981,
-      "chars": 962,
+      "ms": 976,
+      "chars": 3530,
       "title": "aicoding · 全层级管理后台"
     },
     {
       "path": "/l2",
       "ok": true,
-      "ms": 992,
-      "chars": 907,
+      "ms": 1001,
+      "chars": 913,
       "title": "aicoding · 全层级管理后台"
     },
     {
       "path": "/l2/runs",
       "ok": true,
-      "ms": 972,
-      "chars": 612,
+      "ms": 975,
+      "chars": 618,
       "title": "aicoding · 全层级管理后台"
     },
     {
       "path": "/l2/mcp",
       "ok": true,
       "ms": 976,
-      "chars": 815,
+      "chars": 1222,
       "title": "aicoding · 全层级管理后台"
     },
     {
       "path": "/l3",
       "ok": true,
-      "ms": 976,
-      "chars": 722,
+      "ms": 974,
+      "chars": 1631,
       "title": "aicoding · 全层级管理后台"
     },
     {
       "path": "/l3/workflows",
       "ok": true,
-      "ms": 975,
-      "chars": 713,
+      "ms": 977,
+      "chars": 1518,
       "title": "aicoding · 全层级管理后台"
     },
     {
       "path": "/l3/approvals",
       "ok": true,
-      "ms": 976,
-      "chars": 711,
+      "ms": 974,
+      "chars": 1871,
       "title": "aicoding · 全层级管理后台"
     },
     {
       "path": "/l3/schedules",
       "ok": true,
-      "ms": 973,
-      "chars": 700,
+      "ms": 976,
+      "chars": 1305,
       "title": "aicoding · 全层级管理后台"
     },
     {
       "path": "/l4",
       "ok": true,
-      "ms": 978,
-      "chars": 751,
+      "ms": 981,
+      "chars": 1649,
       "title": "aicoding · 全层级管理后台"
     },
     {
       "path": "/l4/rag",
       "ok": true,
-      "ms": 976,
-      "chars": 827,
+      "ms": 980,
+      "chars": 1718,
       "title": "aicoding · 全层级管理后台"
     },
     {
       "path": "/l4/tasks",
       "ok": true,
-      "ms": 975,
-      "chars": 815,
+      "ms": 978,
+      "chars": 1817,
       "title": "aicoding · 全层级管理后台"
     },
     {
       "path": "/l5",
       "ok": true,
-      "ms": 975,
-      "chars": 761,
+      "ms": 980,
+      "chars": 2883,
       "title": "aicoding · 全层级管理后台"
     },
     {
       "path": "/l5/baseline",
       "ok": true,
-      "ms": 988,
-      "chars": 717,
+      "ms": 991,
+      "chars": 2554,
       "title": "aicoding · 全层级管理后台"
     },
     {
       "path": "/forbidden",
       "ok": true,
       "ms": 974,
-      "chars": 407,
+      "chars": 413,
       "title": "aicoding · 全层级管理后台"
     },
     {
       "path": "/login",
       "ok": true,
-      "ms": 972,
+      "ms": 980,
       "chars": 92,
       "title": "aicoding · 全层级管理后台"
     },
     {
       "path": "/register",
       "ok": true,
-      "ms": 978,
+      "ms": 973,
       "chars": 97,
       "title": "aicoding · 全层级管理后台"
     }
@@ -418,7 +418,7 @@
       "page": "quality",
       "kind": "large_view",
       "severity": "minor",
-      "message": "modules/workspace/views/PlaygroundView.vue: 243 行（ADR 建议 view < 80 行）"
+      "message": "modules/workspace/views/PlaygroundView.vue: 249 行（ADR 建议 view < 80 行）"
     },
     {
       "id": "E2E-025",

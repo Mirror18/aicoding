@@ -150,6 +150,7 @@ l2.yaml: |
       use-stream: true
       tool-timeout-s: 30.0
       connect-timeout-s: 15.0
+      llm-timeout-s: 1800.0
     sandbox:
       image: python:3.12-slim
       memory: 256m
