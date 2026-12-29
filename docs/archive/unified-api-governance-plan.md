@@ -1,5 +1,5 @@
 > **历史审计，已归档（2026-12-28）**：当时以「逐层包络化 + 层内鉴权」为方向；现行口径为
-> 「`api-gateway` 统一鉴权与入参/出参规范化 + Nacos 统一配置 + 各层保持原生可替换契约」，见 [`../docs/api-conventions.md`](../api-conventions.md)。
+> 「`api-gateway` 统一鉴权与入参/出参规范化 + Nacos 统一配置 + 各层保持原生可替换契约」，见 [`../api-conventions.md`](../api-conventions.md)。
 
 # 全项目统一契约与分层治理计划（v4）
 

@@ -31,7 +31,7 @@
 ### 0.2 路径与版本
 
 - 外部入口由 `api-gateway` 统一路由，路径前缀与版本以编程式 RouteLocator（`GatewayNormalizationConfig`）为准（见 `docs/api-inventory.md`）；禁止在文档与配置中硬编码 IP:端口。
-- 版本只保留主版本 `v1`；破坏性变更升 `v2` 并保留 `v1` 至少一个弃用周期，响应带 `Deprecation` / `Sunset` 头（由网关统一注入）。
+- 版本只保留主版本 `v1`；破坏性变更升 `v2` 并保留 `v1` 至少一个弃用周期，届时由网关注入 `Deprecation` / `Sunset` 头（当前 CORS 已暴露这两个头，尚未有接口进入弃用期）。
 
 ## 1. 统一响应包络（网关归一）
 
@@ -119,13 +119,13 @@
 
 | 头 | 要求 |
 |---|---|
-| `Idempotency-Key` | 创建类 POST 支持；服务端持久化 `(key, tenant, path, request_hash)` → 首次响应，重复返回同结果，参数不同返回 `40903 IDEMPOTENCY_CONFLICT`；网关统一实现 |
-| `ETag` / `If-Match` | 资源更新/删除支持乐观锁，冲突返回 `412 PRECONDITION_FAILED` |
+| `Idempotency-Key` | 创建类 POST 支持；网关以 Redis 持久化 `(tenant, key, path, request_hash)` → 首次响应（TTL 默认 3600s，`aicoding.gateway.idempotency.*`），重复返回同结果并回 `X-Idempotent-Replay: true`，参数不同返回 `40903 IDEMPOTENCY_CONFLICT` |
+| `ETag` / `If-None-Match` | 平台 GET JSON 响应由网关计算 ETag，命中 `If-None-Match` 返回 `304`；`fields` 查询参数支持响应字段裁剪。`If-Match` 写侧乐观锁为约定项（错误码 `41200 PRECONDITION_FAILED` 已定义，网关尚未统一强制） |
 | `X-Request-Id` / `X-Trace-Id` | 入口生成/透传，所有响应回显，错误包络 `trace_id` 一致；兼容 W3C `traceparent` 由网关统一解析/回写 |
 | `Retry-After` + `X-RateLimit-Limit/Remaining/Reset` | 429/503 必带 `Retry-After`；限流响应带真实 `X-RateLimit-*`（由网关 Redis 令牌桶真实值生成） |
 | `Cache-Control` | SSE `no-cache`；含用户数据的 GET `private, no-store`；可缓存 GET 显式 `max-age` |
-| `Content-Encoding: gzip` | 大于 1KB 的 JSON 响应可由网关按 `Accept-Encoding` 启用 gzip（SSE 除外）；规范化过滤器不得手压 gzip 二进制，须交由 `ModifyResponseBodyGatewayFilterFactory` 的 `GzipMessageBodyResolver` 编解码，避免 UTF-8 二次编码损坏 |
-| `Deprecation` / `Sunset` | 弃用接口响应带 RFC 8594 头 + `Link: <docs>; rel="sunset"` |
+| `Content-Encoding: gzip` | 约定：大于 1KB 的 JSON 响应按 `Accept-Encoding` 启用 gzip（SSE 除外）。实现约束：规范化过滤器**不得**手压 gzip 后按 ISO-8859-1 转字符串（会损坏 UTF-8 字节），如启用须交由 `ModifyResponseBodyGatewayFilterFactory` 的 `GzipMessageBodyResolver` 编解码；当前网关未启用该压缩（默认明文 JSON） |
+| `Deprecation` / `Sunset` | 弃用接口响应带 RFC 8594 头 + `Link: <docs>; rel="sunset"`（已在 CORS `exposedHeaders` 预置，待首个弃用接口启用） |
 
 - 防 SSRF：出站 URL 校验 scheme、DNS 解析后拒绝私网/环回/链路本地 IP、限制重定向与响应大小（各层作为自身安全约束保留）。
 - 审计写失败不得静默（记 `logger.error` + 计数指标）；认证令牌轮换与删除走事务 + 原子条件删除。

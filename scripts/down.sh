@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 停止 ./scripts/up.sh 拉起的 L0–L4 服务。
+# 停止 ./scripts/up.sh / dev-up.sh 拉起的 L0–L5、ops、Web 与平台 Java 服务。
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

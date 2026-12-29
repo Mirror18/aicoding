@@ -60,5 +60,5 @@
 
 ## 3. 版本与弃用
 
-统一主版本 `v1`；破坏性变更升 `v2` 并保留旧版至少一个弃用周期；弃用响应由网关注入 `Deprecation` / `Sunset`，
+统一主版本 `v1`；破坏性变更升 `v2` 并保留旧版至少一个弃用周期；弃用期接口由网关注入 `Deprecation` / `Sunset`（头已在 CORS 暴露，尚无接口进入弃用期），
 破坏性字段变更由 `scripts/check-api-contracts.py --base <旧快照>` 在 CI 拦截。

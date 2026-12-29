@@ -170,7 +170,7 @@ flowchart TB
 - **KV Cache**：`cache/` 分页块管理 + Triton 写入 Kernel + 批量 KV 适配（768 blocks × 16 tokens = 12288 上下文）
 - **调度**：`engine/scheduler.py` Continuous Batching + Chunked Prefill + Prefix Cache
 - **API**：`api/app.py` OpenAI 兼容 `/v1/chat/completions`（流式/非流式）、`/v1/models`、`/v1/embeddings`、`/v1/rerank`、`/v1/count_tokens`；支持 `<think>` 思考协议与原生 `tools`/`tool_calls`
-- **验收**：56 项 pytest + benchmark 吞吐/TTFT/显存对比
+- **验收**：57 项 pytest + benchmark 吞吐/TTFT/显存对比
 
 ### [L1 · 模型网关](L1-model-gateway/) `:8100`
 
@@ -178,8 +178,8 @@ flowchart TB
 
 - 多后端动态路由（优先级/权重/健康探测/失败冷却/自动重试），支持 L0、DeepSeek、Anthropic、Gemini、OpenAI 兼容后端
 - `sk-aic-*` API Key 鉴权、RPM/日 token 配额、Redis Lua 令牌桶限流
-- 用量与成本统计（`api_keys` / `backends` / `usage` 三张 PG 表，Flyway 管理）
-- SSE 无缓冲透传，网关引入 TTFT 仅 +7.12ms；66 项测试全绿
+- 用量与成本统计（`api_keys` / `backends` / `backend_models` / `backend_headers` / `usage` 五张 PG 表，Flyway 管理）
+- SSE 无缓冲透传，网关引入 TTFT 仅 +7.12ms；96 项测试全绿
 
 ### [L2 · Agent 运行时](L2-agent-runtime/) `:8200`
 
@@ -195,7 +195,7 @@ flowchart TB
 - YAML/JSON DSL，六类步骤：`llm` / `agent` / `tool` / `approval` / `condition`（受限 AST，禁 `eval`）/ `parallel`
 - Step-level 原子 Checkpoint 落库，真实 `SIGKILL` 测试验证断点续跑，已完成步骤绝不重复执行
 - 幂等键 `idem_<run_id>_<step_id>_<参数摘要>`、失败退避重试、HITL 审批挂起/唤醒、`croniter` 定时调度
-- 217 passed / 1 skipped
+- 221 passed
 
 ### [L4 · 应用与知识层](L4-application-knowledge/) `:8400`
 
@@ -220,7 +220,7 @@ flowchart TB
 
 | 服务 | 端口 | 职责 |
 |---|---|---|
-| `api-gateway` | 18088 | **唯一外部入口**：JWT 鉴权、RBAC、租户隔离、入参校验、统一包络、37 项错误码、分页归一、ETag/304/gzip、限流头、Trace 头、CORS |
+| `api-gateway` | 18088 | **唯一外部入口**：JWT 鉴权、RBAC、租户隔离、入参校验、统一包络、37 项错误码、分页归一、ETag/304、fields 裁剪、限流头、Trace 头、CORS |
 | `auth-service` | 8180 | 登录/注册/refresh 令牌轮换、用户与角色管理、首次运行幂等初始化管理员 |
 | `trace-service` | 8600 | 全链路 Trace 查询、树重建、导出（PG `traces.spans`） |
 | `storage-service` | 8650 | SeaweedFS S3 对象存储、预签名下载 |
@@ -283,7 +283,7 @@ cd admin && npm install && ./scripts/dev.sh   # 统一控制台 :8080（默认�
 ### 方式三：独立 / 轻量栈
 
 ```bash
-./start-all.sh               # L0–L4 + Web（不接平台横切，Trace JSONL 兜底）
+./start-all.sh               # L0–L5 + ops + Web（不接平台横切，Trace JSONL 兜底）
 ./scripts/smoke.sh           # 全链路 7 步冒烟
 ```
 
@@ -344,8 +344,9 @@ aicoding/
 ├── deploy/nacos/              # Nacos 配置真相源与导入脚本
 ├── ops/                       # 运维代理与 TCP 转发
 ├── docs/                      # Diátaxis 知识库（口径 / ADR / 架构图 / 计划 / 归档）
-├── scripts/                   # 启动、迁移、Nacos、测试、冒烟、备份全套脚本
-├── reports/                   # 全调用矩阵、问题报告、体验审计快照
+├── scripts/                   # 启动、迁移、Nacos、测试、冒烟、备份全套脚本（索引见 scripts/README.md）
+├── reports/                   # 运行态审计产物：全调用矩阵、问题报告、体验快照、全栈联调结论
+├── .planning/                 # 历史任务计划与过程记录（非口径源）
 ├── docker-compose.infra.yml   # 基础设施容器
 └── docker-compose.app.yml     # 应用容器
 ```
@@ -366,6 +367,9 @@ aicoding/
 | 测试策略与全栈入口 | [`docs/testing.md`](docs/testing.md) |
 | 前端架构分层、能力清单与体验治理 | [`docs/adr/`](docs/adr/)、[`admin/README.md`](admin/README.md)、[`docs/frontend/`](docs/frontend/) |
 | 前后端架构图（Mermaid） | [`docs/explanation/前后端架构图.md`](docs/explanation/前后端架构图.md) |
+| PostgreSQL 全景关系模型（12 schema / 56 表） | [`docs/database-redesign-relational-schema.md`](docs/database-redesign-relational-schema.md) |
+| 脚本用途索引 | [`scripts/README.md`](scripts/README.md) |
+| 历史归档清单 | [`docs/archive/README.md`](docs/archive/README.md) |
 
 ---
 
@@ -379,4 +383,4 @@ aicoding/
 
 **远期（L6–L8）**：RL 后训练环境与 reward verifier → A2A / Agent Registry / MCP+A2A 网关 → 数字员工、成本归属与合规治理。
 
-历史阶段文档已统一归档到 [`docs/archive/`](docs/archive/)，仅作演进追溯，不作为现行口径。
+历史阶段文档已统一归档到 [`docs/archive/`](docs/archive/)（清单见 [`docs/archive/README.md`](docs/archive/README.md)），仅作演进追溯，不作为现行口径。

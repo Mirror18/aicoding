@@ -2,7 +2,7 @@
 # 全链路联调冒烟（docs/integration.md §4 的 7 项验收）：
 #   L0 → L1 → L2 → L3（agent + approval）→ L4（自带冒烟）→ L5（评测 L2 / L3）→ Trace 同 trace_id 串联。
 #
-# 前置：./scripts/up.sh 已拉起 L0–L4；本脚本自动读取 .run/env.sh（若存在）。
+# 前置：./scripts/up.sh 或 ./scripts/dev-up.sh 已拉起 L0–L5；本脚本自动读取 .run/env.sh（若存在）。
 # 用法：./scripts/smoke.sh
 set -euo pipefail
 
@@ -35,7 +35,7 @@ TID_L3="tr_$(python3 -c 'import uuid; print(uuid.uuid4().hex[:16])')"
 step() { echo; echo "--- $1"; }
 py() { python3 "$@"; }
 
-step "0. 健康检查（L0–L4）"
+step "0. 健康检查（L0–L5）"
 for pair in "L0:$L0_URL" "L1:$L1_URL" "L2:$L2_URL" "L3:$L3_URL" "L4:$L4_URL"; do
   name="${pair%%:*}"; url="${pair#*:}"
   body="$(curl -fsS -m 3 "$url/healthz")"

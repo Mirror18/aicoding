@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
-# 一键启动 aicoding 全栈：L0 → L1 → L2 → L3 → L4 API + L4 Web 工作台。
+# 一键启动 aicoding 独立栈：L0 → L1 → L2 → L3 → L4 API → L5 报表服务 → ops 代理 + admin Web 工作台。
 #
 # 用法：
-#   ./start-all.sh            # 启动全部（L0–L4 + Web :8080）
-#   ./start-all.sh --no-web   # 只启动 L0–L4（等价 ./scripts/up.sh）
+#   ./start-all.sh            # 启动全部（L0–L5 + ops + Web :8080）
+#   ./start-all.sh --no-web   # 只启动 L0–L5 + ops（等价 ./scripts/up.sh）
 #   ./scripts/down.sh         # 停止全部（含 Web）
 #
-# 说明：L5 是评测 CLI（无常驻服务）；日志在 .run/logs/，环境变量在 .run/env.sh / .run/env。
+# 说明：本脚本不接平台横切（api-gateway/Java 5/Nacos），Trace 默认 JSONL；
+#      全平台形态用 ./scripts/dev-up.sh（dev-local）或 ./scripts/compose-up.sh（全容器）。
+#      日志在 .run/logs/，环境变量在 .run/env.sh / .run/env。
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

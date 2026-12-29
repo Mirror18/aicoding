@@ -2,7 +2,7 @@
 
 # admin 前端自动化问题报告（基线，2026-12-28）
 
-> 由 `npm run test:e2e -- --auth` 生成 · 机器可读版见 [`reports/frontend-issues.json`](frontend-issues.json)
+> 由 `npm run test:e2e -- --auth` 生成 · 机器可读版见 [`frontend-issues.json`](frontend-issues.json)（当时产物，现行见 [`../../reports/frontend-issues.json`](../../reports/frontend-issues.json)）
 > 能力清单：[`docs/frontend/capability-checklist.md`](../frontend/capability-checklist.md)
 > 契约设计：[`docs/frontend/api-contract-design.md`](api-contract-design.md)
 

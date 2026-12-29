@@ -1,41 +1,42 @@
 # aicoding 全景关系型数据库设计规约（去本地文件化与生产级数据中枢）
 
-> **设计版本**：v2.0 (Enterprise Relational Schema)  
+> **设计版本**：v2.1（2026-12-29，按 Flyway 迁移与运行库核对）  
 > **核心原则**：
 > 1. **最小文件驻留原则**：本地磁盘/文件系统仅允许存放**大二进制/上传文件本体**（下沉至 SeaweedFS）、**非结构化流式日志**（下沉至 Loki）以及**构建产物/模型权重**。所有业务配置、提示词模版、评测套件基线、多租户配额、计量账单、工作流图定义等全部进入 PostgreSQL 强类型数据表统一管理。
-> 2. **完全去 JSONB 原则**：核心业务数据杜绝弱类型 JSONB 堆砌，严格遵守关系模型规范（3NF），通过平铺属性列与规范化关联子表，保障强类型校验、外键级联与毫秒级索引性能。
+> 2. **完全去 JSONB 原则**：核心业务数据杜绝弱类型 JSONB 堆砌，严格遵守关系模型规范（3NF），通过平铺属性列与规范化关联子表，保障强类型校验、外键级联与毫秒级索引性能。当前运行库 `jsonb` 列数为 0（含 `traces.span_attributes`、`audit.logs` 平铺列）；`platform.outbox` / `platform.dead_letter` / `platform.idempotency_keys` 已于 `platform-services/migrations/V7` 删除。
 
 ---
 
 ## 一、系统数据架构全景领域划分
 
-全库划分为 **8 大业务自治 Schema**，共 **56 张标准关系表**：
+全库共 **12 个 Schema、56 张标准关系表**（2026-12-29 迁移与 `information_schema` 实测一致）：
 
 ```
 ┌────────────────────────────────────────────────────────────────────────┐
 │                        aicoding 数据中枢 (PostgreSQL 17)                │
 └────────────────────────────────────────────────────────────────────────┘
   ├── [auth] 租户与组织权限中心 (7 表)
-  │     tenants / tenant_members / users / roles / permissions / role_permissions / oauth2_*
-  ├── [billing] 计量与计费中心 (3 表)
-  │     tenant_wallets / daily_usage_summaries / recharge_records
-  ├── [prompt] 提示词资产管理中心 (3 表)
-  │     templates / template_versions / template_experiments
-  ├── [l1] 模型网关与路由中心 (4 表)
+  │     tenants / tenant_members / users / roles / permissions / role_permissions / oauth2_clients
+  ├── [billing] 计量与计费中心 (2 表)
+  │     tenant_wallets / daily_usage_summaries
+  ├── [prompt] 提示词资产管理中心 (2 表)
+  │     templates / template_versions
+  ├── [l1] 模型网关与路由中心 (5 表)
   │     backends / backend_models / backend_headers / api_keys / usage
-  ├── [l2 & l3] 智能体与工作流 DAG 引擎 (11 表)
+  ├── [l2] 智能体运行时 (3 表) · [l3] 工作流 DAG 引擎 (13 表)
   │     l2: runs / turns / tool_calls
-  │     l3: workflows / workflow_nodes / workflow_edges / workflow_runs / workflow_run_variables / ...
-  ├── [l4] 知识空间与 RAG 应用中心 (13 表)
-  │     spaces / source_artifacts / chunks (pgvector) / evidences / tasks / task_steps /
-  │     task_citations / chat_threads / chat_thread_spaces / chat_feedbacks / space_stats_daily / ...
-  ├── [eval] 评测飞轮与质检门禁 (5 表)
-  │     suites / cases / baselines / runs / case_results
-  └── [platform / storage / traces / audit] 平台公共基础设施 (7 表)
-        storage.objects / traces.spans / traces.span_attributes / audit.logs / outbox / ...
+  │     l3: workflows / workflow_nodes / workflow_edges / workflow_runs / workflow_run_variables /
+  │         workflow_metadata / workflow_node_branches / workflow_node_io / step_runs /
+  │         approvals / approval_payload_items / schedules / idempotency_records
+  ├── [l4] 知识空间与 RAG 应用中心 (16 表)
+  │     spaces / source_artifacts / chunks (pgvector) / evidences / tasks / task_params /
+  │     task_steps / task_step_arguments / task_citations / task_degradations / diff_patches /
+  │     chat_threads / chat_thread_spaces / chat_messages / chat_feedbacks / space_stats_daily
+  ├── [eval] 评测飞轮与质检门禁 (4 表)
+  │     suites / cases / runs / case_results
+  └── [platform] 公共基础设施 (storage 1 / traces 2 / audit 1)
+        storage.objects / traces.spans / traces.span_attributes / audit.logs
 ```
-
----
 
 ## 二、详细领域数据字典与 DDL 架构
 
@@ -184,8 +185,12 @@
 
 ## 三、DDL 脚本规约与升级方案
 
-所有新增领域统一按 Flyway 命名规范落入 SQL 迁移管理：
-1. **`auth` & `billing`**：统一维护在 `platform-services/migrations/V3__auth_tenants_and_billing.sql`
-2. **`prompt`**：统一维护在 `platform-services/migrations/V4__prompt_templates_registry.sql`
-3. **`eval`**：统一维护在 `platform-services/migrations/V5__eval_suites_and_runs.sql`
-4. **`l4` 反馈与热度**：统一维护在 `L4-application-knowledge/migrations/V6__chat_feedbacks_and_space_stats.sql`
+所有新增领域统一按 Flyway 命名规范落入 SQL 迁移管理，由 `scripts/db-migrate.sh` 统一执行：
+1. **`auth` & `billing`**：`platform-services/migrations/V3__auth_tenants_and_billing.sql`
+2. **`prompt`**：`platform-services/migrations/V4__prompt_templates_registry.sql`
+3. **`eval`**：`platform-services/migrations/V5__eval_suites_and_runs.sql`
+4. **`l4` 反馈与热度**：`L4-application-knowledge/migrations/V6__chat_feedbacks_and_space_stats.sql`
+5. **关系化补全**：`L4-application-knowledge/migrations/V7__relational_boundary_columns.sql`（`l4.task_params` / `l4.task_degradations` 等）
+6. **平台侧清理**：`platform-services/migrations/V6__drop_transient_auth_tables.sql`、`V7__drop_unused_outbox_tables.sql`
+
+> 2026-12-29 核对：`auth.oauth2_tokens` / `auth.oauth2_codes` / `platform.idempotency_keys`（V6）与 `platform.outbox` / `platform.dead_letter`（V7）均已删除；短期状态全部下沉 Redis（见 ADR-0004）。

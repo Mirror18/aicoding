@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
-# 一键拉起 L0–L4（本地联调 / 冒烟用），共享同一个 AICODING_TRACE_DIR。
+# 一键拉起 L0–L5 + ops 代理（本地联调 / 冒烟用），共享同一个 AICODING_TRACE_DIR。
 #
 # 用法：
 #   ./scripts/up.sh                 # 默认 trace 目录：<repo>/traces
 #   AICODING_GATEWAY_KEY=sk-aic-... ./scripts/up.sh
+#   AICODING_DEV_LOCAL=1 ./scripts/up.sh   # 由 dev-up.sh 调用：业务配置走 Nacos、Trace 写 PG
 #
 # 说明：
 #   - 未设置 AICODING_GATEWAY_KEY 时，会在 L1 起来后自动签发一个本地 Key；
 #   - 已在健康运行的服务会被跳过（不重复启动）；
+#   - 不启动平台横切服务（api-gateway/Java 5/Nacos），全平台形态用 dev-up.sh / compose-up.sh；
 #   - 停止服务：./scripts/down.sh
 set -euo pipefail
 
@@ -121,7 +123,7 @@ BIND_HOST="${AICODING_BIND_HOST:-127.0.0.1}"
 if [ "${AICODING_DEV_LOCAL:-0}" = "1" ]; then
   BIND_HOST="${AICODING_BIND_HOST:-0.0.0.0}"
 fi
-echo "==> 启动 L0–L4（trace_dir=$AICODING_TRACE_DIR bind=$BIND_HOST）"
+echo "==> 启动 L0–L5（trace_dir=$AICODING_TRACE_DIR bind=$BIND_HOST）"
 
 # L0 推理引擎（模型加载较慢，先起）
 start_layer l0 8000 L0-inference-engine \

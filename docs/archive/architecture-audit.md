@@ -159,7 +159,7 @@
 | 6 | Trace `kind` 白名单与 `ts` 格式各层不一致 | L2/L3 补 `app_task`；L4 `ts` 统一秒级 UTC `...Z`；各层 `.env` 注释明确 `../traces` 按层目录解析 | L2 170 / L3 221 / L4 89 passed |
 | 7 | ops 服务清单与 admin 微模块耦合 | `ops/proxy.py` 支持 `AICODING_OPS_SERVICES`（JSON 数组）覆盖；admin 微模块 store/路由常量下沉 `shared/`，`host/` 改为兼容重导出，零 `@/host/*` import | `npm run build` 通过，`ops/proxy.py` 清单加载验证 |
 
-契约更新见 [`docs/integration.md`](../integration.md#环境变量约定)。
+契约更新见 [`docs/integration.md`](../integration.md#环境变量约定独立运行模式默认值微服务模式由-nacos-下发)。
 
 ---
 

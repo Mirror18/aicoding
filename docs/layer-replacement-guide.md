@@ -187,7 +187,7 @@ L4 **不是基础设施层，而是产品交付层**。它回答的问题是：�
 | 任务编排与状态机 | `core/orchestrator/orchestrator.py`（L3 适配器） | Temporal / Airflow / 进程内 | `TaskOrchestrator` 端口 + `AICODING_ORCHESTRATOR_MODE` |
 | 代码测试沙箱 | `apps/coding/sandbox_runner.py`（委托 L2 `test_runner`） | E2B / Docker / gVisor | `AICODING_SANDBOX_TOOL` + `L2Sandbox` 适配文件 |
 | 知识空间与向量检索 | `core/spaces/`（pgvector + `EmbeddingProvider` + BM25） | LlamaIndex、Haystack、Qdrant、Milvus、Elasticsearch | `SpaceEngine` / `embedding_provider.py` |
-| Embedding | `core/spaces/embedding_provider.py`（默认 `L1EmbeddingProvider`，哈希为兜底） | BGE、text-embedding-3、L0/L1 `/v1/embeddings` | `EmbeddingProvider` 协议（注意 pgvector `vector(256)` schema 约束） |
+| Embedding | `core/spaces/embedding_provider.py`（默认 `L1EmbeddingProvider`，哈希为兜底） | BGE、text-embedding-3、L0/L1 `/v1/embeddings` | `EmbeddingProvider` 协议（pgvector 列维度随模型可配，见 `L4/migrations/V2__embedding_dim_flexible.sql`） |
 | Web 搜索与抓取 | `apps/research/crawler.py`（DuckDuckGo HTML + 直抓） | SearXNG、Tavily、Firecrawl | `WebSearcher` / `AICODING_SEARCH_PROVIDER` |
 | 证据池与反幻觉校验 | `core/evidence/`（EvidenceCollector、Verifier） | 这是 L4 的差异化核心，通常保留；可接入 Ragas/TruLens 做校验增强 | `EvidenceCollector` / `Verifier` |
 | 应用 Profile | `apps/{rag,research,coding}/profile.py` | 新增第四类应用只需加一个 Profile | `AppProfile` 协议 + `TaskManager.register_profile()` |
@@ -219,7 +219,7 @@ L4 **不是基础设施层，而是产品交付层**。它回答的问题是：�
 | 上下文预算 | `core/context_budget.py` | `BudgetedContext` 按模型窗口与优先级分配 system/证据/历史/输出预算 | 依赖 L1 `/v1/count_tokens` 能力探测 |
 | 任务运行时 | `core/orchestrator/runtime.py` | 步骤生命周期、用量汇总、Trace、证据/校验门面、SSE 广播 | 经 `TaskOrchestrator` 端口对接编排后端 |
 | 任务门面/事件流 | `task_manager.py`、`event_stream.py` | 任务 CRUD、状态委托编排层、SSE 订阅与历史回放 | 单进程内存事件流，历史上限 500 条 |
-| 存储与客户端 | `core/store/`、`clients/` | SQLAlchemy async PG（10 张表）、L1/L2/L3 契约客户端 + Mock | 客户端协议可替换 |
+| 存储与客户端 | `core/store/`、`clients/` | SQLAlchemy async PG（`l4` schema 16 张表）、L1/L2/L3 契约客户端 + Mock | 客户端协议可替换 |
 
 **待补充（按影响排序）**
 
@@ -232,7 +232,7 @@ L4 **不是基础设施层，而是产品交付层**。它回答的问题是：�
 
 **组件替换入口**：嵌入 `core/spaces/embedding_provider.py::EmbeddingProvider`（连带 schema）；检索 `core/spaces/engine.py::search()`（维持 `RetrievedChunk` 契约）；校验 `core/evidence/verifier.py::Verifier`（维持 `VerificationReport`）；编排见 §5；模型委托 L1。
 
-完整内核边界说明见 `L4-application-knowledge/docs/explanation/kernel-profile-architecture.md` 第四节（待同步本节口径）。
+完整内核边界说明见 `L4-application-knowledge/docs/explanation/kernel-profile-architecture.md` 第四节（以本节 §6.3/§6.5 为唯一详尽清单）。
 
 ---
 
@@ -251,7 +251,7 @@ L4 **不是基础设施层，而是产品交付层**。它回答的问题是：�
 ## 8. 横切服务的替换
 
 Trace 与文件存储由平台 `trace-service` / `storage-service` 承担，各层通过 Nacos `common.yaml` 下发的开关接入；
-它们不属于 L0–L5 任何一层，也不改变各层原生契约（详见 [`integration.md`](integration.md) §10 与 [`docs/api-inventory.md`](api-inventory.md) §4）：
+它们不属于 L0–L5 任何一层，也不改变各层原生契约（详见 [`integration.md`](integration.md) §6 与 [`docs/api-inventory.md`](api-inventory.md) §1）：
 
 | 横切能力 | 微服务形态 | 独立运行兜底 | 各层改动 |
 |---|---|---|---|

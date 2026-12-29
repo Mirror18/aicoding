@@ -31,7 +31,7 @@ tests/
 - 测试移动目录后，文件定位仓库根统一使用 `Path(__file__).resolve().parents[2]`；
 - 各层详细目录树与文件职责见本页末尾的「各层测试设计文档」。
 
-## 2. 测试隔离设计
+## 3. 测试隔离设计
 
 - **独立测试 schema**：每层测试固定使用 `l1_test` / `l2_test` / `l3_test` / `l4_test`，与业务 schema
   `l1`–`l4` 完全隔离；session 启动时按该层 `migrations/V*__*.sql` 的同一份 Flyway DDL 重建，
@@ -49,7 +49,7 @@ tests/
   - L0 不可用时 L1 联调测试自动 skip；
   - RabbitMQ 在 L3/L4 单元/集成测试中默认关闭（`mq_url=None`），生产启动由 `.env` 或环境变量开启。
 
-## 3. 运行方式
+## 4. 运行方式
 
 ```bash
 ./scripts/test-all.sh                 # 启动基础设施（含全部中间件）+ Flyway，依次跑 L0–L5 + Java + admin + 契约门禁
@@ -68,18 +68,18 @@ python3 scripts/check-api-contracts.py
 - `AICODING_TEST_POSTGRES_URL`：测试 PostgreSQL（默认 `postgresql://aicoding:aicoding@127.0.0.1:55432/aicoding`）
 - `AICODING_TEST_REDIS_URL`：L1 测试 Redis（默认 `redis://:${REDIS_PASSWORD:-aicoding-redis}@127.0.0.1:6379/15`，Redis 已启用密码与 volatile-ttl）
 
-## 4. 各层测试入口与夹具
+## 5. 各层测试入口与夹具
 
 | 层 | 主要夹具/工厂 | 测试目录 |
 |---|---|---|
 | L0 | 无 DB；模块级真实模型/基线夹具；`tests/unit` + `tests/integration` | `L0-inference-engine/tests/` |
-| L1 | `tests/conftest.py: store`（PG）、`TEST_REDIS_URL`、`tests/stubs.py: make_env/make_router` | `L1-model-gateway/tests/` |
+| L1 | `tests/conftest.py: store`（PG）、`TEST_REDIS_URL`、`tests/stubs.py: make_store/make_router` | `L1-model-gateway/tests/` |
 | L2 | `tests/conftest.py: store / config_file / trace_writer`，`TEST_DB_URL`/`TEST_SCHEMA` | `L2-agent-runtime/tests/` |
-| L3 | `tests/conftest.py: store / make_test_store / test_settings`，`tests/_crash_worker.py` | `L3-workflow-orchestration/tests/` |
+| L3 | `tests/conftest.py: store / make_test_store / test_settings`，`tests/helpers/_crash_worker.py` | `L3-workflow-orchestration/tests/` |
 | L4 | `tests/conftest.py: create_test_database()`，`tests/fakes.py` 假 LLM/编排/沙箱 | `L4-application-knowledge/tests/` |
 | L5 | `tests/conftest.py` 环境/配置单例隔离；`helpers` 无；临时目录文件存储 | `L5-eval-flywheel/tests/` |
 
-## 5. 各层测试设计文档
+## 6. 各层测试设计文档
 
 - L0：[`L0-inference-engine/docs/explanation/testing-architecture.md`](../L0-inference-engine/docs/explanation/testing-architecture.md)
 - L1：[`L1-model-gateway/docs/explanation/testing-architecture.md`](../L1-model-gateway/docs/explanation/testing-architecture.md)

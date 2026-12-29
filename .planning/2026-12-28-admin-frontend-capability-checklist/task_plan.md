@@ -8,7 +8,7 @@
 计划 5 阶段已全部完成；ADR 0003 首批渐进重构与 L1 数据面 JWT 兼容已落地并验证。
 
 ## Current Phase
-Phase 1
+Phase 5（complete）
 
 ## Phases
 

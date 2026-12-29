@@ -4,10 +4,10 @@
 按用户裁决把鉴权边界、网关归一化与 Nacos 配置化口径落到文档，去重归档旧文档，并产出唯一实施计划（不改业务代码）。
 
 ## Next Step
-按 [`docs/plans/2026-12-28-网关统一契约与Nacos配置化落地计划.md`](../../docs/plans/2026-12-28-网关统一契约与Nacos配置化落地计划.md) 的 P0 开始实施网关规范化基线。
+全部阶段完成；实施记录见 [`docs/archive/2026-12-28-网关统一契约与Nacos配置化落地计划.md`](../../docs/archive/2026-12-28-网关统一契约与Nacos配置化落地计划.md)，现行口径见 `docs/api-conventions.md` / `docs/api-inventory.md`。
 
 ## Current Phase
-Phase 2
+Phase 2（complete）
 
 ## Phases
 

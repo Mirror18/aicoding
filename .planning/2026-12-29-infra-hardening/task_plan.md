@@ -7,7 +7,7 @@
 已完成全部阶段；交付结果见 `docs/plans/2026-12-29-中间件与基础设施收口设计.md §8`。
 
 ## Current Phase
-Phase 5
+Phase 5（complete）
 
 ## Phases
 
