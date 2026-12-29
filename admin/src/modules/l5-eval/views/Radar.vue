@@ -49,26 +49,26 @@ const caseColumns: TableColumn[] = [
         <PCard>
           <div class="gh-subtitle">通过率 pass_rate</div>
           <div class="mt-1 text-2xl font-semibold">{{ (Number(summary.pass_rate) * 100).toFixed(1) }}%</div>
-          <div class="gh-mono mt-1 text-[11px] gh-muted">{{ summary.passed_cases }} / {{ summary.total_cases }} cases</div>
+          <div class="gh-mono mt-1 text-meta gh-muted">{{ summary.passed_cases }} / {{ summary.total_cases }} cases</div>
         </PCard>
         <PCard>
           <div class="gh-subtitle">失败用例</div>
           <div class="mt-1 text-2xl font-semibold" :style="{ color: summary.failed_cases > 0 ? 'var(--danger)' : 'var(--success)' }">
             {{ summary.failed_cases }}
           </div>
-          <div class="gh-mono mt-1 text-[11px] gh-muted">avg latency {{ summary.avg_latency_ms }} ms</div>
+          <div class="gh-mono mt-1 text-meta gh-muted">avg latency {{ summary.avg_latency_ms }} ms</div>
         </PCard>
         <PCard>
           <div class="gh-subtitle">成本 / Token</div>
           <div class="mt-1 text-2xl font-semibold">${{ Number(summary.total_cost_usd).toFixed(4) }}</div>
-          <div class="gh-mono mt-1 text-[11px] gh-muted">in {{ summary.total_input_tokens }} · out {{ summary.total_output_tokens }}</div>
+          <div class="gh-mono mt-1 text-meta gh-muted">in {{ summary.total_input_tokens }} · out {{ summary.total_output_tokens }}</div>
         </PCard>
         <PCard>
           <div class="gh-subtitle">回归门禁 Gate</div>
           <div class="mt-1 text-2xl font-semibold" :style="{ color: passed ? 'var(--success)' : 'var(--danger)' }">
             {{ report.gate ? (passed ? "PASS" : "BLOCK") : "—" }}
           </div>
-          <div class="gh-mono mt-1 text-[11px] gh-muted">
+          <div class="gh-mono mt-1 text-meta gh-muted">
             {{ report.gate ? `threshold=${report.gate.threshold} exit=${report.gate.exit_code}` : "无门禁结果" }}
           </div>
         </PCard>
@@ -123,7 +123,7 @@ const caseColumns: TableColumn[] = [
               <div v-for="c in report.gate.checks" :key="c.name" class="flex items-start justify-between gap-2 rounded-md border px-2 py-1.5 text-xs" style="border-color: var(--border)">
                 <div>
                   <div class="font-semibold">{{ c.name }}</div>
-                  <div class="gh-muted text-[11px]">{{ c.detail }}</div>
+                  <div class="gh-muted text-meta">{{ c.detail }}</div>
                 </div>
                 <PBadge :tone="c.passed ? 'success' : 'danger'">{{ c.passed ? "pass" : "fail" }}</PBadge>
               </div>
@@ -142,7 +142,7 @@ const caseColumns: TableColumn[] = [
               <PBadge tone="danger">{{ c.count }} 例 · {{ (Number(c.share) * 100).toFixed(1) }}%</PBadge>
             </div>
             <div class="mt-1 gh-muted">{{ c.description }}</div>
-            <div class="gh-mono mt-1 text-[11px]">cases: {{ (c.case_ids || []).join(", ") }}</div>
+            <div class="gh-mono mt-1 text-meta">cases: {{ (c.case_ids || []).join(", ") }}</div>
           </div>
           <div v-if="summary.failure_tag_counts && Object.keys(summary.failure_tag_counts).length" class="mt-3 flex flex-wrap gap-1">
             <PBadge v-for="(cnt, tag) in summary.failure_tag_counts" :key="tag" tone="warning">{{ tag }} × {{ cnt }}</PBadge>
@@ -157,7 +157,7 @@ const caseColumns: TableColumn[] = [
               <PBadge :tone="a.priority === 'high' ? 'danger' : a.priority === 'medium' ? 'warning' : 'neutral'">{{ a.priority }}</PBadge>
             </div>
             <div class="mt-1 gh-muted">{{ a.suggestion }}</div>
-            <div class="gh-mono mt-1 text-[11px] gh-muted">target={{ a.target }} · pattern={{ a.pattern }}</div>
+            <div class="gh-mono mt-1 text-meta gh-muted">target={{ a.target }} · pattern={{ a.pattern }}</div>
           </div>
         </PCard>
       </div>
@@ -186,7 +186,7 @@ const caseColumns: TableColumn[] = [
     <PCard v-else-if="!loading" title="评测雷达大盘">
       <div class="gh-empty">
         <div>暂无评测报告</div>
-        <div class="text-[11px]">
+        <div class="text-meta">
           在 L5 目录执行：<code class="gh-mono">eval run --suite suites/standard_l2_suite.yaml --target mock --report reports/latest</code>
           后刷新本页
         </div>

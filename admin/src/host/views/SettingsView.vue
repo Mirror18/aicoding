@@ -99,9 +99,9 @@ function resetCredentials() {
         >
           <div>
             <div class="font-semibold">{{ mw.name }}</div>
-            <div class="text-[10px]" style="color: var(--muted)">{{ mw.desc }}</div>
+            <div class="text-micro" style="color: var(--muted)">{{ mw.desc }}</div>
           </div>
-          <span class="gh-mono text-[10px]" style="color: var(--accent)">{{ mw.url }}</span>
+          <span class="gh-mono text-micro" style="color: var(--accent)">{{ mw.url }}</span>
         </a>
       </div>
     </PCard>

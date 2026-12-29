@@ -14,20 +14,24 @@ withDefaults(
     rowKey?: string;
     emptyText?: string;
     dense?: boolean;
+    caption?: string;
+    ariaLabel?: string;
     rowClass?: (row: Record<string, any>) => string;
   }>(),
-  { rowKey: "", emptyText: "暂无数据", dense: true, rowClass: undefined },
+  { rowKey: "", emptyText: "暂无数据", dense: true, caption: "", ariaLabel: "", rowClass: undefined },
 );
 </script>
 
 <template>
   <div class="overflow-x-auto max-w-full rounded-md border" style="border-color: var(--border)">
-    <table class="gh-table w-full max-w-full">
+    <table class="gh-table w-full max-w-full" :aria-label="ariaLabel || caption || undefined">
+      <caption v-if="caption" class="sr-only">{{ caption }}</caption>
       <thead>
         <tr>
           <th
             v-for="col in columns"
             :key="col.key"
+            scope="col"
             :style="{ width: col.width, textAlign: col.align || 'left' }"
             class="truncate"
           >
@@ -54,7 +58,12 @@ withDefaults(
         </tr>
       </tbody>
     </table>
-    <div v-if="!rows.length" class="px-4 py-6 text-center text-xs" style="color: var(--muted)">
+    <div
+      v-if="!rows.length"
+      role="status"
+      class="px-4 py-6 text-center text-xs"
+      style="color: var(--muted)"
+    >
       {{ emptyText }}
     </div>
   </div>

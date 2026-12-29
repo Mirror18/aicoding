@@ -57,7 +57,7 @@ function onPageSizeChange(e: Event) {
       </span>
       <select
         :value="pageSize"
-        class="gh-select !w-auto !py-0.5 !px-1.5 text-[11px]"
+        class="gh-select !w-auto !py-0.5 !px-1.5 text-meta"
         @change="onPageSizeChange"
       >
         <option v-for="size in pageSizes" :key="size" :value="size">{{ size }} 条/页</option>

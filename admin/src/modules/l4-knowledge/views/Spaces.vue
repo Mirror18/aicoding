@@ -57,7 +57,7 @@ const columns: TableColumn[] = [
         </template>
         <template #cell-description="{ row }">
           <span class="line-clamp-1" :title="row.description">{{ row.description || "—" }}</span>
-          <div class="gh-mono text-[10px] gh-muted">{{ row.id }}</div>
+          <div class="gh-mono text-micro gh-muted">{{ row.id }}</div>
         </template>
         <template #cell-stats="{ row }">
           <span class="gh-mono">
@@ -65,7 +65,7 @@ const columns: TableColumn[] = [
           </span>
         </template>
         <template #cell-created_at="{ row }">
-          <span class="gh-mono text-[11px]">{{ formatL4Time(row.created_at) }}</span>
+          <span class="gh-mono text-meta">{{ formatL4Time(row.created_at) }}</span>
         </template>
         <template #cell-actions="{ row }">
           <div class="flex flex-wrap gap-1">

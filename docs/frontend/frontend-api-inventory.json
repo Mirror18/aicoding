@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-28T09:40:48.369Z",
+  "generated_at": "2026-12-28T20:04:16.364Z",
   "pages": [
     {
       "path": "/",
@@ -7,9 +7,9 @@
       "file": "src/host/views/TopologyView.vue",
       "category": "observability",
       "roles": "all",
-      "lines": 316,
-      "calls": "../stores/env",
-      "apis": "/api/platform /api/{key}/healthz /api/ops/logs/ /admin/traces /api/l1/admin/traces",
+      "lines": 203,
+      "calls": "../stores/env, ../composables/useTopology",
+      "apis": "/admin/traces",
       "hasError": true,
       "hasEmpty": true,
       "hasLoading": true
@@ -33,9 +33,9 @@
       "file": "src/host/views/TracesView.vue",
       "category": "observability",
       "roles": "admin,operator",
-      "lines": 318,
-      "calls": "@/shared/hooks/usePagination, ../stores/env, ../stores/ui",
-      "apis": "/api/platform /api/traces/ /admin/traces /api/traces",
+      "lines": 175,
+      "calls": "../composables/useTraces",
+      "apis": "/admin/traces",
       "hasError": true,
       "hasEmpty": true,
       "hasLoading": true
@@ -46,9 +46,9 @@
       "file": "src/host/views/UsersView.vue",
       "category": "observability",
       "roles": "admin",
-      "lines": 251,
-      "calls": "静态/纯展示",
-      "apis": "/api/platform /api/users /api/users/",
+      "lines": 134,
+      "calls": "../composables/useUserAdmin",
+      "apis": "-",
       "hasError": true,
       "hasEmpty": true,
       "hasLoading": true
@@ -59,9 +59,9 @@
       "file": "src/host/views/StorageView.vue",
       "category": "observability",
       "roles": "admin,operator",
-      "lines": 195,
-      "calls": "静态/纯展示",
-      "apis": "/api/platform /api/storage/objects /api/storage/objects/ /api/storage/presign",
+      "lines": 71,
+      "calls": "../composables/useObjectStorage",
+      "apis": "-",
       "hasError": true,
       "hasEmpty": true,
       "hasLoading": true
@@ -72,9 +72,9 @@
       "file": "src/host/views/AuditView.vue",
       "category": "observability",
       "roles": "admin,operator",
-      "lines": 184,
-      "calls": "静态/纯展示",
-      "apis": "/api/platform /api/audit/logs /api/audit/export",
+      "lines": 59,
+      "calls": "../composables/useAuditLogs",
+      "apis": "-",
       "hasError": true,
       "hasEmpty": true,
       "hasLoading": true
@@ -85,9 +85,9 @@
       "file": "src/host/views/OperationsView.vue",
       "category": "observability",
       "roles": "all",
-      "lines": 241,
-      "calls": "../stores/env",
-      "apis": "/api/platform /api/ops/ /api/ops /api/platform/stats",
+      "lines": 155,
+      "calls": "../stores/env, ../composables/useOperations",
+      "apis": "/api/ops/",
       "hasError": true,
       "hasEmpty": true,
       "hasLoading": true
@@ -189,7 +189,7 @@
       "file": "src/modules/workspace/views/PlaygroundView.vue",
       "category": "workspace",
       "roles": "all",
-      "lines": 243,
+      "lines": 249,
       "calls": "../composables/usePlayground",
       "apis": "-",
       "hasError": true,
@@ -841,6 +841,13 @@
     {
       "file": "src/modules/workspace/api.ts",
       "method": "GET",
+      "path": "/v1/models",
+      "layer": "gateway",
+      "style": "moduleApi"
+    },
+    {
+      "file": "src/modules/workspace/api.ts",
+      "method": "GET",
       "path": "/v1/spaces",
       "layer": "l4",
       "style": "workspaceApi"
@@ -928,13 +935,6 @@
       "path": "/v1/tasks/{}/steps",
       "layer": "l4",
       "style": "workspaceApi"
-    },
-    {
-      "file": "src/modules/workspace/api/workspace.api.ts",
-      "method": "GET",
-      "path": "/v1/models",
-      "layer": "gateway",
-      "style": "moduleApi"
     }
   ]
 }

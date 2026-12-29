@@ -31,22 +31,22 @@ const modelColumns: TableColumn[] = [
       <PCard>
         <div class="gh-subtitle">KV Cache 块水位</div>
         <div class="mt-1 text-2xl font-semibold">{{ kvPercent }}%</div>
-        <div class="gh-mono mt-1 text-[11px] gh-muted">{{ metrics?.kv_cache?.used_blocks ?? "—" }} / {{ metrics?.kv_cache?.num_blocks ?? "—" }} blocks · block_size={{ metrics?.kv_cache?.block_size ?? "—" }}</div>
+        <div class="gh-mono mt-1 text-meta gh-muted">{{ metrics?.kv_cache?.used_blocks ?? "—" }} / {{ metrics?.kv_cache?.num_blocks ?? "—" }} blocks · block_size={{ metrics?.kv_cache?.block_size ?? "—" }}</div>
       </PCard>
       <PCard>
         <div class="gh-subtitle">调度队列（Running / Waiting）</div>
         <div class="mt-1 text-2xl font-semibold">{{ metrics?.scheduler?.running ?? "—" }} <span class="gh-muted text-base">/</span> {{ metrics?.scheduler?.waiting ?? "—" }}</div>
-        <div class="gh-mono mt-1 text-[11px] gh-muted">max_seqs={{ metrics?.scheduler?.max_num_seqs ?? "—" }} · batched_tokens={{ metrics?.scheduler?.max_num_batched_tokens ?? "—" }}</div>
+        <div class="gh-mono mt-1 text-meta gh-muted">max_seqs={{ metrics?.scheduler?.max_num_seqs ?? "—" }} · batched_tokens={{ metrics?.scheduler?.max_num_batched_tokens ?? "—" }}</div>
       </PCard>
       <PCard>
         <div class="gh-subtitle">平均首字延迟 TTFT</div>
         <div class="mt-1 text-2xl font-semibold">{{ metrics?.requests?.avg_ttft_ms != null ? `${metrics.requests.avg_ttft_ms} ms` : "—" }}</div>
-        <div class="gh-mono mt-1 text-[11px] gh-muted">基于首 token 到达时间 − 请求创建时间</div>
+        <div class="gh-mono mt-1 text-meta gh-muted">基于首 token 到达时间 − 请求创建时间</div>
       </PCard>
       <PCard>
         <div class="gh-subtitle">生成吞吐</div>
         <div class="mt-1 text-2xl font-semibold">{{ metrics?.requests?.tokens_per_s ?? "—" }} <span class="text-xs">tok/s</span></div>
-        <div class="gh-mono mt-1 text-[11px] gh-muted">累计 {{ metrics?.requests?.completed ?? 0 }} 完成 / {{ metrics?.requests?.total ?? 0 }} 总请求</div>
+        <div class="gh-mono mt-1 text-meta gh-muted">累计 {{ metrics?.requests?.completed ?? 0 }} 完成 / {{ metrics?.requests?.total ?? 0 }} 总请求</div>
       </PCard>
     </div>
 

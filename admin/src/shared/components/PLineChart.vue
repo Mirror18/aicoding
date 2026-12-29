@@ -43,7 +43,14 @@ const last = computed(() => (props.values.length ? props.values[props.values.len
         {{ last === null ? "—" : `${last.toFixed(2)}${unit}` }}
       </span>
     </div>
-    <svg :viewBox="`0 0 ${W} ${H}`" preserveAspectRatio="none" class="h-16 w-full overflow-visible">
+    <svg
+      :viewBox="`0 0 ${W} ${H}`"
+      preserveAspectRatio="none"
+      class="h-16 w-full overflow-visible"
+      role="img"
+      :aria-label="`趋势图，最新值 ${last === null ? '无数据' : last.toFixed(2) + unit}`"
+    >
+      <title>趋势图</title>
       <polyline
         :points="points"
         fill="none"

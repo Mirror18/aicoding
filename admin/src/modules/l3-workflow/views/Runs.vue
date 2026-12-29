@@ -70,10 +70,10 @@ onMounted(async () => {
           </button>
         </template>
         <template #cell-created_at="{ row }">
-          <span class="gh-mono text-[11px]">{{ formatTimestamp(row.created_at) }}</span>
+          <span class="gh-mono text-meta">{{ formatTimestamp(row.created_at) }}</span>
         </template>
         <template #cell-actions="{ row }">
-          <button class="gh-btn gh-btn-sm !py-0.5 !px-2 text-[11px]" @click="detail.openDetail(row.run_id)">详情 ↗</button>
+          <button class="gh-btn gh-btn-sm !py-0.5 !px-2 text-meta" @click="detail.openDetail(row.run_id)">详情 ↗</button>
         </template>
       </PTable>
 

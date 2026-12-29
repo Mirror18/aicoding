@@ -1,0 +1,159 @@
+{
+  "generatedAt": "2026-12-28T20:04:16.725Z",
+  "totalScore": 93,
+  "maturity": "L2",
+  "gatePassed": true,
+  "dimensions": [
+    {
+      "key": "arch",
+      "label": "架构合规（MCA-Vue3）",
+      "weight": 15,
+      "score": 100
+    },
+    {
+      "key": "design",
+      "label": "设计系统一致性",
+      "weight": 20,
+      "score": 100
+    },
+    {
+      "key": "state",
+      "label": "交互状态完备性",
+      "weight": 20,
+      "score": 100
+    },
+    {
+      "key": "a11y",
+      "label": "可访问性（A11y）",
+      "weight": 20,
+      "score": 100
+    },
+    {
+      "key": "perf",
+      "label": "性能与规模",
+      "weight": 10,
+      "score": 80
+    },
+    {
+      "key": "content",
+      "label": "内容与文案规范（人工）",
+      "weight": 5,
+      "score": 100
+    },
+    {
+      "key": "testability",
+      "label": "可测性与可观测性",
+      "weight": 10,
+      "score": 50
+    }
+  ],
+  "metrics": {
+    "archViolations": 0,
+    "viewSizeWarnings": 26,
+    "hardcodedHex": [],
+    "arbitraryFontSizes": [],
+    "arbitraryColorVars": [],
+    "layoutArbitraryPx": [
+      "src/host/components/UserDropdown.vue: max-w-[110px]",
+      "src/host/views/StorageView.vue: h-[38px]",
+      "src/host/views/TopologyView.vue: min-w-[120px]",
+      "src/host/views/TopologyView.vue: min-w-[168px]",
+      "src/host/views/TopologyView.vue: max-w-[150px]",
+      "src/modules/l0-inference/views/Playground.vue: grid-cols-[340px_minmax(0,1fr)]",
+      "src/modules/l0-inference/views/Playground.vue: min-h-[120px]",
+      "src/modules/l1-gateway/views/Overview.vue: grid-cols-[minmax(0,1fr)_320px]",
+      "src/modules/l2-agent/views/Debugger.vue: grid-cols-[380px_minmax(0,1fr)]",
+      "src/modules/l3-workflow/views/Approvals.vue: grid-cols-[360px_minmax(0,1fr)]",
+      "src/modules/l3-workflow/views/Approvals.vue: grid-cols-[180px_minmax(0,1fr)]",
+      "src/modules/l4-knowledge/views/RagInspector.vue: grid-cols-[minmax(0,1fr)_120px_140px]",
+      "src/modules/l4-knowledge/views/RagInspector.vue: grid-cols-[minmax(0,1fr)_160px]",
+      "src/modules/l5-eval/views/Baseline.vue: max-h-[360px]",
+      "src/modules/l5-eval/views/Radar.vue: grid-cols-[320px_minmax(0,1fr)]",
+      "src/modules/workspace/components/DiffViewer.vue: min-w-[200px]",
+      "src/modules/workspace/views/PlaygroundView.vue: min-h-[620px]",
+      "src/shared/components/PDag.vue: min-w-[150px]",
+      "src/shared/components/TraceWaterfall.vue: grid-cols-[minmax(300px,1.1fr)_minmax(260px,1fr)_110px]",
+      "src/shared/components/TraceWaterfall.vue: max-h-[520px]",
+      "src/shared/components/TraceWaterfall.vue: grid-cols-[minmax(300px,1.1fr)_minmax(260px,1fr)_110px]",
+      "src/shared/widgets/PKeyValueEditor.vue: grid-cols-[1fr_24px_1fr_40px]",
+      "src/shared/widgets/PKeyValueEditor.vue: max-h-[280px]",
+      "src/shared/widgets/PKeyValueEditor.vue: grid-cols-[1fr_24px_1fr_40px]",
+      "src/shared/widgets/PTagInput.vue: min-h-[42px]",
+      "src/shared/widgets/PTagInput.vue: min-w-[140px]"
+    ],
+    "inlineLiteralPx": [
+      "src/host/App.vue: style=\"{\n        width: ui.state.sidebarCollapsed ? '56px' : '246px',\n        bo",
+      "src/host/App.vue: style=\"{\n                background: isActive(item.path) ? 'var(--panel2)' : 'tr",
+      "src/host/components/UserDropdown.vue: style=\"{\n          borderColor: 'var(--border)',\n          background: 'var(--pa",
+      "src/host/views/UsersView.vue: style=\"width: 180px\"",
+      "src/modules/l2-agent/views/Runs.vue: style=\"width: 150px\"",
+      "src/modules/l3-workflow/views/Runs.vue: style=\"width: 150px\"",
+      "src/modules/l4-knowledge/views/RagInspector.vue: style=\"background: var(--warning-bg); color: var(--warning); border-radius: 2px\"",
+      "src/modules/l4-knowledge/views/Tasks.vue: style=\"width: 130px\"",
+      "src/modules/l4-knowledge/views/Tasks.vue: style=\"width: 140px\"",
+      "src/modules/l5-eval/views/Baseline.vue: style=\"width: 240px\"",
+      "src/modules/l5-eval/views/Radar.vue: style=\"width: 240px\"",
+      "src/modules/workspace/views/CodingStudioView.vue: style=\"{ background: 'var(--panel2)', border: '1px solid var(--border)', color: ",
+      "src/modules/workspace/views/PlaygroundView.vue: style=\"{\n              background: item.role === 'user' ? 'var(--panel2)' : 'var",
+      "src/modules/workspace/views/RagChatView.vue: style=\"{\n              background: msg.role === 'user' ? 'var(--panel2)' : 'var(",
+      "src/shared/primer/PToggle.vue: style=\"{ left: props.modelValue ? '16px' : '3px' }\"",
+      "src/shared/widgets/PDrawer.vue: style=\"background: rgba(1, 4, 9, 0.65); backdrop-filter: blur(2px);\"",
+      "src/shared/widgets/PSchemaForm.vue: style=\"{ border: '1px solid var(--border)', color: expertMode ? 'var(--accent)' ",
+      "src/shared/widgets/PTagInput.vue: style=\"{\n          background: tag === '*' ? 'var(--warning-bg)' : 'var(--panel2",
+      "src/shared/widgets/PTagInput.vue: style=\"{\n            border: '1px solid var(--border-soft)',\n            color: "
+    ],
+    "tokenCoverage": 100,
+    "tokenChecks": {
+      "colors": true,
+      "layerColors": true,
+      "typography": true,
+      "radius": true,
+      "shadow": true,
+      "duration": true
+    },
+    "dataViewCount": 28,
+    "stateGaps": [],
+    "hasErrorBoundary": true,
+    "a11yChecks": {
+      "modalDialogRole": true,
+      "modalFocusTrap": true,
+      "drawerDialogRole": true,
+      "chartsLabeled": true,
+      "imagesHaveAlt": true,
+      "focusVisible": true,
+      "reducedMotion": true,
+      "skipLink": true,
+      "ariaCurrent": true
+    },
+    "unlabeledCharts": [],
+    "imgsWithoutAlt": [],
+    "perf": {
+      "built": true,
+      "totalJsKB": 518.3,
+      "maxChunkKB": 111.2,
+      "maxChunkFile": "vendor-DzxFIIj1.js",
+      "chunkCount": 66,
+      "budgetOk": true
+    },
+    "hasVirtualList": false,
+    "lazyRoutes": true,
+    "testability": {
+      "unit": true,
+      "contract": true,
+      "e2e": true,
+      "visualRegression": false,
+      "axeScan": false,
+      "rum": false
+    }
+  },
+  "p0Blockers": [],
+  "p1Blockers": [],
+  "infoItems": [
+    "布局尺寸任意值 26 处（信息项，持续收敛）",
+    "内联样式字面量 px 19 处（信息项）",
+    "长列表尚未虚拟化（P2）",
+    "未接入视觉回归截图（P2）",
+    "未接入自动化 axe 扫描（P2）",
+    "未接入前端错误采集/RUM（P2）"
+  ]
+}

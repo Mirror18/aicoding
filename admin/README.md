@@ -76,6 +76,7 @@ npm run preview  # 预览 dist
 ## 能力清单与自动化质量门禁
 
 - 能力清单（页面 × 能力 × 接口 × 权限 × 分层）：[`docs/frontend/capability-checklist.md`](../docs/frontend/capability-checklist.md)
+- 体验治理审计（七维评分 / 成熟度 L1-L4 / 门禁与快照）：[`docs/frontend/ux-governance-audit.md`](../docs/frontend/ux-governance-audit.md)
 - 接口契约设计：[`docs/frontend/api-contract-design.md`](../docs/archive/api-contract-design.md)
 - 问题报告基线：[`reports/frontend-quality-baseline.md`](../docs/archive/frontend-quality-baseline.md)
 - 简洁架构样例：`src/modules/l3-workflow/domain/status.entity.ts`（纯领域规则）、`api/run.adapter.ts`（DTO 防腐）、`api/run.port.ts`（端口接口）；`src/host/api/platform.api.ts`（宿主平台适配器）。
@@ -84,6 +85,8 @@ npm run preview  # 预览 dist
 npm run discover          # 刷新能力清单 + 后端 OpenAPI 快照
 npm run test              # 契约比对 + Domain/Adapter 单测
 npm run check:arch        # TypeScript AST 架构边界（覆盖 modules + host）
+npm run audit:ux          # 体验治理审计：设计 token / 状态完备 / A11y / 性能预算，写回文档快照
+npm run audit:ux:check    # 体验治理门禁（P0/P1 不达标退出码非 0）
 npm run test:e2e -- --auth # Playwright 全路由矩阵，输出 reports/frontend-issues.*
 npm run test:e2e:strict    # 严格模式（含环境依赖阻断）
 npm run check:all         # 类型 + 单测 + 架构 + E2E

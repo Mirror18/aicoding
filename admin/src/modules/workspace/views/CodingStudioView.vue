@@ -75,7 +75,7 @@ onMounted(() => {
         <div>
           <div class="mb-1.5 flex items-center justify-between text-xs font-semibold" :style="{ color: 'var(--muted)' }">
             <span>关联代码仓库知识库</span>
-            <span class="text-[11px] opacity-80">勾选用于源码上下文检索的代码空间</span>
+            <span class="text-meta opacity-80">勾选用于源码上下文检索的代码空间</span>
           </div>
 
           <div class="flex flex-wrap gap-2">
@@ -94,7 +94,7 @@ onMounted(() => {
                 @change="toggleSpace(space.id)"
               />
               <span class="font-medium" :style="{ color: 'var(--text)' }">{{ space.name }}</span>
-              <span class="rounded px-1 text-[10px]" :style="{ background: 'var(--panel)', color: 'var(--muted)' }">
+              <span class="rounded px-1 text-micro" :style="{ background: 'var(--panel)', color: 'var(--muted)' }">
                 {{ space.space_type }}
               </span>
             </label>
@@ -202,7 +202,7 @@ onMounted(() => {
           <p :style="{ color: 'var(--muted)' }">
             系统具备工业级智能编程闭环：
           </p>
-          <ul class="list-disc space-y-1.5 pl-4 text-[11px]" :style="{ color: 'var(--muted)' }">
+          <ul class="list-disc space-y-1.5 pl-4 text-meta" :style="{ color: 'var(--muted)' }">
             <li>每次生成补丁后，自动在独立沙箱执行单元测试（pytest/npm test）。</li>
             <li>若测试出现 failure 或 traceback，报错栈将自动反馈给 Agent 进入反思与自我修正循环（最大自愈重试轮次 3 轮）。</li>
             <li>审批流保障合规安全：只有经人工审查并点击「批准合并」后，补丁才标记为正式采纳。</li>

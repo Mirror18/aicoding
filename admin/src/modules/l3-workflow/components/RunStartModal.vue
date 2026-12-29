@@ -51,14 +51,14 @@ function onJsonInput(e: Event) {
       <div class="rounded-lg border p-3" :style="{ borderColor: 'var(--border)', background: 'var(--panel2)' }">
         <div class="flex items-center justify-between mb-3 border-b pb-2" :style="{ borderColor: 'var(--border-soft)' }">
           <div>
-            <div class="text-xs font-bold text-[var(--text)]">工作流启动入参设置</div>
-            <div class="text-[11px] text-[var(--muted)]">可视化字段输入，自动转换为后端执行入参</div>
+            <div class="text-xs font-bold text-ink">工作流启动入参设置</div>
+            <div class="text-meta text-muted">可视化字段输入，自动转换为后端执行入参</div>
           </div>
-          <div class="flex rounded-md border p-0.5 text-[11px]" :style="{ borderColor: 'var(--border)', background: 'var(--panel)' }">
+          <div class="flex rounded-md border p-0.5 text-meta" :style="{ borderColor: 'var(--border)', background: 'var(--panel)' }">
             <button
               type="button"
               class="rounded px-2.5 py-1 font-medium transition cursor-pointer"
-              :class="inputMode === 'form' ? 'bg-blue-600 text-white shadow-sm' : 'text-[var(--muted)]'"
+              :class="inputMode === 'form' ? 'bg-blue-600 text-white shadow-sm' : 'text-muted'"
               @click="emit('update:inputMode', 'form')"
             >
               📋 可视化表单
@@ -66,7 +66,7 @@ function onJsonInput(e: Event) {
             <button
               type="button"
               class="rounded px-2.5 py-1 font-medium transition cursor-pointer"
-              :class="inputMode === 'json' ? 'bg-blue-600 text-white shadow-sm' : 'text-[var(--muted)]'"
+              :class="inputMode === 'json' ? 'bg-blue-600 text-white shadow-sm' : 'text-muted'"
               @click="emit('update:inputMode', 'json')"
             >
               ⌨️ JSON 视图
@@ -76,7 +76,7 @@ function onJsonInput(e: Event) {
 
         <div v-if="inputMode === 'form'" class="space-y-2.5">
           <div class="flex flex-wrap items-center gap-1.5 text-xs">
-            <span class="text-[11px] text-[var(--muted)]">快捷填入常用入参：</span>
+            <span class="text-meta text-muted">快捷填入常用入参：</span>
             <button type="button" class="gh-btn gh-btn-sm !py-0.5 !px-2" @click="emit('preset', 'rag')">+ RAG 检索问答</button>
             <button type="button" class="gh-btn gh-btn-sm !py-0.5 !px-2" @click="emit('preset', 'coding')">+ 代码审查修补</button>
             <button type="button" class="gh-btn gh-btn-sm !py-0.5 !px-2" @click="emit('preset', 'research')">+ 深度研报探索</button>
@@ -117,7 +117,7 @@ function onJsonInput(e: Event) {
               <button type="button" class="gh-btn gh-btn-danger gh-btn-sm !py-1 !px-2 shrink-0" title="删除该参数" @click="emit('removeParam', idx)">✕</button>
             </div>
 
-            <div v-if="!paramItems.length" class="p-4 text-center text-xs text-[var(--muted)] border border-dashed rounded">
+            <div v-if="!paramItems.length" class="p-4 text-center text-xs text-muted border border-dashed rounded">
               当前暂无入参，点击下方按键新增参数字段，或点击快捷预设。
             </div>
           </div>
@@ -129,8 +129,8 @@ function onJsonInput(e: Event) {
 
         <div v-else class="space-y-1.5">
           <textarea :value="rawInputsJson" class="gh-textarea gh-mono text-xs w-full" rows="8" placeholder="{ ... }" @input="onJsonInput" />
-          <div v-if="jsonError" class="text-[11px] text-red-400">语法解析错误: {{ jsonError }}</div>
-          <div v-else class="text-[10px] text-emerald-400">✓ JSON 格式正确，已与可视化动态表单双向同步</div>
+          <div v-if="jsonError" class="text-meta text-red-400">语法解析错误: {{ jsonError }}</div>
+          <div v-else class="text-micro text-emerald-400">✓ JSON 格式正确，已与可视化动态表单双向同步</div>
         </div>
       </div>
     </div>

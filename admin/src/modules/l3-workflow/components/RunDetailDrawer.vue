@@ -55,7 +55,7 @@ const stepColumns: TableColumn[] = [
       <div class="flex flex-wrap items-center justify-between gap-2 p-3 rounded-md border" :style="{ borderColor: 'var(--border)', background: 'var(--panel2)' }">
         <div class="flex flex-wrap items-center gap-2">
           <PBadge :tone="runStatusTone(detail.run.status)">{{ detail.run.status }}</PBadge>
-          <span class="text-xs text-[var(--muted)]">当前步骤:</span>
+          <span class="text-xs text-muted">当前步骤:</span>
           <span class="gh-mono font-semibold text-xs">{{ detail.run.current_step || "—" }}</span>
           <PBadge v-if="pendingApprovals.length" tone="warning">等待审批 ({{ pendingApprovals.length }})</PBadge>
         </div>
@@ -86,14 +86,14 @@ const stepColumns: TableColumn[] = [
       <div>
         <div class="gh-label mb-1.5 flex items-center justify-between">
           <span>DAG 步骤执行依赖拓扑图</span>
-          <span class="text-[11px] text-[var(--muted)]">绿色完成 / 蓝色运行 / 黄色挂起 / 红色失败</span>
+          <span class="text-meta text-muted">绿色完成 / 蓝色运行 / 黄色挂起 / 红色失败</span>
         </div>
         <PDag :nodes="dagNodes" />
       </div>
 
       <div v-if="pendingApprovals.length" class="gh-warn-box">
         <div class="font-semibold mb-1">当前运行已在 Approval 节点挂起：</div>
-        <div v-for="ap in pendingApprovals" :key="ap.approval_id" class="gh-mono text-[11px]">
+        <div v-for="ap in pendingApprovals" :key="ap.approval_id" class="gh-mono text-meta">
           • 步骤 {{ ap.step_id }}：{{ ap.title || "人工审批确认" }}（{{ ap.prompt || "请审核后放行" }}）
         </div>
         <div class="mt-2 text-xs">请点击侧栏或目录进入「人工审批中心」处理该决议。</div>
@@ -106,8 +106,8 @@ const stepColumns: TableColumn[] = [
           <template #cell-status="{ row }">
             <PBadge :tone="stepStatusTone(row.status)">{{ row.status }}</PBadge>
           </template>
-          <template #cell-started_at="{ row }"><span class="gh-mono text-[11px]">{{ formatTimestamp(row.started_at) }}</span></template>
-          <template #cell-finished_at="{ row }"><span class="gh-mono text-[11px]">{{ formatTimestamp(row.finished_at) }}</span></template>
+          <template #cell-started_at="{ row }"><span class="gh-mono text-meta">{{ formatTimestamp(row.started_at) }}</span></template>
+          <template #cell-finished_at="{ row }"><span class="gh-mono text-meta">{{ formatTimestamp(row.finished_at) }}</span></template>
           <template #cell-duration_ms="{ row }"><span class="gh-mono">{{ row.duration_ms != null ? `${row.duration_ms}ms` : "—" }}</span></template>
         </PTable>
       </div>

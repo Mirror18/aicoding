@@ -112,14 +112,14 @@ function clearAll() {
     </div>
 
     <!-- 建议栏与快捷操作 -->
-    <div v-if="!readonly" class="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+    <div v-if="!readonly" class="flex flex-wrap items-center justify-between gap-2 text-meta">
       <div class="flex flex-wrap items-center gap-1.5" :style="{ color: 'var(--muted)' }">
         <span>快捷预选:</span>
         <button
           v-for="s in suggestions"
           :key="s"
           type="button"
-          class="rounded px-1.5 py-0.5 gh-mono text-[10px] transition-colors hover:bg-slate-700/40"
+          class="rounded px-1.5 py-0.5 gh-mono text-micro transition-colors hover:bg-slate-700/40"
           :style="{
             border: '1px solid var(--border-soft)',
             color: modelValue.includes(s) ? 'var(--accent)' : 'var(--muted)',

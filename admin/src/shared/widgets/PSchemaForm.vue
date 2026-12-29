@@ -158,7 +158,7 @@ if (!properties.value && props.fallbackToKv) {
 
       <button
         type="button"
-        class="inline-flex items-center gap-1 rounded px-2 py-0.5 text-[11px] font-medium transition-colors hover:bg-slate-700/30"
+        class="inline-flex items-center gap-1 rounded px-2 py-0.5 text-meta font-medium transition-colors hover:bg-slate-700/30"
         :style="{ border: '1px solid var(--border)', color: expertMode ? 'var(--accent)' : 'var(--muted)' }"
         @click="toggleExpertMode"
       >
@@ -176,10 +176,10 @@ if (!properties.value && props.fallbackToKv) {
         placeholder="{ ... }"
         @input="onRawJsonInput"
       />
-      <div v-if="jsonParseError" class="text-[11px] text-red-400">
+      <div v-if="jsonParseError" class="text-meta text-red-400">
         语法错误: {{ jsonParseError }}
       </div>
-      <div v-else class="text-[10px]" :style="{ color: 'var(--muted)' }">
+      <div v-else class="text-micro" :style="{ color: 'var(--muted)' }">
         ✓ 合法 JSON 对象，随时可在上方切换回图形表单
       </div>
     </div>
@@ -209,7 +209,7 @@ if (!properties.value && props.fallbackToKv) {
           <div>
             <span class="text-xs font-medium">{{ key }}</span>
             <span v-if="requiredSet.has(String(key))" class="text-red-400 ml-0.5">*</span>
-            <p v-if="spec.description" class="text-[11px]" :style="{ color: 'var(--muted)' }">
+            <p v-if="spec.description" class="text-meta" :style="{ color: 'var(--muted)' }">
               {{ spec.description }}
             </p>
           </div>

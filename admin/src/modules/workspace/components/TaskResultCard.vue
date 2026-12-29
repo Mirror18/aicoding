@@ -47,7 +47,7 @@ const connectionLabel: Record<string, string> = {
         </span>
         <span
           v-if="session.connection !== 'idle'"
-          class="rounded px-1.5 py-0.5 text-[10px]"
+          class="rounded px-1.5 py-0.5 text-micro"
           :style="{ background: 'var(--panel2)', color: 'var(--muted)' }"
           title="数据订阅状态"
         >

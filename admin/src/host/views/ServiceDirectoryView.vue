@@ -63,7 +63,7 @@ function go(item: (typeof MODULE_MANIFESTS)[0]) {
           <POcticon
             name="search"
             :size="14"
-            class="absolute left-2.5 top-2.5 text-[var(--muted)]"
+            class="absolute left-2.5 top-2.5 text-muted"
           />
         </div>
 
@@ -71,7 +71,7 @@ function go(item: (typeof MODULE_MANIFESTS)[0]) {
           <button
             type="button"
             class="rounded px-2.5 py-1 font-medium transition"
-            :class="activeFilter === 'all' ? 'bg-[var(--panel)] text-[var(--text)] shadow-sm' : 'text-[var(--muted)] hover:text-[var(--text)]'"
+            :class="activeFilter === 'all' ? 'bg-panel text-ink shadow-sm' : 'text-muted hover:text-ink'"
             @click="activeFilter = 'all'"
           >
             全部
@@ -79,7 +79,7 @@ function go(item: (typeof MODULE_MANIFESTS)[0]) {
           <button
             type="button"
             class="rounded px-2.5 py-1 font-medium transition"
-            :class="activeFilter === 'workspace' ? 'bg-[var(--panel)] text-blue-400 shadow-sm' : 'text-[var(--muted)] hover:text-[var(--text)]'"
+            :class="activeFilter === 'workspace' ? 'bg-panel text-blue-400 shadow-sm' : 'text-muted hover:text-ink'"
             @click="activeFilter = 'workspace'"
           >
             🚀 业务工作台
@@ -87,7 +87,7 @@ function go(item: (typeof MODULE_MANIFESTS)[0]) {
           <button
             type="button"
             class="rounded px-2.5 py-1 font-medium transition"
-            :class="activeFilter === 'console' ? 'bg-[var(--panel)] text-amber-400 shadow-sm' : 'text-[var(--muted)] hover:text-[var(--text)]'"
+            :class="activeFilter === 'console' ? 'bg-panel text-amber-400 shadow-sm' : 'text-muted hover:text-ink'"
             @click="activeFilter = 'console'"
           >
             🛠️ 管控治理中心
@@ -95,7 +95,7 @@ function go(item: (typeof MODULE_MANIFESTS)[0]) {
           <button
             type="button"
             class="rounded px-2.5 py-1 font-medium transition"
-            :class="activeFilter === 'observability' ? 'bg-[var(--panel)] text-emerald-400 shadow-sm' : 'text-[var(--muted)] hover:text-[var(--text)]'"
+            :class="activeFilter === 'observability' ? 'bg-panel text-emerald-400 shadow-sm' : 'text-muted hover:text-ink'"
             @click="activeFilter = 'observability'"
           >
             🌐 观测与运维
@@ -109,7 +109,7 @@ function go(item: (typeof MODULE_MANIFESTS)[0]) {
       <div class="flex items-center justify-between">
         <div class="flex items-center gap-2">
           <span class="text-sm font-bold tracking-tight text-blue-400">🚀 AI 业务工作台 (Workspace)</span>
-          <span class="text-xs text-[var(--muted)]">面向业务创作与智能协同的前台工作区</span>
+          <span class="text-xs text-muted">面向业务创作与智能协同的前台工作区</span>
         </div>
         <button
           type="button"
@@ -135,11 +135,11 @@ function go(item: (typeof MODULE_MANIFESTS)[0]) {
               <PBadge v-if="item.badge" tone="info">{{ item.badge }}</PBadge>
             </div>
             <div class="text-sm font-semibold group-hover:text-blue-400 transition">{{ item.title }}</div>
-            <p class="text-xs text-[var(--muted)] mt-1.5 leading-relaxed">{{ item.subtitle }}</p>
+            <p class="text-xs text-muted mt-1.5 leading-relaxed">{{ item.subtitle }}</p>
           </div>
 
-          <div class="mt-4 pt-3 border-t border-[var(--border-soft)] flex items-center justify-between text-xs">
-            <span class="gh-mono text-[11px] text-[var(--muted)]">{{ item.path }}</span>
+          <div class="mt-4 pt-3 border-t border-line-soft flex items-center justify-between text-xs">
+            <span class="gh-mono text-meta text-muted">{{ item.path }}</span>
             <span class="font-medium text-blue-400 group-hover:translate-x-0.5 transition inline-flex items-center gap-1">
               进入工作区 →
             </span>
@@ -153,7 +153,7 @@ function go(item: (typeof MODULE_MANIFESTS)[0]) {
       <div class="flex items-center justify-between">
         <div class="flex items-center gap-2">
           <span class="text-sm font-bold tracking-tight text-amber-400">🛠️ 系统管控治理中心 (Admin Console)</span>
-          <span class="text-xs text-[var(--muted)]">L0-L5 分层微服务治理、算力引擎与资产中心</span>
+          <span class="text-xs text-muted">L0-L5 分层微服务治理、算力引擎与资产中心</span>
         </div>
         <button
           type="button"
@@ -176,16 +176,16 @@ function go(item: (typeof MODULE_MANIFESTS)[0]) {
               <div class="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-500/10 text-amber-400 group-hover:bg-amber-500 group-hover:text-white transition">
                 <POcticon :name="item.icon" :size="16" />
               </div>
-              <span v-if="item.endpointKey" class="gh-mono text-[11px] rounded px-1.5 py-0.5 bg-[var(--panel2)] border border-[var(--border)]">
+              <span v-if="item.endpointKey" class="gh-mono text-meta rounded px-1.5 py-0.5 bg-panel2 border border-line">
                 :{{ endpoints.endpoints[item.endpointKey]?.split(':').pop() }}
               </span>
             </div>
             <div class="text-sm font-semibold group-hover:text-amber-400 transition">{{ item.title }}</div>
-            <p class="text-xs text-[var(--muted)] mt-1.5 leading-relaxed">{{ item.subtitle }}</p>
+            <p class="text-xs text-muted mt-1.5 leading-relaxed">{{ item.subtitle }}</p>
           </div>
 
-          <div class="mt-4 pt-3 border-t border-[var(--border-soft)] flex items-center justify-between text-xs">
-            <span class="gh-mono text-[11px] text-[var(--muted)]">{{ item.path }}</span>
+          <div class="mt-4 pt-3 border-t border-line-soft flex items-center justify-between text-xs">
+            <span class="gh-mono text-meta text-muted">{{ item.path }}</span>
             <span class="font-medium text-amber-400 group-hover:translate-x-0.5 transition inline-flex items-center gap-1">
               管控详情 →
             </span>
@@ -199,7 +199,7 @@ function go(item: (typeof MODULE_MANIFESTS)[0]) {
       <div class="flex items-center justify-between">
         <div class="flex items-center gap-2">
           <span class="text-sm font-bold tracking-tight text-emerald-400">🌐 全局观测与配置</span>
-          <span class="text-xs text-[var(--muted)]">分布式全链路 Trace、拓扑探针与端点凭据设置</span>
+          <span class="text-xs text-muted">分布式全链路 Trace、拓扑探针与端点凭据设置</span>
         </div>
       </div>
 
@@ -217,11 +217,11 @@ function go(item: (typeof MODULE_MANIFESTS)[0]) {
               </div>
             </div>
             <div class="text-sm font-semibold group-hover:text-emerald-400 transition">{{ item.title }}</div>
-            <p class="text-xs text-[var(--muted)] mt-1.5 leading-relaxed">{{ item.subtitle }}</p>
+            <p class="text-xs text-muted mt-1.5 leading-relaxed">{{ item.subtitle }}</p>
           </div>
 
-          <div class="mt-4 pt-3 border-t border-[var(--border-soft)] flex items-center justify-between text-xs">
-            <span class="gh-mono text-[11px] text-[var(--muted)]">{{ item.path }}</span>
+          <div class="mt-4 pt-3 border-t border-line-soft flex items-center justify-between text-xs">
+            <span class="gh-mono text-meta text-muted">{{ item.path }}</span>
             <span class="font-medium text-emerald-400 group-hover:translate-x-0.5 transition inline-flex items-center gap-1">
               打开 →
             </span>

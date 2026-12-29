@@ -126,19 +126,19 @@ onMounted(() => void loadChannels());
     <!-- 顶部 KPI 指标卡片 (Master 概览) -->
     <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
       <div class="rounded-lg border p-3" :style="{ borderColor: 'var(--border)', background: 'var(--panel)' }">
-        <div class="text-[11px] font-medium" :style="{ color: 'var(--muted)' }">总配置渠道</div>
+        <div class="text-meta font-medium" :style="{ color: 'var(--muted)' }">总配置渠道</div>
         <div class="mt-1 text-xl font-bold tracking-tight">{{ stats.total }}</div>
       </div>
       <div class="rounded-lg border p-3" :style="{ borderColor: 'var(--border)', background: 'var(--panel)' }">
-        <div class="text-[11px] font-medium" :style="{ color: 'var(--muted)' }">活跃在线</div>
+        <div class="text-meta font-medium" :style="{ color: 'var(--muted)' }">活跃在线</div>
         <div class="mt-1 text-xl font-bold tracking-tight text-emerald-400">{{ stats.enabled }}</div>
       </div>
       <div class="rounded-lg border p-3" :style="{ borderColor: 'var(--border)', background: 'var(--panel)' }">
-        <div class="text-[11px] font-medium" :style="{ color: 'var(--muted)' }">本地自研 L0 引擎</div>
+        <div class="text-meta font-medium" :style="{ color: 'var(--muted)' }">本地自研 L0 引擎</div>
         <div class="mt-1 text-xl font-bold tracking-tight text-purple-400">{{ stats.l0 }}</div>
       </div>
       <div class="rounded-lg border p-3" :style="{ borderColor: 'var(--border)', background: 'var(--panel)' }">
-        <div class="text-[11px] font-medium" :style="{ color: 'var(--muted)' }">故障熔断冷却中</div>
+        <div class="text-meta font-medium" :style="{ color: 'var(--muted)' }">故障熔断冷却中</div>
         <div class="mt-1 text-xl font-bold tracking-tight" :class="stats.cooling > 0 ? 'text-red-400' : 'text-slate-400'">
           {{ stats.cooling }}
         </div>
@@ -163,17 +163,17 @@ onMounted(() => void loadChannels());
               <span
                 v-for="m in (row.models || []).slice(0, 5)"
                 :key="m"
-                class="rounded px-1.5 py-0.2 text-[10px] gh-mono border"
+                class="rounded px-1.5 py-0.2 text-micro gh-mono border"
                 :style="{ borderColor: 'var(--border)', background: 'var(--panel2)' }"
               >
                 {{ m }}
               </span>
-              <span v-if="(row.models || []).length > 5" class="text-[10px]" :style="{ color: 'var(--muted)' }">
+              <span v-if="(row.models || []).length > 5" class="text-micro" :style="{ color: 'var(--muted)' }">
                 +{{ row.models.length - 5 }} 更多
               </span>
             </div>
             <!-- 别名映射数量预览 -->
-            <div v-if="row.model_map && Object.keys(row.model_map).length" class="text-[11px]" :style="{ color: 'var(--muted)' }">
+            <div v-if="row.model_map && Object.keys(row.model_map).length" class="text-meta" :style="{ color: 'var(--muted)' }">
               含 {{ Object.keys(row.model_map).length }} 个别名重定向映射
             </div>
           </div>
@@ -191,7 +191,7 @@ onMounted(() => void loadChannels());
             <PButton size="xs" variant="danger" @click="removeChannel(row.name)">删除</PButton>
           </div>
           <!-- 探活即时结果 -->
-          <div v-if="pings[row.name]" class="gh-mono mt-1 text-[10px]" :style="{ color: pings[row.name].ok ? 'var(--success)' : 'var(--danger)' }">
+          <div v-if="pings[row.name]" class="gh-mono mt-1 text-micro" :style="{ color: pings[row.name].ok ? 'var(--success)' : 'var(--danger)' }">
             {{ pings[row.name].ok
               ? `✓ ${pings[row.name].latency_ms}ms · ${(pings[row.name].models || []).join(",") || "在线"}`
               : `✗ ${pings[row.name].error}` }}

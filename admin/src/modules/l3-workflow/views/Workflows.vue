@@ -37,7 +37,7 @@ onMounted(() => void load());
     <PCard title="工作流列表" :subtitle="`共 ${workflows.length} 个`">
       <PTable :columns="columns" :rows="workflows" row-key="workflow_id" empty-text="暂无工作流定义">
         <template #cell-workflow_id="{ row }"><span class="gh-mono">{{ row.workflow_id }}</span></template>
-        <template #cell-created_at="{ row }"><span class="gh-mono text-[11px]">{{ String(row.created_at || "").replace("T", " ").replace("Z", "") }}</span></template>
+        <template #cell-created_at="{ row }"><span class="gh-mono text-meta">{{ String(row.created_at || "").replace("T", " ").replace("Z", "") }}</span></template>
         <template #cell-actions="{ row }">
           <div class="flex gap-1">
             <PButton size="sm" @click="viewDetail(row)">详情</PButton>

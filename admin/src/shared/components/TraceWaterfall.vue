@@ -41,12 +41,12 @@ const flat = computed(() => {
 });
 
 const layerColor: Record<string, string> = {
-  L0: "#2f81f7",
-  L1: "#bc8cff",
-  L2: "#3fb950",
-  L3: "#d29922",
-  L4: "#f778ba",
-  L5: "#79c0ff",
+  L0: "var(--layer-l0)",
+  L1: "var(--layer-l1)",
+  L2: "var(--layer-l2)",
+  L3: "var(--layer-l3)",
+  L4: "var(--layer-l4)",
+  L5: "var(--layer-l5)",
 };
 
 function barStyle(node: SpanNode) {
@@ -71,7 +71,7 @@ function statusTone(status?: string) {
 <template>
   <div class="rounded-md border" style="border-color: var(--border)">
     <div
-      class="grid grid-cols-[minmax(300px,1.1fr)_minmax(260px,1fr)_110px] gap-2 border-b px-3 py-2 text-[11px] font-semibold"
+      class="grid grid-cols-[minmax(300px,1.1fr)_minmax(260px,1fr)_110px] gap-2 border-b px-3 py-2 text-meta font-semibold"
       style="border-color: var(--border); background: var(--panel2); color: var(--muted)"
     >
       <span>Span（层级 / 名称 / 模型）</span>
@@ -89,18 +89,18 @@ function statusTone(status?: string) {
         }"
       >
         <div class="flex min-w-0 items-center gap-1.5" :style="{ paddingLeft: `${node.depth * 14}px` }">
-          <span class="gh-mono text-[10px]" style="color: var(--muted)">{{ node.depth > 0 ? "└" : "" }}</span>
+          <span class="gh-mono text-micro" style="color: var(--muted)">{{ node.depth > 0 ? "└" : "" }}</span>
           <PBadge :tone="node.layer === 'L1' ? 'purple' : node.layer === 'L0' ? 'info' : 'neutral'">
             {{ node.layer }}
           </PBadge>
           <span class="truncate font-medium" :title="`${node.kind}:${node.name}`">{{ node.name }}</span>
-          <span v-if="node.model" class="gh-mono truncate text-[10px] gh-muted">{{ node.model }}</span>
+          <span v-if="node.model" class="gh-mono truncate text-micro gh-muted">{{ node.model }}</span>
         </div>
         <div class="relative h-4 rounded-sm" style="background: var(--bg)">
           <div class="absolute top-0.5 h-3 rounded-sm opacity-90" :style="barStyle(node)" />
         </div>
         <div class="text-right">
-          <div class="gh-mono text-[11px]">{{ node.latency_ms.toFixed(1) }}ms</div>
+          <div class="gh-mono text-meta">{{ node.latency_ms.toFixed(1) }}ms</div>
           <div class="mt-0.5 flex items-center justify-end gap-1">
             <PBadge :tone="statusTone(node.status)">{{ node.status || "unknown" }}</PBadge>
           </div>

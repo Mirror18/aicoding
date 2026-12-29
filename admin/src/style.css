@@ -24,6 +24,34 @@
   --warning-bg: rgba(210, 153, 34, 0.15);
   --purple: #bc8cff;
   --info-bg: rgba(56, 139, 253, 0.15);
+  --accent-sky: #38bdf8;
+
+  /* 分层语义色（Trace / 拓扑），禁止在组件内硬编码十六进制 */
+  --layer-l0: #2f81f7;
+  --layer-l1: #bc8cff;
+  --layer-l2: #3fb950;
+  --layer-l3: #d29922;
+  --layer-l4: #f778ba;
+  --layer-l5: #79c0ff;
+
+  /* 设计系统 token：字号 / 圆角 / 层级 / 动效 */
+  --text-nano: 9px;
+  --text-micro: 10px;
+  --text-meta: 11px;
+  --text-body: 12px;
+  --text-base: 14px;
+  --text-title: 16px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-full: 9999px;
+  --shadow-sm: 0 1px 2px rgba(1, 4, 9, 0.25);
+  --shadow-md: 0 4px 16px rgba(1, 4, 9, 0.35);
+  --shadow-drawer: -8px 0 24px rgba(1, 4, 9, 0.45);
+  --duration-fast: 120ms;
+  --duration-normal: 200ms;
+  --duration-slow: 300ms;
+  --ease-standard: cubic-bezier(0.16, 1, 0.3, 1);
 
   --backdrop-filter: none;
   --glass-shadow: none;
@@ -47,6 +75,14 @@ html[data-theme="light"] {
   --warning-bg: rgba(154, 103, 0, 0.12);
   --purple: #8250df;
   --info-bg: rgba(9, 105, 218, 0.12);
+  --accent-sky: #0284c7;
+
+  --layer-l0: #0969da;
+  --layer-l1: #8250df;
+  --layer-l2: #1a7f37;
+  --layer-l3: #9a6700;
+  --layer-l4: #bf3989;
+  --layer-l5: #0550ae;
 
   --backdrop-filter: none;
   --glass-shadow: none;
@@ -143,6 +179,16 @@ html[data-glass="true"][data-theme="light"] body {
     border-radius: 6px;
     border: 2px solid var(--bg);
   }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
 }
 
 @layer components {
@@ -226,7 +272,7 @@ html[data-glass="true"][data-theme="light"] body {
     background: var(--panel2);
   }
   .gh-btn-sm {
-    @apply px-2 py-0.5 text-[11px];
+    @apply px-2 py-0.5 text-meta;
   }
   .gh-input,
   .gh-select,
@@ -254,11 +300,11 @@ html[data-glass="true"][data-theme="light"] body {
     color: var(--text);
   }
   .gh-hint {
-    @apply text-[11px];
+    @apply text-meta;
     color: var(--muted);
   }
   .gh-badge {
-    @apply inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium;
+    @apply inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-meta font-medium;
     border-color: var(--border);
     background: var(--panel2);
     color: var(--muted);
@@ -306,7 +352,7 @@ html[data-glass="true"][data-theme="light"] body {
     overflow-wrap: anywhere;
   }
   .citation-badge {
-    @apply inline-flex items-center rounded px-1.5 py-0.5 text-[11px] font-semibold transition cursor-pointer;
+    @apply inline-flex items-center rounded px-1.5 py-0.5 text-meta font-semibold transition cursor-pointer;
     color: var(--accent);
     background: var(--info-bg);
     border: 1px solid rgba(47, 129, 247, 0.35);
@@ -375,7 +421,7 @@ html[data-glass="true"][data-theme="light"] body {
     word-break: break-word;
   }
   .gh-term {
-    @apply rounded-md border p-3 text-[11px] leading-relaxed;
+    @apply rounded-md border p-3 text-meta leading-relaxed;
     background: #010409;
     border-color: var(--border);
     color: #c9d1d9;
@@ -444,6 +490,19 @@ html[data-glass="true"][data-theme="light"] body {
 
   .gh-spin {
     animation: gh-spin 1s linear infinite;
+  }
+
+  .gh-skip-link {
+    @apply fixed left-2 top-2 z-[80] -translate-y-24 rounded-md px-3 py-2 text-xs font-semibold transition;
+    background: var(--accent);
+    color: var(--accent-fg);
+    box-shadow: var(--shadow-md);
+  }
+  .gh-skip-link:focus {
+    transform: translateY(0);
+  }
+  .gh-auth-backdrop {
+    background: radial-gradient(circle at center, transparent 0, rgba(2, 6, 23, 0.9) 100%);
   }
 }
 

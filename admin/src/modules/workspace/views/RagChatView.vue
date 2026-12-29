@@ -126,7 +126,7 @@ onMounted(() => {
         <div>
           <div class="mb-1.5 flex items-center justify-between text-xs font-semibold" :style="{ color: 'var(--muted)' }">
             <span>关联知识空间 (已选 {{ selectedSpaceIds.length }}/{{ spaces.length }} 个)</span>
-            <span class="text-[11px] opacity-80">未勾选时默认全局智能路由</span>
+            <span class="text-meta opacity-80">未勾选时默认全局智能路由</span>
           </div>
 
           <div class="flex flex-wrap gap-2">
@@ -145,10 +145,10 @@ onMounted(() => {
                 @change="toggleSpace(space.id)"
               />
               <span class="font-medium" :style="{ color: 'var(--text)' }">{{ space.name }}</span>
-              <span class="rounded px-1 text-[10px]" :style="{ background: 'var(--panel)', color: 'var(--muted)' }">
+              <span class="rounded px-1 text-micro" :style="{ background: 'var(--panel)', color: 'var(--muted)' }">
                 {{ space.space_type }}
               </span>
-              <span v-if="space.stats" class="font-mono text-[10px] opacity-75">
+              <span v-if="space.stats" class="font-mono text-micro opacity-75">
                 {{ space.stats.chunks }} 切片
               </span>
             </label>
@@ -161,7 +161,7 @@ onMounted(() => {
 
         <!-- 历史多轮对话展示（若存在） -->
         <div v-if="threadMessages.length > 0" class="space-y-3 rounded-md border p-3.5 max-h-64 overflow-y-auto" :style="{ background: 'var(--bg)', borderColor: 'var(--border)' }">
-          <div class="text-[11px] font-semibold uppercase tracking-wider" :style="{ color: 'var(--muted)' }">
+          <div class="text-meta font-semibold uppercase tracking-wider" :style="{ color: 'var(--muted)' }">
             会话历史消息记录
           </div>
           <div
@@ -170,12 +170,12 @@ onMounted(() => {
             class="rounded-md p-2.5 text-xs leading-relaxed"
             :style="{
               background: msg.role === 'user' ? 'var(--panel2)' : 'var(--panel)',
-              borderLeft: msg.role === 'user' ? '3px solid var(--accent)' : '3px solid #3fb950',
+              borderLeft: msg.role === 'user' ? '3px solid var(--accent)' : '3px solid var(--success)',
             }"
           >
-            <div class="mb-1 font-semibold flex items-center justify-between text-[11px]" :style="{ color: 'var(--muted)' }">
+            <div class="mb-1 font-semibold flex items-center justify-between text-meta" :style="{ color: 'var(--muted)' }">
               <span>{{ msg.role === 'user' ? '👤 提问' : '🤖 回答' }}</span>
-              <span class="font-mono text-[10px]">{{ msg.created_at.slice(11, 19) }}</span>
+              <span class="font-mono text-micro">{{ msg.created_at.slice(11, 19) }}</span>
             </div>
             <div class="whitespace-pre-wrap" :style="{ color: 'var(--text)' }">{{ msg.content }}</div>
           </div>

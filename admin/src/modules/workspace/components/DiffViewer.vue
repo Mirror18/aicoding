@@ -55,13 +55,13 @@ function stats(diff: string) {
       <div class="flex flex-wrap items-center justify-between gap-2 border-b px-3.5 py-2.5 text-xs" :style="{ borderColor: 'var(--border)' }">
         <div class="flex flex-wrap items-center gap-2">
           <span class="font-mono font-semibold" :style="{ color: 'var(--text)' }">{{ patch.file_path }}</span>
-          <span class="font-mono text-[11px]">
+          <span class="font-mono text-meta">
             <span class="text-emerald-400 font-bold">+{{ stats(patch.unified_diff).added }}</span>
             <span class="text-rose-400 font-bold ml-1">-{{ stats(patch.unified_diff).removed }}</span>
           </span>
 
           <span
-            class="rounded px-2 py-0.5 text-[10px] font-medium"
+            class="rounded px-2 py-0.5 text-micro font-medium"
             :class="[
               patch.sandbox_status === 'passed' && 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30',
               patch.sandbox_status === 'failed' && 'bg-rose-500/15 text-rose-400 border border-rose-500/30',
@@ -73,7 +73,7 @@ function stats(diff: string) {
           </span>
 
           <span
-            class="rounded px-2 py-0.5 text-[10px] font-medium"
+            class="rounded px-2 py-0.5 text-micro font-medium"
             :class="[
               patch.review_status === 'approved' && 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30',
               patch.review_status === 'rejected' && 'bg-rose-500/15 text-rose-400 border border-rose-500/30',
@@ -83,7 +83,7 @@ function stats(diff: string) {
             审批: {{ patch.review_status }}
           </span>
 
-          <span v-if="patch.retry_count > 0" class="text-[11px]" :style="{ color: 'var(--muted)' }">
+          <span v-if="patch.retry_count > 0" class="text-meta" :style="{ color: 'var(--muted)' }">
             自动修复 {{ patch.retry_count }} 轮
           </span>
         </div>
@@ -134,9 +134,9 @@ function stats(diff: string) {
 
       <!-- 沙箱执行输出 -->
       <div v-if="patch.sandbox_output" class="border-t p-3 text-xs" :style="{ borderColor: 'var(--border)' }">
-        <div class="mb-1 font-semibold text-[11px]" :style="{ color: 'var(--muted)' }">沙箱测试输出:</div>
+        <div class="mb-1 font-semibold text-meta" :style="{ color: 'var(--muted)' }">沙箱测试输出:</div>
         <pre
-          class="max-h-36 overflow-auto rounded p-2 font-mono text-[11px] leading-normal"
+          class="max-h-36 overflow-auto rounded p-2 font-mono text-meta leading-normal"
           :style="{ background: 'var(--bg)', color: 'var(--text)' }"
         >{{ patch.sandbox_output }}</pre>
       </div>

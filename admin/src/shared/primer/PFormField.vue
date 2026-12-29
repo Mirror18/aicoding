@@ -7,6 +7,6 @@ defineProps<{ label: string; hint?: string; error?: string }>();
     <span class="gh-label">{{ label }}</span>
     <slot />
     <span v-if="hint && !error" class="gh-hint mt-1 block">{{ hint }}</span>
-    <span v-if="error" class="mt-1 block text-[11px]" style="color: var(--danger)">{{ error }}</span>
+    <span v-if="error" class="mt-1 block text-meta" style="color: var(--danger)">{{ error }}</span>
   </label>
 </template>

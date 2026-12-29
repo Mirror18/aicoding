@@ -49,11 +49,11 @@ const doneCount = computed(() => props.steps.filter((s) => s.status === "complet
         <h4 class="text-xs font-semibold uppercase tracking-wider" :style="{ color: 'var(--muted)' }">
           任务执行时间线
         </h4>
-        <span v-if="steps.length" class="rounded px-1.5 py-0.5 text-[11px]" :style="{ background: 'var(--panel2)' }">
+        <span v-if="steps.length" class="rounded px-1.5 py-0.5 text-meta" :style="{ background: 'var(--panel2)' }">
           {{ doneCount }} / {{ steps.length }}
         </span>
       </div>
-      <span v-if="loading" class="animate-pulse text-[11px] text-blue-400">运行中...</span>
+      <span v-if="loading" class="animate-pulse text-meta text-blue-400">运行中...</span>
     </div>
 
     <div v-if="tree.length === 0" class="py-6 text-center text-xs" :style="{ color: 'var(--muted)' }">
@@ -79,15 +79,15 @@ const doneCount = computed(() => props.steps.filter((s) => s.status === "complet
           <div class="flex items-center gap-2">
             <span class="font-mono text-xs text-blue-400">#{{ step.step_index }}</span>
             <span class="text-xs font-semibold" :style="{ color: 'var(--text)' }">{{ step.step_name }}</span>
-            <span class="rounded px-1 py-0.2 text-[10px]" :style="{ background: 'var(--bg)', color: 'var(--muted)' }">
+            <span class="rounded px-1 py-0.2 text-micro" :style="{ background: 'var(--bg)', color: 'var(--muted)' }">
               {{ step.step_type }}
             </span>
           </div>
           <div class="flex items-center gap-2">
-            <span v-if="step.latency_ms" class="font-mono text-[11px]" :style="{ color: 'var(--muted)' }">
+            <span v-if="step.latency_ms" class="font-mono text-meta" :style="{ color: 'var(--muted)' }">
               {{ step.latency_ms }}ms
             </span>
-            <span v-if="step.tokens_used" class="font-mono text-[11px]" :style="{ color: 'var(--muted)' }">
+            <span v-if="step.tokens_used" class="font-mono text-meta" :style="{ color: 'var(--muted)' }">
               {{ step.tokens_used }}tok
             </span>
             <TaskStatusBadge :status="step.status" />
@@ -96,7 +96,7 @@ const doneCount = computed(() => props.steps.filter((s) => s.status === "complet
 
         <p
           v-if="step.output_payload && Object.keys(step.output_payload).length && !expanded[step.step_id]"
-          class="mt-1.5 truncate font-mono text-[11px]"
+          class="mt-1.5 truncate font-mono text-meta"
           :style="{ color: 'var(--muted)' }"
         >
           {{ JSON.stringify(step.output_payload).slice(0, 180) }}
@@ -104,7 +104,7 @@ const doneCount = computed(() => props.steps.filter((s) => s.status === "complet
 
         <pre
           v-if="expanded[step.step_id]"
-          class="mt-2 max-h-52 overflow-auto rounded p-2 font-mono text-[11px]"
+          class="mt-2 max-h-52 overflow-auto rounded p-2 font-mono text-meta"
           :style="{ background: 'var(--bg)', color: 'var(--text)' }"
         >{{ JSON.stringify({ input: step.input_payload, output: step.output_payload }, null, 2) }}</pre>
       </li>

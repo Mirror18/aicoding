@@ -77,7 +77,7 @@ const columns: TableColumn[] = [
         </div>
       </div>
       <div v-if="error" class="gh-error-box mt-3">{{ error }}</div>
-      <p class="mt-2 text-[11px]" style="color: var(--muted)">
+      <p class="mt-2 text-meta" style="color: var(--muted)">
         数据源：trace-service（PG traces.spans 按 trace_id 聚合）；状态/Kind/Trace ID 为前端过滤，点击 trace_id 加载 Span 调用树。
       </p>
     </PCard>
@@ -163,7 +163,7 @@ const columns: TableColumn[] = [
             attrs: selectedErrorNode.attrs,
           }, null, 2) }}</pre>
           <div v-if="summary?.errors?.length" class="mt-2 space-y-1">
-            <div v-for="err in summary.errors" :key="err.span_id" class="gh-mono text-[11px]" style="color: var(--danger)">
+            <div v-for="err in summary.errors" :key="err.span_id" class="gh-mono text-meta" style="color: var(--danger)">
               {{ err.layer }} · {{ err.name }} · {{ err.status }} · {{ err.error || "(no error message)" }}
             </div>
           </div>

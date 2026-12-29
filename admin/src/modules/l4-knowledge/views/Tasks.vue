@@ -76,7 +76,7 @@ const stepColumns: TableColumn[] = [
           <span class="gh-mono">${{ Number(row.total_cost_usd || 0).toFixed(6) }}</span>
         </template>
         <template #cell-created_at="{ row }">
-          <span class="gh-mono text-[11px]">{{ formatL4Time(row.created_at) }}</span>
+          <span class="gh-mono text-meta">{{ formatL4Time(row.created_at) }}</span>
         </template>
       </PTable>
       <PPagination
@@ -136,7 +136,7 @@ const stepColumns: TableColumn[] = [
             <div class="gh-label mt-3">事件历史（{{ events.length }}）</div>
             <div v-if="!events.length" class="text-xs gh-muted">暂无事件历史</div>
             <div v-else class="max-h-72 space-y-1 overflow-y-auto rounded-md border p-2" style="border-color: var(--border); background: var(--bg)">
-              <div v-for="(ev, i) in events" :key="i" class="gh-mono border-b pb-1 text-[11px] last:border-b-0" style="border-color: var(--border-soft)">
+              <div v-for="(ev, i) in events" :key="i" class="gh-mono border-b pb-1 text-meta last:border-b-0" style="border-color: var(--border-soft)">
                 <span style="color: var(--accent)">{{ ev.event_type || ev.type || ev.kind || "event" }}</span>
                 <span class="gh-muted"> · {{ ev.ts || ev.created_at || ev.timestamp || "" }}</span>
                 <div class="gh-muted">{{ eventPreview(ev.data ?? ev.payload ?? ev) }}</div>

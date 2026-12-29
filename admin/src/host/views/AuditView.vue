@@ -50,7 +50,7 @@ function resultTone(result: string): "success" | "danger" | "neutral" {
           <PBadge :tone="resultTone(row.result)">{{ row.result }}</PBadge>
         </template>
         <template #cell-trace_id="{ value }">
-          <span class="gh-mono text-[11px]">{{ value || "-" }}</span>
+          <span class="gh-mono text-meta">{{ value || "-" }}</span>
         </template>
       </PTable>
     </PCard>

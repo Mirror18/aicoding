@@ -65,7 +65,7 @@ const detailColumns: TableColumn[] = [
       <PCard>
         <div class="gh-subtitle">总成本 USD</div>
         <div class="mt-1 text-xl font-semibold">${{ Number(summary?.cost_usd ?? 0).toFixed(6) }}</div>
-        <div class="text-[11px] gh-muted">errors: {{ summary?.errors ?? 0 }}</div>
+        <div class="text-meta gh-muted">errors: {{ summary?.errors ?? 0 }}</div>
       </PCard>
     </div>
 
@@ -116,10 +116,10 @@ const detailColumns: TableColumn[] = [
     <PCard title="最近调用明细" :subtitle="`最近 ${details.length} 条（limit=30）`">
       <PTable :columns="detailColumns" :rows="details" row-key="id" empty-text="暂无调用明细">
         <template #cell-ts="{ row }">
-          <span class="gh-mono text-[11px]">{{ row.ts }}</span>
+          <span class="gh-mono text-meta">{{ row.ts }}</span>
         </template>
         <template #cell-trace_id="{ row }">
-          <span class="gh-mono text-[11px]">{{ row.trace_id }}</span>
+          <span class="gh-mono text-meta">{{ row.trace_id }}</span>
         </template>
         <template #cell-status="{ row }">
           <PBadge :tone="row.status === 'ok' ? 'success' : 'danger'">{{ row.status }}</PBadge>

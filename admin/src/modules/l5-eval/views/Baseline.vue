@@ -88,14 +88,14 @@ const dimColumns: TableColumn[] = [
           <div class="mt-1 text-2xl font-semibold" :style="{ color: diff ? (diff.delta > 0 ? 'var(--success)' : diff.delta < 0 ? 'var(--danger)' : 'var(--text)') : 'var(--muted)' }">
             {{ diff ? deltaText(diff.delta) : "—" }}
           </div>
-          <div v-if="diff" class="gh-mono mt-1 text-[11px] gh-muted">{{ diff.delta_pct > 0 ? "+" : "" }}{{ diff.delta_pct }}%</div>
+          <div v-if="diff" class="gh-mono mt-1 text-meta gh-muted">{{ diff.delta_pct > 0 ? "+" : "" }}{{ diff.delta_pct }}%</div>
         </PCard>
         <PCard>
           <div class="gh-subtitle">通过率 Delta</div>
           <div class="mt-1 text-2xl font-semibold">
             {{ diff ? deltaText(diff.pass_rate_delta) : "—" }}
           </div>
-          <div class="gh-mono mt-1 text-[11px] gh-muted">
+          <div class="gh-mono mt-1 text-meta gh-muted">
             current pass_rate={{ (Number(report.summary.pass_rate) * 100).toFixed(1) }}%
           </div>
         </PCard>

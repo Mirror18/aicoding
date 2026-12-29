@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, watch } from "vue";
+import { onMounted, onUnmounted, ref, watch } from "vue";
 import POcticon from "@/shared/primer/POcticon.vue";
+import { useFocusTrap } from "@/shared/hooks/useFocusTrap";
 
 const props = withDefaults(
   defineProps<{
@@ -32,6 +33,11 @@ function handleOverlayClick() {
     close();
   }
 }
+
+let seq = 0;
+const titleId = `p-drawer-title-${++seq}-${Math.random().toString(36).slice(2, 7)}`;
+const panelRef = ref<HTMLElement | null>(null);
+useFocusTrap(panelRef, () => props.modelValue);
 
 function handleKeydown(e: KeyboardEvent) {
   if (e.key === "Escape" && props.modelValue) {
@@ -72,6 +78,7 @@ onUnmounted(() => {
       >
         <!-- 抽屉本体 -->
         <div
+          ref="panelRef"
           class="relative flex h-full w-full flex-col border-l shadow-2xl transition-transform"
           :style="{
             maxWidth: width,
@@ -79,6 +86,10 @@ onUnmounted(() => {
             borderColor: 'var(--border)',
             color: 'var(--text)',
           }"
+          role="dialog"
+          aria-modal="true"
+          :aria-labelledby="titleId"
+          tabindex="-1"
           @click.stop
         >
           <!-- 头部 -->
@@ -87,7 +98,7 @@ onUnmounted(() => {
             :style="{ borderColor: 'var(--border)' }"
           >
             <div>
-              <h3 class="text-base font-semibold tracking-tight">{{ title }}</h3>
+              <h3 :id="titleId" class="text-base font-semibold tracking-tight">{{ title }}</h3>
               <p v-if="subtitle" class="mt-0.5 text-xs" :style="{ color: 'var(--muted)' }">
                 {{ subtitle }}
               </p>
@@ -96,6 +107,7 @@ onUnmounted(() => {
               type="button"
               class="gh-btn gh-btn-ghost -mr-1 -mt-1 p-1.5 text-xs rounded-md"
               title="关闭 (Esc)"
+              aria-label="关闭抽屉"
               @click="close"
             >
               <POcticon name="x" :size="16" />

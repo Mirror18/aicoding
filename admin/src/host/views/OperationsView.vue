@@ -77,8 +77,8 @@ const columns: TableColumn[] = [
               <span class="gh-mono">{{ c.name }}</span>
               <PBadge :tone="c.state === 'running' ? 'success' : 'warning'">{{ c.state }}</PBadge>
             </div>
-            <div class="gh-mono mt-1 text-[10px] gh-muted">{{ c.status }}</div>
-            <div class="gh-mono mt-0.5 text-[10px] gh-muted">{{ c.ports }}</div>
+            <div class="gh-mono mt-1 text-micro gh-muted">{{ c.status }}</div>
+            <div class="gh-mono mt-0.5 text-micro gh-muted">{{ c.ports }}</div>
           </div>
         </div>
         <div v-else class="text-xs gh-muted">未获取到 aicoding-* 容器（Docker 不可用或未启动基础设施）。</div>
@@ -94,7 +94,7 @@ const columns: TableColumn[] = [
         <pre v-if="smokeOutput" class="gh-pre-wrap">{{ smokeOutput }}</pre>
         <div v-else class="gh-muted">点击右上角「运行冒烟测试 (7 项)」开始；输出将实时流式展示。ops 代理位于 /ops/smoke。</div>
       </div>
-      <div v-if="status?.smoke && !smokeRunning" class="mt-2 flex gap-2 text-[11px] gh-muted">
+      <div v-if="status?.smoke && !smokeRunning" class="mt-2 flex gap-2 text-meta gh-muted">
         <span>上次运行开始：{{ status.smoke.started_at || "—" }}</span>
         <span>结束：{{ status.smoke.finished_at || "—" }}</span>
         <span>退出码：{{ status.smoke.exit_code ?? "—" }}</span>
@@ -115,7 +115,7 @@ const columns: TableColumn[] = [
             <span class="gh-label">Outbox 状态</span>
             <PBadge :tone="outboxHealth(platformStats).tone">{{ outboxHealth(platformStats).label }}</PBadge>
           </div>
-          <div class="mt-2 space-y-0.5 text-[11px] gh-muted">
+          <div class="mt-2 space-y-0.5 text-meta gh-muted">
             <div>PENDING：{{ platformStats.outbox?.pending ?? "-" }}</div>
             <div>PUBLISHED：{{ platformStats.outbox?.published ?? "-" }}</div>
             <div>失败：{{ platformStats.outbox?.failed ?? "-" }}</div>
@@ -128,7 +128,7 @@ const columns: TableColumn[] = [
               {{ platformStats.dead_letter?.total ?? "-" }} 条
             </PBadge>
           </div>
-          <div class="mt-2 space-y-0.5 text-[11px] gh-muted">
+          <div class="mt-2 space-y-0.5 text-meta gh-muted">
             <div v-for="d in (platformStats.dead_letter?.recent || []).slice(0, 3)" :key="d.id" class="truncate" :title="d.error">
               #{{ d.id }} {{ d.event_type }}
             </div>
@@ -137,7 +137,7 @@ const columns: TableColumn[] = [
         </div>
         <div class="rounded-md border p-3" style="border-color: var(--border); background: var(--panel2)">
           <div class="gh-label">审计日志</div>
-          <div class="mt-2 space-y-0.5 text-[11px] gh-muted">
+          <div class="mt-2 space-y-0.5 text-meta gh-muted">
             <div>总数：{{ platformStats.audit_count ?? "-" }}</div>
             <div>异常结果：{{ platformStats.audit_failures ?? "-" }}</div>
             <div>启用用户：{{ platformStats.users ?? "-" }}</div>
@@ -146,7 +146,7 @@ const columns: TableColumn[] = [
         <div class="rounded-md border p-3" style="border-color: var(--border); background: var(--panel2)">
           <div class="gh-label">Trace Span</div>
           <div class="mt-2 text-2xl font-bold gh-mono">{{ platformStats.trace_spans ?? "-" }}</div>
-          <div class="text-[10px] gh-muted">traces.spans 总量</div>
+          <div class="text-micro gh-muted">traces.spans 总量</div>
         </div>
       </div>
     </PCard>

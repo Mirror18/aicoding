@@ -13,7 +13,7 @@ const rate = computed(() => workspaceStore.systemInfo?.usd_to_rmb_rate ?? 7.2);
     :style="{ background: 'var(--panel)', borderColor: 'var(--border)' }"
   >
     <div class="flex flex-wrap items-center gap-x-5 gap-y-1.5">
-      <span class="font-semibold uppercase tracking-wider text-[11px]" :style="{ color: 'var(--muted)' }">
+      <span class="font-semibold uppercase tracking-wider text-meta" :style="{ color: 'var(--muted)' }">
         本次任务指标
       </span>
       <div class="flex items-center gap-1.5">
@@ -36,7 +36,7 @@ const rate = computed(() => workspaceStore.systemInfo?.usd_to_rmb_rate ?? 7.2);
         <span :style="{ color: 'var(--muted)' }">预估成本:</span>
         <span class="font-mono font-semibold text-emerald-400">
           ${{ current.total_cost_usd.toFixed(5) }}
-          <span class="text-[11px] opacity-80">(¥{{ costRmb.toFixed(3) }})</span>
+          <span class="text-meta opacity-80">(¥{{ costRmb.toFixed(3) }})</span>
         </span>
       </div>
       <div v-if="current.latency_ms !== undefined && current.latency_ms > 0" class="flex items-center gap-1.5">
@@ -46,7 +46,7 @@ const rate = computed(() => workspaceStore.systemInfo?.usd_to_rmb_rate ?? 7.2);
     </div>
 
     <div
-      class="flex items-center gap-3 border-t pt-1.5 text-[11px] lg:border-l lg:border-t-0 lg:pl-4 lg:pt-0"
+      class="flex items-center gap-3 border-t pt-1.5 text-meta lg:border-l lg:border-t-0 lg:pl-4 lg:pt-0"
       :style="{ borderColor: 'var(--border)', color: 'var(--muted)' }"
     >
       <span>
@@ -54,7 +54,7 @@ const rate = computed(() => workspaceStore.systemInfo?.usd_to_rmb_rate ?? 7.2);
         <strong class="font-mono" :style="{ color: 'var(--text)' }">{{ cumulative.total_tokens }} tok</strong>
         · ${{ cumulative.total_cost_usd.toFixed(5) }} (¥{{ cumulativeRmb.toFixed(3) }})
       </span>
-      <span class="rounded px-1.5 py-0.5 text-[10px]" :style="{ background: 'var(--panel2)' }">
+      <span class="rounded px-1.5 py-0.5 text-micro" :style="{ background: 'var(--panel2)' }">
         汇率 {{ rate }}
       </span>
     </div>

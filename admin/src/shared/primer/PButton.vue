@@ -19,7 +19,7 @@ const emit = defineEmits<{ (e: "click", ev: MouseEvent): void }>();
     :class="[
       `gh-btn-${variant}`,
       size === 'sm' ? 'gh-btn-sm' : '',
-      size === 'xs' ? 'px-1.5 py-0.5 text-[10px] leading-tight' : '',
+      size === 'xs' ? 'px-1.5 py-0.5 text-micro leading-tight' : '',
       loading ? 'opacity-70' : '',
     ]"
     :disabled="disabled || loading"

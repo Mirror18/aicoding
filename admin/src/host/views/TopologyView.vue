@@ -40,7 +40,7 @@ const {
           <div class="flex min-w-[120px] flex-col items-center rounded-md border px-3 py-3" style="border-color: var(--border); background: var(--bg)">
             <POcticon name="repo" :size="18" />
             <div class="mt-1 text-xs font-semibold">Client / Browser</div>
-            <div class="gh-mono mt-0.5 text-[10px] gh-muted">admin :8080</div>
+            <div class="gh-mono mt-0.5 text-micro gh-muted">admin :8080</div>
             <div class="mt-1 h-5 w-5 rounded-full" style="background: var(--accent)" />
           </div>
           <div class="gh-muted text-lg">→</div>
@@ -60,12 +60,12 @@ const {
                 />
                 {{ LAYER_LABELS[layer] }}
               </div>
-              <div class="gh-mono mt-1 text-[10px] gh-muted">:{{ portOf(layer) }} · {{ layer.toUpperCase() }}</div>
+              <div class="gh-mono mt-1 text-micro gh-muted">:{{ portOf(layer) }} · {{ layer.toUpperCase() }}</div>
               <div class="mt-1.5 flex items-center gap-1">
                 <PBadge :tone="probes[layer]?.up ? 'success' : (probes[layer]?.checked ? 'danger' : 'neutral')">
                   {{ probes[layer]?.up ? "online" : (probes[layer]?.checked ? "offline" : "probing") }}
                 </PBadge>
-                <span v-if="probes[layer]?.latency_ms != null" class="gh-mono text-[10px] gh-muted">
+                <span v-if="probes[layer]?.latency_ms != null" class="gh-mono text-micro gh-muted">
                   {{ probes[layer]?.latency_ms }}ms
                 </span>
               </div>
@@ -102,23 +102,23 @@ const {
             class="flex items-center justify-between gap-2 pt-1.5 first:pt-0"
           >
             <div class="flex items-center gap-1.5 min-w-0">
-              <span class="rounded px-1.5 py-0.2 text-[10px] font-bold uppercase gh-mono bg-[var(--panel2)] border border-[var(--border)] shrink-0">
+              <span class="rounded px-1.5 py-0.2 text-micro font-bold uppercase gh-mono bg-panel2 border border-line shrink-0">
                 {{ layer }}
               </span>
-              <span class="truncate text-[var(--muted)]" :title="LAYER_LABELS[layer]">
+              <span class="truncate text-muted" :title="LAYER_LABELS[layer]">
                 {{ LAYER_LABELS[layer] }}
               </span>
             </div>
             <div
-              class="gh-mono text-[11px] truncate max-w-[150px] shrink-0 text-right font-tabular text-[var(--accent)]"
+              class="gh-mono text-meta truncate max-w-[150px] shrink-0 text-right font-tabular text-accent"
               :title="endpoints.endpoints[layer]"
             >
               {{ endpoints.endpoints[layer] }}
             </div>
           </div>
         </div>
-        <div class="mt-3 pt-2 border-t border-[var(--border-soft)] flex items-center justify-between">
-          <span class="text-[11px] text-[var(--muted)]">共 {{ allLayers.length }} 个端点已挂载</span>
+        <div class="mt-3 pt-2 border-t border-line-soft flex items-center justify-between">
+          <span class="text-meta text-muted">共 {{ allLayers.length }} 个端点已挂载</span>
           <button class="gh-btn gh-btn-sm" @click="router.push('/settings')">修改端点与凭据 →</button>
         </div>
       </PCard>
@@ -145,7 +145,7 @@ const {
         <header class="flex items-center justify-between border-b px-4 py-3" style="border-color: var(--border)">
           <div>
             <div class="text-sm font-semibold">{{ LAYER_LABELS[selected] }}</div>
-            <div class="gh-mono text-[11px] gh-muted">{{ endpoints.endpoints[selected] }}</div>
+            <div class="gh-mono text-meta gh-muted">{{ endpoints.endpoints[selected] }}</div>
           </div>
           <button class="gh-btn gh-btn-ghost gh-btn-sm" @click="selected = null">关闭 ✕</button>
         </header>
@@ -175,7 +175,7 @@ const {
             <div v-else-if="drawerError" class="gh-error-box">{{ drawerError }}</div>
             <div v-else-if="!drawerErrors.length" class="text-xs gh-muted">暂无错误链路或无法访问 L1 管理面。</div>
             <ul v-else class="space-y-1.5">
-              <li v-for="ev in drawerErrors" :key="ev.span_id" class="rounded-md border p-2 text-[11px]" style="border-color: var(--border)">
+              <li v-for="ev in drawerErrors" :key="ev.span_id" class="rounded-md border p-2 text-meta" style="border-color: var(--border)">
                 <div class="flex items-center justify-between gap-2">
                   <span class="gh-mono">{{ ev.layer }} · {{ ev.name }}</span>
                   <span class="gh-mono" style="color: var(--danger)">{{ ev.status }}</span>

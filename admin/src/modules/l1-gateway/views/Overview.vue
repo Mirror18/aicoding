@@ -107,7 +107,7 @@ onMounted(() => void refresh());
       <PCard>
         <div class="gh-subtitle">累计 Token / 成本</div>
         <div class="mt-1 text-2xl font-semibold">{{ usageSummary?.total_tokens ?? 0 }}</div>
-        <div class="gh-mono mt-1 text-[11px] gh-muted">$ {{ Number(usageSummary?.cost_usd ?? 0).toFixed(6) }}</div>
+        <div class="gh-mono mt-1 text-meta gh-muted">$ {{ Number(usageSummary?.cost_usd ?? 0).toFixed(6) }}</div>
       </PCard>
     </div>
 
@@ -115,7 +115,7 @@ onMounted(() => void refresh());
       <PCard title="渠道路由顺序" subtitle="按 priority 升序（小值优先），同优先级按 weight 加权轮转；冷却中的渠道自动排后并在恢复后回到原位">
         <PTable :columns="backendColumns" :rows="backends" row-key="name" empty-text="暂无渠道">
           <template #cell-models="{ row }">
-            <span class="gh-mono text-[11px]">{{ (row.models || []).join(", ") }}</span>
+            <span class="gh-mono text-meta">{{ (row.models || []).join(", ") }}</span>
           </template>
           <template #cell-enabled="{ row }">
             <PBadge :tone="row.enabled ? 'success' : 'neutral'">{{ row.enabled ? "enabled" : "disabled" }}</PBadge>

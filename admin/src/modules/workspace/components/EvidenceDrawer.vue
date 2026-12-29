@@ -97,7 +97,7 @@ onBeforeUnmount(() => {
           @click="openCitation(c.citation_index)"
         >
           [{{ c.citation_index }}]
-          <span v-if="!c.is_verified" class="ml-1 text-[10px] text-amber-400">未验证</span>
+          <span v-if="!c.is_verified" class="ml-1 text-micro text-amber-400">未验证</span>
         </button>
         <span v-if="citations.length === 0" class="text-xs" :style="{ color: 'var(--muted)' }">
           当前任务未产生结构化引用
@@ -143,12 +143,12 @@ onBeforeUnmount(() => {
         </div>
 
         <div v-if="active.claim_text" class="rounded-md border p-3" :style="{ background: 'var(--panel2)', borderColor: 'var(--border)' }">
-          <div class="mb-1 font-semibold text-[11px]" :style="{ color: 'var(--muted)' }">报告中的主张陈述 (Claim):</div>
+          <div class="mb-1 font-semibold text-meta" :style="{ color: 'var(--muted)' }">报告中的主张陈述 (Claim):</div>
           <div class="italic" :style="{ color: 'var(--text)' }">"{{ active.claim_text }}"</div>
         </div>
 
         <div>
-          <div class="mb-1.5 font-semibold text-[11px]" :style="{ color: 'var(--muted)' }">
+          <div class="mb-1.5 font-semibold text-meta" :style="{ color: 'var(--muted)' }">
             证据切片原文快照 (Raw Snippet):
           </div>
           <pre
@@ -157,7 +157,7 @@ onBeforeUnmount(() => {
           >{{ evidence.snippet }}</pre>
         </div>
 
-        <div class="flex flex-wrap gap-2 text-[11px]" :style="{ color: 'var(--muted)' }">
+        <div class="flex flex-wrap gap-2 text-meta" :style="{ color: 'var(--muted)' }">
           <span v-if="evidence.space_id">空间: {{ evidence.space_id }}</span>
           <span v-if="evidence.chunk_id">切片 ID: {{ evidence.chunk_id }}</span>
         </div>

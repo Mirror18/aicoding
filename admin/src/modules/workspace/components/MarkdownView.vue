@@ -102,7 +102,7 @@ function parseInline(line: string): Inline[] {
           <span class="font-mono">code</span>
           <button
             type="button"
-            class="gh-btn gh-btn-ghost !py-0.5 !px-1.5 !text-[11px]"
+            class="gh-btn gh-btn-ghost !py-0.5 !px-1.5 !text-meta"
             @click="copyCode(block.value, bIdx)"
           >
             {{ copiedIdx === bIdx ? "✓ 已复制" : "复制" }}
@@ -124,7 +124,7 @@ function parseInline(line: string): Inline[] {
             <button
               v-else-if="seg.type === 'citation'"
               type="button"
-              class="mx-0.5 inline-flex items-center rounded px-1.5 py-0.2 text-[11px] font-semibold text-blue-400 border border-blue-500/30 hover:bg-blue-500/20 transition cursor-pointer"
+              class="mx-0.5 inline-flex items-center rounded px-1.5 py-0.2 text-meta font-semibold text-blue-400 border border-blue-500/30 hover:bg-blue-500/20 transition cursor-pointer"
               :title="`查看关联证据 ${seg.value}`"
               @click="openCitation(seg.index!)"
             >{{ seg.value }}</button>
@@ -142,7 +142,7 @@ function parseInline(line: string): Inline[] {
           <button
             v-if="seg.type === 'citation'"
             type="button"
-            class="mx-0.5 inline-flex items-center rounded px-1.5 py-0.2 text-[11px] font-semibold text-blue-400 border border-blue-500/30 hover:bg-blue-500/20 transition cursor-pointer"
+            class="mx-0.5 inline-flex items-center rounded px-1.5 py-0.2 text-meta font-semibold text-blue-400 border border-blue-500/30 hover:bg-blue-500/20 transition cursor-pointer"
             @click="openCitation(seg.index!)"
           >{{ seg.value }}</button>
           <span v-else>{{ seg.value }}</span>
@@ -160,7 +160,7 @@ function parseInline(line: string): Inline[] {
           <button
             v-else-if="seg.type === 'citation'"
             type="button"
-            class="mx-0.5 inline-flex items-center rounded px-1.5 py-0.2 text-[11px] font-semibold text-blue-400 border border-blue-500/30 hover:bg-blue-500/20 transition cursor-pointer"
+            class="mx-0.5 inline-flex items-center rounded px-1.5 py-0.2 text-meta font-semibold text-blue-400 border border-blue-500/30 hover:bg-blue-500/20 transition cursor-pointer"
             :title="`查看关联证据 ${seg.value}`"
             @click="openCitation(seg.index!)"
           >{{ seg.value }}</button>

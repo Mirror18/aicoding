@@ -47,9 +47,9 @@ const columns: TableColumn[] = [
         </template>
         <template #cell-task="{ row }"><span class="line-clamp-1 break-words" :title="row.task">{{ row.task }}</span></template>
         <template #cell-latency_ms="{ row }"><span class="gh-mono">{{ Number(row.latency_ms || 0).toFixed(1) }}ms</span></template>
-        <template #cell-created_at="{ row }"><span class="gh-mono text-[11px]">{{ String(row.created_at || "").replace("T", " ").replace("Z", "") }}</span></template>
+        <template #cell-created_at="{ row }"><span class="gh-mono text-meta">{{ String(row.created_at || "").replace("T", " ").replace("Z", "") }}</span></template>
         <template #cell-actions="{ row }">
-          <button class="gh-btn gh-btn-sm !py-0.5 !px-2 text-[11px]" @click="openRunDetail(row)">轨迹 ↗</button>
+          <button class="gh-btn gh-btn-sm !py-0.5 !px-2 text-meta" @click="openRunDetail(row)">轨迹 ↗</button>
         </template>
       </PTable>
       <PPagination v-if="total > 0" :page="page" :page-size="pageSize" :total="total" :page-sizes="[10, 15, 30, 50]" @change="handlePageChange" />

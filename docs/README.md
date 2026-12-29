@@ -20,6 +20,7 @@
 - [`adr/`](adr/)：架构决策记录（0001 分层路线、0002 前端分层、0003 视图瘦身与鉴权口径修订、0004 三组件数据分工与无隐式兜底）。
 - [`explanation/前后端架构图.md`](explanation/前后端架构图.md)：以代码为准的全栈 / 前端分层 / 网关边界 / L0–L5 / 平台与数据 / 初始化链架构图（Mermaid）。
 - [`frontend/capability-checklist.md`](frontend/capability-checklist.md)：admin 前端页面与端点清单（自动生成）。
+- [`frontend/ux-governance-audit.md`](frontend/ux-governance-audit.md)：admin 前端体验治理审计标准（七维评分 / L1-L4 成熟度 / P0-P2 门禁 + 自动快照）。
 - [`plans/2026-12-28-网关统一契约与Nacos配置化落地计划.md`](plans/2026-12-28-网关统一契约与Nacos配置化落地计划.md)：P0–P4 实施记录（已完成）。
 - [`plans/2026-12-28-三组件数据分工与PG/Redis去兜底重构计划.md`](plans/2026-12-28-三组件数据分工与PG/Redis去兜底重构计划.md)：Redis/PG/Nacos 职责划分与去兜底实施记录。
 - [`plans/2026-12-29-中间件与基础设施收口设计.md`](plans/2026-12-29-中间件与基础设施收口设计.md)：七类中间件运行态审计结论、配置单一真相源与 P0–P2 收口设计（含功能级验收门禁）。

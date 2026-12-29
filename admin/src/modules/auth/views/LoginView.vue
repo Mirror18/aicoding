@@ -50,7 +50,7 @@ async function submit() {
     <div class="pointer-events-none absolute inset-0" aria-hidden="true">
       <div class="absolute -top-40 left-1/2 h-96 w-[36rem] -translate-x-1/2 rounded-full bg-blue-600/20 blur-3xl" />
       <div class="absolute bottom-0 right-1/4 h-72 w-72 rounded-full bg-purple-600/10 blur-3xl" />
-      <div class="absolute inset-0 bg-[radial-gradient(circle_at_center,transparent_0,rgba(2,6,23,0.9)_100%)]" />
+      <div class="absolute inset-0 gh-auth-backdrop" />
     </div>
 
     <Transition
@@ -133,7 +133,7 @@ async function submit() {
                   <div class="flex h-1 flex-1 gap-1 overflow-hidden rounded-full">
                     <div v-for="i in 3" :key="i" class="h-full flex-1 rounded-full transition-colors" :class="i <= passwordScore ? STRENGTH_COLORS[passwordScore] : 'bg-slate-700'" />
                   </div>
-                  <span class="w-8 text-right text-[10px] text-slate-500">{{ STRENGTH_LABELS[passwordScore] }}</span>
+                  <span class="w-8 text-right text-micro text-slate-500">{{ STRENGTH_LABELS[passwordScore] }}</span>
                 </div>
               </div>
 

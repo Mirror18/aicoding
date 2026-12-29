@@ -1,18 +1,18 @@
 # admin 前端能力清单（自动生成）
 
-> 生成时间：2026-12-28T09:40:48.368Z · 来源：`node scripts/discover.mjs` · 共 33 个页面、72 处前端端点声明
+> 生成时间：2026-12-28T20:04:16.363Z · 来源：`node scripts/discover.mjs` · 共 33 个页面、72 处前端端点声明
 
 权限列：`all`=所有登录用户（`VITE_AUTH_ENABLED=true` 时才强制守卫）；`public`=无需登录；其余为角色白名单。
 
 | # | 路由 | 页面 | 行数 | 能力来源（Composable/直连） | 涉及端点（静态提取） | 权限 | 错误态 | 空态 | 加载态 |
 |---|---|---|---:|---|---|---|---|---|---|
-| 1 | `/` | 全景微服务拓扑 | 316 | ../stores/env | /api/platform /api/{key}/healthz /api/ops/logs/ /admin/traces /api/l1/admin/traces | all | ✓ | ✓ | ✓ |
+| 1 | `/` | 全景微服务拓扑 | 203 | ../stores/env, ../composables/useTopology | /admin/traces | all | ✓ | ✓ | ✓ |
 | 2 | `/directory` | 服务与功能导航目录 | 234 | ../stores/env | - | all | — | — | — |
-| 3 | `/traces` | 全链路分布式 Trace | 318 | @/shared/hooks/usePagination, ../stores/env, ../stores/ui | /api/platform /api/traces/ /admin/traces /api/traces | admin,operator | ✓ | ✓ | ✓ |
-| 4 | `/users` | 用户与角色管理 | 251 | 静态/纯展示 | /api/platform /api/users /api/users/ | admin | ✓ | ✓ | ✓ |
-| 5 | `/storage` | 对象存储浏览器 | 195 | 静态/纯展示 | /api/platform /api/storage/objects /api/storage/objects/ /api/storage/presign | admin,operator | ✓ | ✓ | ✓ |
-| 6 | `/audit` | 审计日志 | 184 | 静态/纯展示 | /api/platform /api/audit/logs /api/audit/export | admin,operator | ✓ | ✓ | ✓ |
-| 7 | `/ops` | 全局运维与健康巡检 | 241 | ../stores/env | /api/platform /api/ops/ /api/ops /api/platform/stats | all | ✓ | ✓ | ✓ |
+| 3 | `/traces` | 全链路分布式 Trace | 175 | ../composables/useTraces | /admin/traces | admin,operator | ✓ | ✓ | ✓ |
+| 4 | `/users` | 用户与角色管理 | 134 | ../composables/useUserAdmin | - | admin | ✓ | ✓ | ✓ |
+| 5 | `/storage` | 对象存储浏览器 | 71 | ../composables/useObjectStorage | - | admin,operator | ✓ | ✓ | ✓ |
+| 6 | `/audit` | 审计日志 | 59 | ../composables/useAuditLogs | - | admin,operator | ✓ | ✓ | ✓ |
+| 7 | `/ops` | 全局运维与健康巡检 | 155 | ../stores/env, ../composables/useOperations | /api/ops/ | all | ✓ | ✓ | ✓ |
 | 8 | `/settings` | 微服务端点与凭据配置 | 146 | ../stores/env, ../stores/ui | - | all | — | ✓ | — |
 | 9 | `/forbidden` | 403 无权访问 | 31 | 静态/纯展示 | - | all | — | — | — |
 | 10 | `/login` | 登录 | 163 | 静态/纯展示 | - | public | ✓ | — | ✓ |
@@ -20,7 +20,7 @@
 | 12 | `/workspace/rag` | 多空间 RAG 智能问答 | 239 | 静态/纯展示 | - | all | ✓ | ✓ | ✓ |
 | 13 | `/workspace/research` | Deep Research 深度研究室 | 153 | 静态/纯展示 | - | all | — | ✓ | ✓ |
 | 14 | `/workspace/coding` | Coding Agent 智能编程工作台 | 215 | 静态/纯展示 | - | all | — | ✓ | ✓ |
-| 15 | `/workspace/playground` | 模型调试游乐场 | 243 | ../composables/usePlayground | - | all | ✓ | ✓ | ✓ |
+| 15 | `/workspace/playground` | 模型调试游乐场 | 249 | ../composables/usePlayground | - | all | ✓ | ✓ | ✓ |
 | 16 | `/l0` | Overview | 73 | ../composables/useL0 | /admin/metrics /v1/models | all | ✓ | ✓ | ✓ |
 | 17 | `/l0/playground` | Playground | 95 | ../composables/useL0 | - | all | ✓ | — | ✓ |
 | 18 | `/l1` | Overview | 156 | 静态/纯展示 | /api/l1 /admin/routing | all | ✓ | ✓ | ✓ |
@@ -43,7 +43,7 @@
 ## 分层健康度速览
 
 - 视图层直接网络调用：0 页（MCA-Vue3 要求 View 仅消费 Composable）
-- 超过 ADR 建议 80 行的页面：28 页
+- 超过 ADR 建议 80 行的页面：26 页
 - 缺少空态处理：5 页
 - 缺少加载态：3 页
 

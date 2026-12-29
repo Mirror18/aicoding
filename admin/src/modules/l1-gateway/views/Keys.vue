@@ -50,19 +50,19 @@ const columns: TableColumn[] = [
     <!-- 顶部 KPI 资产大盘 -->
     <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
       <div class="rounded-lg border p-3" :style="{ borderColor: 'var(--border)', background: 'var(--panel)' }">
-        <div class="text-[11px] font-medium" :style="{ color: 'var(--muted)' }">已签发 Key 总量</div>
+        <div class="text-meta font-medium" :style="{ color: 'var(--muted)' }">已签发 Key 总量</div>
         <div class="mt-1 text-xl font-bold tracking-tight">{{ stats.total }}</div>
       </div>
       <div class="rounded-lg border p-3" :style="{ borderColor: 'var(--border)', background: 'var(--panel)' }">
-        <div class="text-[11px] font-medium" :style="{ color: 'var(--muted)' }">生效中 (Active)</div>
+        <div class="text-meta font-medium" :style="{ color: 'var(--muted)' }">生效中 (Active)</div>
         <div class="mt-1 text-xl font-bold tracking-tight text-emerald-400">{{ stats.active }}</div>
       </div>
       <div class="rounded-lg border p-3" :style="{ borderColor: 'var(--border)', background: 'var(--panel)' }">
-        <div class="text-[11px] font-medium" :style="{ color: 'var(--muted)' }">已吊销失效 (Revoked)</div>
+        <div class="text-meta font-medium" :style="{ color: 'var(--muted)' }">已吊销失效 (Revoked)</div>
         <div class="mt-1 text-xl font-bold tracking-tight text-red-400">{{ stats.revoked }}</div>
       </div>
       <div class="rounded-lg border p-3" :style="{ borderColor: 'var(--border)', background: 'var(--panel)' }">
-        <div class="text-[11px] font-medium" :style="{ color: 'var(--muted)' }">活跃 Key 吞吐上限 (RPM)</div>
+        <div class="text-meta font-medium" :style="{ color: 'var(--muted)' }">活跃 Key 吞吐上限 (RPM)</div>
         <div class="mt-1 text-xl font-bold tracking-tight text-blue-400">{{ stats.totalRpm }}</div>
       </div>
     </div>
@@ -89,7 +89,7 @@ const columns: TableColumn[] = [
               {{ row.status === "active" ? "禁用" : "启用" }}
             </PButton>
             <PButton v-if="row.status !== 'revoked'" size="sm" variant="danger" @click="revoke(row)">吊销</PButton>
-            <span v-else class="gh-muted text-[11px]">已吊销 · {{ (row.revoked_at || "").replace("T", " ").replace("Z", "") }}</span>
+            <span v-else class="gh-muted text-meta">已吊销 · {{ (row.revoked_at || "").replace("T", " ").replace("Z", "") }}</span>
           </div>
         </template>
       </PTable>

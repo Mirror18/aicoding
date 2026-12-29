@@ -66,7 +66,7 @@ const highlight = highlightTerms;
               <span class="gh-mono truncate" :title="h.uri">{{ h.uri }}</span>
               <span v-if="h.line_start" class="gh-mono gh-muted">L{{ h.line_start }}–{{ h.line_end }}</span>
             </div>
-            <span class="gh-mono text-[10px] gh-muted">{{ h.chunk_id }} · space={{ h.space_id }}</span>
+            <span class="gh-mono text-micro gh-muted">{{ h.chunk_id }} · space={{ h.space_id }}</span>
           </div>
           <pre class="gh-code mt-2 max-h-60"><template v-for="(seg, i) in highlight(h.content || '', query)" :key="i"><mark v-if="seg.hit" style="background: var(--warning-bg); color: var(--warning); border-radius: 2px">{{ seg.text }}</mark><template v-else>{{ seg.text }}</template></template></pre>
         </div>

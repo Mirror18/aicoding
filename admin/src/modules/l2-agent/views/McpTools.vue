@@ -88,7 +88,7 @@ onMounted(() => void loadTools());
               {{ s.connected ? "connected" : s.unavailable ? "unavailable" : "not_started" }}
             </PBadge>
           </div>
-          <div class="gh-mono mt-1 text-[11px] gh-muted">
+          <div class="gh-mono mt-1 text-meta gh-muted">
             transport={{ s.transport }} · enabled={{ s.enabled }} · sandbox={{ s.sandbox }}
           </div>
         </div>
@@ -113,7 +113,7 @@ onMounted(() => void loadTools());
       <div v-for="tool in tools.filter((t) => expanded[t.canonical_name])" :key="`schema-${tool.canonical_name}`" class="mt-3 rounded border p-3" :style="{ borderColor: 'var(--border)', background: 'var(--bg)' }">
         <div class="flex items-center justify-between mb-2">
           <span class="gh-mono text-xs font-semibold text-blue-400">{{ tool.canonical_name }}</span>
-          <span class="text-[11px]" :style="{ color: 'var(--muted)' }">JSON Schema 原型</span>
+          <span class="text-meta" :style="{ color: 'var(--muted)' }">JSON Schema 原型</span>
         </div>
         <pre class="gh-code max-h-64 text-xs overflow-auto">{{ pretty(tool.parameters) }}</pre>
       </div>
@@ -157,7 +157,7 @@ onMounted(() => void loadTools());
                 {{ probeResult.is_error ? "执行异常 (is_error)" : "成功 (OK)" }}
               </PBadge>
             </div>
-            <span class="text-[10px]" :style="{ color: 'var(--muted)' }">
+            <span class="text-micro" :style="{ color: 'var(--muted)' }">
               耗时 / 状态已捕获
             </span>
           </div>

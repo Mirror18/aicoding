@@ -140,7 +140,7 @@ onMounted(() => {
           <p :style="{ color: 'var(--muted)' }">
             系统采用「混合自适应抓取」模式：
           </p>
-          <ul class="list-disc space-y-1 pl-4 text-[11px]" :style="{ color: 'var(--muted)' }">
+          <ul class="list-disc space-y-1 pl-4 text-meta" :style="{ color: 'var(--muted)' }">
             <li>优先通过内置搜索探针联网检索，实时下载解析网页正文并清洗。</li>
             <li>在网络隔离或无外网环境下，平滑回退至本地 <code>web_snapshot</code> 空间匹配历史缓存。</li>
             <li>若配置了沉淀空间，采集的所有高价值页面将自动分块存储为持久化知识资产。</li>

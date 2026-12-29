@@ -4,6 +4,7 @@ import { useRoute, useRouter } from "vue-router";
 import { LAYER_LABELS, useEndpointsStore } from "./stores/env";
 import { useUiStore } from "./stores/ui";
 import POcticon from "@/shared/primer/POcticon.vue";
+import AppErrorBoundary from "@/shared/components/AppErrorBoundary.vue";
 import EvidenceDrawer from "@/modules/workspace/components/EvidenceDrawer.vue";
 import Toast from "@/modules/workspace/components/Toast.vue";
 import UserDropdown from "./components/UserDropdown.vue";
@@ -68,6 +69,7 @@ onMounted(() => ui.applyTheme());
     class="flex h-screen max-h-screen w-screen max-w-full overflow-hidden font-sans select-none"
     :style="{ background: 'var(--bg)', color: 'var(--text)' }"
   >
+    <a href="#main-content" class="gh-skip-link">跳到主内容</a>
     <!-- 分区分立的主侧边栏（功能区与后台区分开展示，绝不全堆叠） -->
     <aside
       class="flex h-full shrink-0 flex-col border-r transition-all duration-200 z-20 overflow-hidden"
@@ -97,7 +99,7 @@ onMounted(() => ui.applyTheme());
             <div class="truncate text-xs font-bold tracking-tight">
               {{ currentArea === "workspace" ? "AI 业务工作台" : "系统管控中心" }}
             </div>
-            <div class="truncate text-[10px]" :style="{ color: 'var(--muted)' }">
+            <div class="truncate text-micro" :style="{ color: 'var(--muted)' }">
               {{ currentArea === "workspace" ? "前台智能创作端" : "L0-L5 微服务治理端" }}
             </div>
           </div>
@@ -105,15 +107,15 @@ onMounted(() => ui.applyTheme());
       </div>
 
       <!-- 侧边栏导航滚动区（按当前区域严格隔离展示） -->
-      <nav class="flex-1 overflow-y-auto p-2.5 space-y-4 min-w-0">
+      <nav class="flex-1 overflow-y-auto p-2.5 space-y-4 min-w-0" aria-label="主导航">
         <!-- 模式 A：若处于「功能区 / AI 业务工作台」，仅展示工作台专属模块 -->
         <div v-if="currentArea === 'workspace'">
           <div
             v-if="!ui.state.sidebarCollapsed"
-            class="px-2 pb-1.5 text-[11px] font-bold uppercase tracking-wider text-blue-400 flex items-center justify-between"
+            class="px-2 pb-1.5 text-meta font-bold uppercase tracking-wider text-blue-400 flex items-center justify-between"
           >
             <span>🚀 业务应用</span>
-            <span class="text-[9px] rounded px-1 py-0.2 bg-blue-500/10 border border-blue-500/20">功能区</span>
+            <span class="text-nano rounded px-1 py-0.2 bg-blue-500/10 border border-blue-500/20">功能区</span>
           </div>
 
           <div class="space-y-1">
@@ -128,6 +130,7 @@ onMounted(() => ui.applyTheme());
                 border: isActive(item.path) ? '1px solid var(--border)' : '1px solid transparent',
               }"
               :title="item.title"
+              :aria-current="isActive(item.path) ? 'page' : undefined"
               @click="router.push(item.path)"
             >
               <div class="flex items-center gap-2 min-w-0 flex-1 overflow-hidden">
@@ -136,7 +139,7 @@ onMounted(() => ui.applyTheme());
               </div>
               <span
                 v-if="!ui.state.sidebarCollapsed && item.badge"
-                class="text-[10px] rounded px-1.5 py-0.5 shrink-0 whitespace-nowrap leading-none font-medium ml-1.5"
+                class="text-micro rounded px-1.5 py-0.5 shrink-0 whitespace-nowrap leading-none font-medium ml-1.5"
                 :style="{
                   background: isActive(item.path) ? 'rgba(47, 129, 247, 0.2)' : 'transparent',
                   color: isActive(item.path) ? 'var(--accent)' : 'var(--muted)',
@@ -154,10 +157,10 @@ onMounted(() => ui.applyTheme());
           <div>
             <div
               v-if="!ui.state.sidebarCollapsed"
-              class="px-2 pb-1.5 text-[11px] font-bold uppercase tracking-wider text-amber-400 flex items-center justify-between"
+              class="px-2 pb-1.5 text-meta font-bold uppercase tracking-wider text-amber-400 flex items-center justify-between"
             >
               <span>🛠️ 微服务治理</span>
-              <span class="text-[9px] rounded px-1 py-0.2 bg-amber-500/10 border border-amber-500/20">后台区</span>
+              <span class="text-nano rounded px-1 py-0.2 bg-amber-500/10 border border-amber-500/20">后台区</span>
             </div>
 
             <div class="space-y-0.5">
@@ -171,6 +174,7 @@ onMounted(() => ui.applyTheme());
                   fontWeight: isActive(item.path) ? '600' : 'normal',
                 }"
                 :title="item.title"
+                :aria-current="isActive(item.path) ? 'page' : undefined"
                 @click="router.push(item.path)"
               >
                 <div class="flex items-center gap-2 min-w-0">
@@ -179,9 +183,9 @@ onMounted(() => ui.applyTheme());
                     :style="{ background: isActive(item.path) ? 'var(--warning)' : 'var(--border)' }"
                   />
                   <span v-if="!ui.state.sidebarCollapsed" class="truncate">{{ item.title }}</span>
-                  <span v-else class="font-mono text-[10px] uppercase">{{ item.id }}</span>
+                  <span v-else class="font-mono text-micro uppercase">{{ item.id }}</span>
                 </div>
-                <span v-if="!ui.state.sidebarCollapsed && item.endpointKey" class="font-mono text-[10px] opacity-60">
+                <span v-if="!ui.state.sidebarCollapsed && item.endpointKey" class="font-mono text-micro opacity-60">
                   :{{ endpoints.endpoints[item.endpointKey]?.split(':').pop() }}
                 </span>
               </button>
@@ -192,7 +196,7 @@ onMounted(() => ui.applyTheme());
           <div>
             <div
               v-if="!ui.state.sidebarCollapsed"
-              class="px-2 pb-1 text-[11px] font-bold uppercase tracking-wider text-[var(--muted)]"
+              class="px-2 pb-1 text-meta font-bold uppercase tracking-wider text-muted"
             >
               🌐 观测与运维
             </div>
@@ -208,6 +212,7 @@ onMounted(() => ui.applyTheme());
                   fontWeight: isActive(item.path) ? '600' : 'normal',
                 }"
                 :title="item.title"
+                :aria-current="isActive(item.path) ? 'page' : undefined"
                 @click="router.push(item.path)"
               >
                 <POcticon :name="item.icon" :size="14" />
@@ -219,7 +224,7 @@ onMounted(() => ui.applyTheme());
 
         <!-- 模式 C：处于目录总表 (/directory) 时，展示快捷锚点 -->
         <div v-else class="space-y-2 text-xs">
-          <div v-if="!ui.state.sidebarCollapsed" class="px-2 text-[11px] font-bold text-emerald-400">
+          <div v-if="!ui.state.sidebarCollapsed" class="px-2 text-meta font-bold text-emerald-400">
             🧭 全局功能目录导航
           </div>
           <button
@@ -281,6 +286,7 @@ onMounted(() => ui.applyTheme());
         <button
           type="button"
           class="gh-btn gh-btn-ghost w-full justify-start text-xs !py-1"
+          :aria-label="ui.state.sidebarCollapsed ? '展开侧栏' : '折叠侧栏'"
           @click="ui.toggleSidebar()"
         >
           <POcticon name="sidebar-collapse" :size="13" />
@@ -316,7 +322,7 @@ onMounted(() => ui.applyTheme());
             :style="{
               borderColor: ui.state.glass ? 'rgba(56, 189, 248, 0.4)' : 'var(--border)',
               background: ui.state.glass ? 'rgba(56, 189, 248, 0.12)' : 'transparent',
-              color: ui.state.glass ? '#38bdf8' : 'var(--muted)',
+              color: ui.state.glass ? 'var(--accent-sky)' : 'var(--muted)',
             }"
             :title="ui.state.glass ? '点击关闭毛玻璃半透明特效' : '点击开启毛玻璃半透明特效'"
             @click="ui.toggleGlass()"
@@ -343,8 +349,14 @@ onMounted(() => ui.applyTheme());
       </header>
 
       <!-- 路由页面主体容器（内部滚动，低层级 z-0，防止遮挡顶栏弹窗） -->
-      <main class="min-w-0 flex-1 p-5 overflow-y-auto overflow-x-hidden max-w-full relative z-0">
-        <router-view />
+      <main
+        id="main-content"
+        tabindex="-1"
+        class="min-w-0 flex-1 p-5 overflow-y-auto overflow-x-hidden max-w-full relative z-0"
+      >
+        <AppErrorBoundary>
+          <router-view />
+        </AppErrorBoundary>
       </main>
     </div>
 

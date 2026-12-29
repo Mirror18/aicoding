@@ -39,7 +39,7 @@ onMounted(() => void load());
       <PCard title="待审批清单" :subtitle="`${inbox.length} 项待办`">
         <div v-if="!inbox.length" class="gh-empty">
           <div>审批收件箱为空</div>
-          <div class="text-[11px]">当工作流运行到 approval 步骤并挂起时，会出现在这里。</div>
+          <div class="text-meta">当工作流运行到 approval 步骤并挂起时，会出现在这里。</div>
         </div>
         <div class="space-y-2">
           <button
@@ -56,9 +56,9 @@ onMounted(() => void load());
               <span class="font-semibold">{{ item.approval.title || item.approval.step_id }}</span>
               <PBadge tone="warning">waiting</PBadge>
             </div>
-            <div class="gh-mono mt-1 text-[11px] gh-muted">{{ item.workflowId }} · {{ item.runId }}</div>
-            <div class="gh-mono mt-0.5 text-[11px] gh-muted">step={{ item.approval.step_id }} · 提交于 {{ String(item.approval.created_at || "").replace("T", " ").replace("Z", "") }}</div>
-            <div v-if="item.approval.prompt" class="mt-1 line-clamp-2 text-[11px]">{{ item.approval.prompt }}</div>
+            <div class="gh-mono mt-1 text-meta gh-muted">{{ item.workflowId }} · {{ item.runId }}</div>
+            <div class="gh-mono mt-0.5 text-meta gh-muted">step={{ item.approval.step_id }} · 提交于 {{ String(item.approval.created_at || "").replace("T", " ").replace("Z", "") }}</div>
+            <div v-if="item.approval.prompt" class="mt-1 line-clamp-2 text-meta">{{ item.approval.prompt }}</div>
           </button>
         </div>
       </PCard>

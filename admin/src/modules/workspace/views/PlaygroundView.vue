@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { usePlayground } from "../composables/usePlayground";
 import PBadge from "@/shared/primer/PBadge.vue";
+import PEmpty from "@/shared/primer/PEmpty.vue";
 
 const {
   targetEndpoint, endpointLabel, models, selectedModel, loadingModels, params,
@@ -17,7 +18,7 @@ const baseUrl = () => api.baseUrl(targetEndpoint.value);
       <aside class="gh-card space-y-4 lg:col-span-1">
         <div class="border-b pb-2.5" :style="{ borderColor: 'var(--border)' }">
           <h4 class="text-sm font-semibold" :style="{ color: 'var(--text)' }">游乐场推理配置</h4>
-          <p class="text-[11px] mt-0.5" :style="{ color: 'var(--muted)' }">
+          <p class="text-meta mt-0.5" :style="{ color: 'var(--muted)' }">
             直连 L0 引擎或 L1 网关进行模型参数调试
           </p>
         </div>
@@ -65,7 +66,7 @@ const baseUrl = () => api.baseUrl(targetEndpoint.value);
             <textarea
               v-model="params.system_prompt"
               rows="3"
-              class="gh-input w-full font-mono text-[11px]"
+              class="gh-input w-full font-mono text-meta"
               placeholder="设定模型人设或回答规则..."
             />
           </div>
@@ -142,7 +143,7 @@ const baseUrl = () => api.baseUrl(targetEndpoint.value);
         <div class="flex items-center justify-between border-b pb-2.5" :style="{ borderColor: 'var(--border)' }">
           <div class="flex items-center gap-2 text-xs">
             <span class="font-semibold" :style="{ color: 'var(--text)' }">交互对话窗口</span>
-            <span class="rounded px-2 py-0.5 font-mono text-[11px]" :style="{ background: 'var(--panel2)', color: 'var(--muted)' }">
+            <span class="rounded px-2 py-0.5 font-mono text-meta" :style="{ background: 'var(--panel2)', color: 'var(--muted)' }">
               {{ baseUrl }} · {{ selectedModel }}
             </span>
           </div>
@@ -151,6 +152,11 @@ const baseUrl = () => api.baseUrl(targetEndpoint.value);
 
         <!-- 消息气泡滚动区 -->
         <div class="flex-1 overflow-y-auto space-y-3.5 py-4 pr-1">
+          <PEmpty
+            v-if="!history.length"
+            title="暂无对话"
+            hint="在左侧选择目标模型与参数，输入提示词后发送即可开始流式调试"
+          />
           <div
             v-for="item in history"
             :key="item.id"
@@ -161,9 +167,9 @@ const baseUrl = () => api.baseUrl(targetEndpoint.value);
             }"
           >
             <!-- 气泡头部 -->
-            <div class="mb-1.5 flex items-center justify-between font-semibold text-[11px]" :style="{ color: 'var(--muted)' }">
+            <div class="mb-1.5 flex items-center justify-between font-semibold text-meta" :style="{ color: 'var(--muted)' }">
               <span>{{ item.role === 'user' ? '👤 提问者' : '🤖 AI 助理' }}</span>
-              <div v-if="item.role === 'assistant' && (item.ttftMs || item.tokens)" class="flex items-center gap-2 font-mono text-[10px]">
+              <div v-if="item.role === 'assistant' && (item.ttftMs || item.tokens)" class="flex items-center gap-2 font-mono text-micro">
                 <span v-if="item.ttftMs">TTFT: {{ item.ttftMs }}ms</span>
                 <span v-if="item.totalMs">耗时: {{ item.totalMs }}ms</span>
                 <span v-if="item.tokens" class="text-blue-400 font-bold">生成: {{ item.tokens }} tok</span>
@@ -173,7 +179,7 @@ const baseUrl = () => api.baseUrl(targetEndpoint.value);
             <!-- 独立思考链折叠框 -->
             <div
               v-if="item.thinking"
-              class="mb-2.5 rounded-md border p-2.5 text-[11px]"
+              class="mb-2.5 rounded-md border p-2.5 text-meta"
               :style="{ background: 'var(--panel)', borderColor: 'var(--border)' }"
             >
               <button
@@ -182,11 +188,11 @@ const baseUrl = () => api.baseUrl(targetEndpoint.value);
                 @click="item.showThinking = !item.showThinking"
               >
                 <span>💭 思考过程 (Thinking Process)</span>
-                <span class="text-[10px]">{{ item.showThinking ? '收起 ▲' : '展开 ▼' }}</span>
+                <span class="text-micro">{{ item.showThinking ? '收起 ▲' : '展开 ▼' }}</span>
               </button>
               <div
                 v-show="item.showThinking"
-                class="mt-2 whitespace-pre-wrap font-mono text-[11px] leading-normal"
+                class="mt-2 whitespace-pre-wrap font-mono text-meta leading-normal"
                 :style="{ color: 'var(--muted)' }"
               >
                 {{ item.thinking }}

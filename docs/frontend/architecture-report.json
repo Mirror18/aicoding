@@ -24,9 +24,9 @@
     "modules/l5-eval/views/Baseline.vue: 165 行（ADR 建议 view < 80 行）",
     "modules/l5-eval/views/Radar.vue: 197 行（ADR 建议 view < 80 行）",
     "modules/workspace/views/CodingStudioView.vue: 215 行（ADR 建议 view < 80 行）",
-    "modules/workspace/views/PlaygroundView.vue: 243 行（ADR 建议 view < 80 行）",
+    "modules/workspace/views/PlaygroundView.vue: 249 行（ADR 建议 view < 80 行）",
     "modules/workspace/views/RagChatView.vue: 239 行（ADR 建议 view < 80 行）",
     "modules/workspace/views/ResearchLabView.vue: 153 行（ADR 建议 view < 80 行）"
   ],
-  "checkedAt": "2026-12-28T10:38:19.416Z"
+  "checkedAt": "2026-12-28T20:04:16.716Z"
 }

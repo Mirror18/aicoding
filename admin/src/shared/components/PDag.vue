@@ -18,8 +18,13 @@ const statusColor = (status?: string) => {
 </script>
 
 <template>
-  <div class="overflow-x-auto rounded-md border p-4" style="border-color: var(--border); background: var(--bg)">
-    <div v-if="!nodes.length" class="text-xs gh-muted">暂无可视化节点</div>
+  <div
+    class="overflow-x-auto rounded-md border p-4"
+    style="border-color: var(--border); background: var(--bg)"
+    role="group"
+    aria-label="工作流 DAG 节点链路"
+  >
+    <div v-if="!nodes.length" role="status" class="text-xs gh-muted">暂无可视化节点</div>
     <div v-else class="flex min-w-max items-center gap-2">
       <template v-for="(node, i) in nodes" :key="node.id">
         <div
@@ -33,10 +38,10 @@ const statusColor = (status?: string) => {
               :style="{ background: statusColor(node.status) }"
             />
           </div>
-          <div class="mt-0.5 truncate text-[11px]" style="color: var(--muted)">
+          <div class="mt-0.5 truncate text-meta" style="color: var(--muted)">
             {{ node.id }} · {{ node.status || "NOT_RUN" }}
           </div>
-          <div v-if="node.sub" class="mt-0.5 truncate text-[11px]" style="color: var(--muted)">
+          <div v-if="node.sub" class="mt-0.5 truncate text-meta" style="color: var(--muted)">
             {{ node.sub }}
           </div>
         </div>

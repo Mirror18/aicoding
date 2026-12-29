@@ -95,7 +95,7 @@ function clearAll() {
     <!-- 表头 -->
     <div
       v-if="modelValue.length > 0"
-      class="grid grid-cols-[1fr_24px_1fr_40px] items-center gap-2 px-1 text-[11px] font-medium"
+      class="grid grid-cols-[1fr_24px_1fr_40px] items-center gap-2 px-1 text-meta font-medium"
       :style="{ color: 'var(--muted)' }"
     >
       <div>{{ keyLabel }}</div>
@@ -126,7 +126,7 @@ function clearAll() {
             :disabled="readonly"
             @input="updateKey(idx, ($event.target as HTMLInputElement).value)"
           />
-          <div v-if="duplicateKeys.has(item.key.trim())" class="mt-0.5 text-[10px] text-red-500">
+          <div v-if="duplicateKeys.has(item.key.trim())" class="mt-0.5 text-micro text-red-500">
             键名重复
           </div>
         </div>

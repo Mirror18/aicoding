@@ -39,7 +39,13 @@ const labels = computed(() =>
 </script>
 
 <template>
-  <svg :viewBox="`0 0 ${size} ${size}`" class="mx-auto h-64 w-64">
+  <svg
+    :viewBox="`0 0 ${size} ${size}`"
+    class="mx-auto h-64 w-64"
+    role="img"
+    :aria-label="`雷达图：${axes.map((a) => `${a.label} ${Math.round(a.value * 100)}%`).join('，')}`"
+  >
+    <title>能力雷达图</title>
     <polygon
       v-for="(ring, i) in ringPolygons"
       :key="i"
