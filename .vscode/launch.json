@@ -10,7 +10,7 @@
       "args": [
         "serve",
         "--host",
-        "127.0.0.1",
+        "0.0.0.0",
         "--port",
         "8000",
         "--model",
@@ -20,7 +20,14 @@
       "console": "integratedTerminal",
       "justMyCode": false,
       "env": {
-        "AICODING_TRACE_DIR": "${workspaceFolder}/traces"
+        "AICODING_TRACE_DIR": "${workspaceFolder}/traces",
+        "AICODING_TRACE_BACKEND": "db",
+        "AICODING_TRACE_DB_URL": "postgresql://aicoding:${env:POSTGRES_PASSWORD}@127.0.0.1:55432/aicoding",
+        "POSTGRES_USER": "aicoding",
+        "POSTGRES_PASSWORD": "${env:POSTGRES_PASSWORD}",
+        "POSTGRES_DB": "aicoding",
+        "AICODING_NACOS_SERVER": "http://127.0.0.1:8848",
+        "AICODING_NACOS_GROUP": "aicoding-local"
       }
     },
     {
@@ -30,16 +37,27 @@
       "python": "${workspaceFolder}/L1-model-gateway/.venv/bin/python",
       "module": "gateway",
       "args": [
-        "serve"
+        "serve",
+        "--host",
+        "0.0.0.0"
       ],
       "cwd": "${workspaceFolder}/L1-model-gateway",
       "console": "integratedTerminal",
       "justMyCode": false,
       "env": {
         "AICODING_TRACE_DIR": "${workspaceFolder}/traces",
-        "AICODING_L1_DATABASE_URL": "postgresql://aicoding:aicoding@127.0.0.1:55432/aicoding",
+        "AICODING_TRACE_BACKEND": "db",
+        "AICODING_TRACE_DB_URL": "postgresql://aicoding:${env:POSTGRES_PASSWORD}@127.0.0.1:55432/aicoding",
+        "AICODING_GATEWAY_CONFIG": "${workspaceFolder}/L1-model-gateway/gateway.toml",
+        "AICODING_GATEWAY_KEY": "${env:AICODING_GATEWAY_KEY}",
+        "AICODING_L1_ADMIN_TOKEN": "${env:AICODING_L1_ADMIN_TOKEN}",
+        "AICODING_ADMIN_TOKEN": "${env:AICODING_L1_ADMIN_TOKEN}",
+        "AICODING_JWT_SECRET": "${env:AICODING_JWT_SECRET}",
+        "AICODING_NACOS_SERVER": "http://127.0.0.1:8848",
+        "AICODING_NACOS_GROUP": "aicoding-local",
+        "AICODING_L1_DATABASE_URL": "postgresql://aicoding:${env:POSTGRES_PASSWORD}@127.0.0.1:55432/aicoding",
         "AICODING_L1_DB_SCHEMA": "l1",
-        "AICODING_REDIS_URL": "redis://127.0.0.1:6379/0"
+        "AICODING_REDIS_URL": "redis://:${env:REDIS_PASSWORD}@127.0.0.1:6379/0"
       }
     },
     {
@@ -51,7 +69,7 @@
       "args": [
         "serve",
         "--host",
-        "127.0.0.1",
+        "0.0.0.0",
         "--port",
         "8200"
       ],
@@ -60,9 +78,13 @@
       "justMyCode": false,
       "env": {
         "AICODING_TRACE_DIR": "${workspaceFolder}/traces",
+        "AICODING_TRACE_BACKEND": "db",
+        "AICODING_TRACE_DB_URL": "postgresql://aicoding:${env:POSTGRES_PASSWORD}@127.0.0.1:55432/aicoding",
         "AICODING_GATEWAY_URL": "http://127.0.0.1:8100/v1",
         "AICODING_GATEWAY_KEY": "${env:AICODING_GATEWAY_KEY}",
-        "AICODING_L2_DATABASE_URL": "postgresql://aicoding:aicoding@127.0.0.1:55432/aicoding",
+        "AICODING_NACOS_SERVER": "http://127.0.0.1:8848",
+        "AICODING_NACOS_GROUP": "aicoding-local",
+        "AICODING_L2_DATABASE_URL": "postgresql://aicoding:${env:POSTGRES_PASSWORD}@127.0.0.1:55432/aicoding",
         "AICODING_L2_DB_SCHEMA": "l2"
       }
     },
@@ -73,19 +95,25 @@
       "python": "${workspaceFolder}/L3-workflow-orchestration/.venv/bin/python",
       "module": "workflow_engine",
       "args": [
-        "serve"
+        "serve",
+        "--host",
+        "0.0.0.0"
       ],
       "cwd": "${workspaceFolder}/L3-workflow-orchestration",
       "console": "integratedTerminal",
       "justMyCode": false,
       "env": {
         "AICODING_TRACE_DIR": "${workspaceFolder}/traces",
+        "AICODING_TRACE_BACKEND": "db",
+        "AICODING_TRACE_DB_URL": "postgresql://aicoding:${env:POSTGRES_PASSWORD}@127.0.0.1:55432/aicoding",
         "AICODING_GATEWAY_URL": "http://127.0.0.1:8100/v1",
         "AICODING_GATEWAY_KEY": "${env:AICODING_GATEWAY_KEY}",
         "AICODING_AGENT_URL": "http://127.0.0.1:8200",
-        "AICODING_L3_DATABASE_URL": "postgresql://aicoding:aicoding@127.0.0.1:55432/aicoding",
+        "AICODING_NACOS_SERVER": "http://127.0.0.1:8848",
+        "AICODING_NACOS_GROUP": "aicoding-local",
+        "AICODING_L3_DATABASE_URL": "postgresql://aicoding:${env:POSTGRES_PASSWORD}@127.0.0.1:55432/aicoding",
         "AICODING_L3_DB_SCHEMA": "l3",
-        "AICODING_RABBITMQ_URL": "amqp://aicoding:aicoding@127.0.0.1:5672/"
+        "AICODING_RABBITMQ_URL": "amqp://${env:RABBITMQ_USER}:${env:RABBITMQ_PASSWORD}@127.0.0.1:5672/"
       }
     },
     {
@@ -99,6 +127,8 @@
       "justMyCode": false,
       "env": {
         "AICODING_TRACE_DIR": "${workspaceFolder}/traces",
+        "AICODING_TRACE_BACKEND": "db",
+        "AICODING_TRACE_DB_URL": "postgresql://aicoding:${env:POSTGRES_PASSWORD}@127.0.0.1:55432/aicoding",
         "AICODING_GATEWAY_URL": "http://127.0.0.1:8100/v1",
         "AICODING_GATEWAY_KEY": "${env:AICODING_GATEWAY_KEY}",
         "AICODING_AGENT_URL": "http://127.0.0.1:8200",
@@ -106,9 +136,58 @@
         "AICODING_DEFAULT_MODEL": "qwen3-0.6b",
         "AICODING_LLM_MODE": "l1",
         "AICODING_L4_CALLBACK_URL": "http://127.0.0.1:8400",
-        "AICODING_L4_DATABASE_URL": "postgresql+asyncpg://aicoding:aicoding@127.0.0.1:55432/aicoding",
+        "AICODING_NACOS_SERVER": "http://127.0.0.1:8848",
+        "AICODING_NACOS_GROUP": "aicoding-local",
+        "AICODING_L4_DATABASE_URL": "postgresql+asyncpg://aicoding:${env:POSTGRES_PASSWORD}@127.0.0.1:55432/aicoding",
         "AICODING_L4_DB_SCHEMA": "l4",
-        "AICODING_RABBITMQ_URL": "amqp://aicoding:aicoding@127.0.0.1:5672/"
+        "AICODING_RABBITMQ_URL": "amqp://${env:RABBITMQ_USER}:${env:RABBITMQ_PASSWORD}@127.0.0.1:5672/"
+      }
+    },
+    {
+      "name": "L5: 评测飞轮报表服务",
+      "type": "debugpy",
+      "request": "launch",
+      "python": "${workspaceFolder}/L5-eval-flywheel/.venv/bin/python",
+      "module": "eval_flywheel",
+      "args": [
+        "serve",
+        "--host",
+        "0.0.0.0",
+        "--port",
+        "8500"
+      ],
+      "cwd": "${workspaceFolder}/L5-eval-flywheel",
+      "console": "integratedTerminal",
+      "justMyCode": false,
+      "env": {
+        "AICODING_TRACE_DIR": "${workspaceFolder}/traces",
+        "AICODING_TRACE_BACKEND": "db"
+      }
+    },
+    {
+      "name": "api-gateway: 统一网关",
+      "type": "java",
+      "request": "launch",
+      "mainClass": "com.aicoding.gateway.ApiGatewayApplication",
+      "projectName": "api-gateway",
+      "cwd": "${workspaceFolder}/platform-services",
+      "console": "integratedTerminal",
+      "envFile": "${workspaceFolder}/.env",
+      "env": {
+        "SERVER_PORT": "18088",
+        "SPRING_PROFILES_ACTIVE": "cloud",
+        "NACOS_ENABLED": "true",
+        "NACOS_SERVER": "127.0.0.1:8848",
+        "AICODING_NACOS_SERVER": "http://127.0.0.1:8848",
+        "AICODING_NACOS_GROUP": "aicoding-local",
+        "AICODING_CORS_STANDALONE": "true",
+        "SPRING_DATA_REDIS_HOST": "127.0.0.1",
+        "SPRING_DATA_REDIS_PORT": "6379",
+        "SPRING_DATA_REDIS_PASSWORD": "${env:REDIS_PASSWORD}",
+        "SPRING_CLOUD_NACOS_DISCOVERY_IP": "172.22.0.1",
+        "SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR": "127.0.0.1:8848",
+        "SPRING_CLOUD_NACOS_DISCOVERY_ENABLED": "true",
+        "SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR": "127.0.0.1:8848"
       }
     },
     {
@@ -126,7 +205,11 @@
       "console": "integratedTerminal",
       "skipFiles": [
         "<node_internals>/**"
-      ]
+      ],
+      "env": {
+        "VITE_AUTH_ENABLED": "true",
+        "VITE_GATEWAY_URL": "http://127.0.0.1:18088"
+      }
     },
     {
       "name": "Admin: 浏览器（Chrome 打开 :8080）",
@@ -138,13 +221,15 @@
   ],
   "compounds": [
     {
-      "name": "全部启动（Debug: L0–L4 + Web）",
+      "name": "全部启动（Debug: L0–L5 + Gateway + Web）",
       "configurations": [
         "L0: 推理引擎",
         "L1: 模型网关",
         "L2: Agent 运行时",
         "L3: 工作流编排",
         "L4: 应用与知识层 API",
+        "L5: 评测飞轮报表服务",
+        "api-gateway: 统一网关",
         "Admin: 全栈前端控制台（Vite :8080）"
       ],
       "stopAll": true
