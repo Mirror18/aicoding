@@ -28,7 +28,8 @@ jobs:
           cache-dependency-path: admin/package-lock.json
       - run: npm ci
       - run: npm run build
-      - run: npm run discover
+      - name: 静态生成能力/端点清单（CI 无后端服务，不抓在线 OpenAPI 快照）
+        run: node scripts/discover.mjs
       - run: npm run test
       - run: python3 ../scripts/check-api-contracts.py
       - name: 检查契约与能力清单是否同步

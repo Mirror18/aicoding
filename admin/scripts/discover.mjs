@@ -272,7 +272,12 @@ if (process.argv.includes("--snapshot")) {
       } catch { /* unreachable */ }
     }
   }
-  writeJsonStable(path.join(DOCS, "openapi-snapshot.json"), { generated_at: new Date().toISOString(), services: openapi });
-  console.log(`OpenAPI snapshot: ${Object.keys(openapi).join(", ") || "(none)"}`);
+  if (Object.keys(openapi).length === 0) {
+    // 无服务在线（例如 CI 环境）时不覆盖已提交的快照，保留真相源
+    console.log("OpenAPI snapshot: (none reachable, keeping existing snapshot)");
+  } else {
+    writeJsonStable(path.join(DOCS, "openapi-snapshot.json"), { generated_at: new Date().toISOString(), services: openapi });
+    console.log(`OpenAPI snapshot: ${Object.keys(openapi).join(", ")}`);
+  }
 }
 console.log(`Discovered ${rows.length} pages and ${endpoints.length} endpoint declarations → docs/frontend/`);
